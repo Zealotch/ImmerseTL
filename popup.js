@@ -175,6 +175,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (enableSubtitleCheckbox) enableSubtitleCheckbox.checked = s.isSubtitleOverlayEnabled;
 
+    const translateModeEl = document.getElementById('translate-mode');
+    if (translateModeEl && s.translateMode !== undefined) translateModeEl.value = s.translateMode;
+    if (animationLevelSelect && s.animationLevel !== undefined) animationLevelSelect.value = s.animationLevel;
+
     updateThemePreview(s.subtitleTheme, s.fontColor);
     updatePresetUI(presetKey);
 

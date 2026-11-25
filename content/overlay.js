@@ -54,7 +54,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (animType === 'off') {
       // Do nothing
     } else if (animType === 'subtle') {
-      motionTarget.classList.add('anim-cue-in-subtle');
+      motionTarget.classList.add('anim-cue-in');
     } else if (animType === 'slide-up') {
       motionTarget.classList.add('anim-slide-up');
     } else if (animType === 'expand') {

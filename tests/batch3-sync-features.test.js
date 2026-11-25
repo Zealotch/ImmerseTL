@@ -244,4 +244,15 @@ test('Batch 3: Settings Live-Sync & Overlay Feature Wiring', async (t) => {
     assert.strictEqual(historyCalls[0].raw, 'おはよう');
     assert.deepStrictEqual(historyCalls[0].transData, cachedObj);
   });
+
+  await t.test('CASE 7: animationLevel "subtle" attaches anim-cue-in class so CSS fade rule triggers', async () => {
+    ITL.settings.animationLevel = 'subtle';
+    ITL.settings.useNativeTranslation = true;
+
+    await ITL.overlay.updateCustomSubtitle('Hello subtle!', false, true, false);
+    assert.ok(
+      ITL.overlay.currentTextElement.classList.contains('anim-cue-in'),
+      'anim-cue-in should be applied for subtle animationLevel'
+    );
+  });
 });
