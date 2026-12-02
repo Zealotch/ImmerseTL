@@ -1,14 +1,14 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extName__",
-  "version": "1.0.0",
+  "version": "1.5.0",
   "description": "__MSG_extDesc__",
   "default_locale": "en",
   "icons": {
-    "16": "icon_ImmersiveTL.png",
-    "32": "icon_ImmersiveTL.png",
-    "48": "icon_ImmersiveTL.png",
-    "128": "icon_ImmersiveTL.png"
+    "16": "assets/icons/icon16.png",
+    "32": "assets/icons/icon32.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
   },
   "permissions": ["storage"],
   "host_permissions": [
@@ -21,6 +21,7 @@
       "css": ["styles.css"],
       "js": [
         "common.js",
+        "locales.js",
         "content/drag.js",
         "content/settings.js",
         "content/history.js",
@@ -30,7 +31,9 @@
         "content/cue-stabilizer.js",
         "content/theme-renderer.js",
         "content/overlay.js",
+        "content/ambient-glow.js",
         "content/caption-source.js",
+        "content/channel-profile.js",
         "content/content.js"
       ]
     }
@@ -39,13 +42,6 @@
     "service_worker": "background.js"
   },
   "commands": {
-    "toggle_history": {
-      "suggested_key": {
-        "default": "Alt+H",
-        "mac": "Command+H"
-      },
-      "description": "__MSG_cmdToggleHistory__"
-    },
     "toggle_subtitle": {
       "suggested_key": {
         "default": "Alt+S",
@@ -58,10 +54,10 @@
     "default_popup": "popup.html",
     "default_title": "ImmerseTL",
     "default_icon": {
-      "16": "icon_ImmersiveTL.png",
-      "32": "icon_ImmersiveTL.png",
-      "48": "icon_ImmersiveTL.png",
-      "128": "icon_ImmersiveTL.png"
+      "16": "assets/icons/icon16.png",
+      "32": "assets/icons/icon32.png",
+      "48": "assets/icons/icon48.png",
+      "128": "assets/icons/icon128.png"
     }
   },
   "web_accessible_resources": [

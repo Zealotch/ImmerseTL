@@ -5,7 +5,9 @@
   left: 50%;
   --drag-x: 0px;
   --drag-y: 0px;
-  transform: translateX(calc(-50% + var(--drag-x))) translateY(var(--drag-y));
+  --controls-offset-y: 0px;
+  transform: translateX(calc(-50% + var(--drag-x))) translateY(calc(var(--drag-y) + var(--controls-offset-y)));
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   width: 80%;
   max-width: 800px;
   text-align: center;
@@ -60,6 +62,151 @@
 
 .yt-smart-translate-text:active {
   cursor: grabbing;
+}
+
+#yt-smart-translate-overlay.itl-position-locked .yt-smart-translate-text,
+#yt-smart-translate-overlay.itl-position-locked .yt-smart-translate-text:active {
+  cursor: default;
+}
+
+/* Mini In-Player Hover Toolbar (Font Size, Single/Dual, Lock Position) */
+.itl-mini-toolbar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%) translateY(4px);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 28px;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: rgba(12, 12, 18, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+  z-index: 20;
+  white-space: nowrap;
+  user-select: none;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+              transform 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+              visibility 0.16s;
+}
+
+/* Invisible hover bridge so cursor travels across the 6px gap without losing :hover */
+.itl-mini-toolbar::after {
+  content: '';
+  position: absolute;
+  left: -10px;
+  right: -10px;
+  top: 100%;
+  height: 10px;
+}
+
+.itl-mini-toolbar.toolbar-below {
+  bottom: auto;
+  top: calc(100% + 6px);
+  transform: translateX(-50%) translateY(-4px);
+}
+
+.itl-mini-toolbar.toolbar-below::after {
+  top: auto;
+  bottom: 100%;
+}
+
+#yt-smart-translate-overlay.itl-has-caption .yt-smart-translate-text:hover ~ .itl-mini-toolbar,
+#yt-smart-translate-overlay.itl-has-caption .itl-mini-toolbar:hover,
+#yt-smart-translate-overlay.itl-has-caption .itl-mini-toolbar:focus-within {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0);
+}
+
+.itl-tb-btn {
+  height: 22px;
+  min-width: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #e2e8f0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  outline: none;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.itl-tb-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.itl-tb-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.itl-tb-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.itl-tb-fontsize-val {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #9ba1a6;
+  padding: 0 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.itl-tb-sep {
+  width: 1px;
+  height: 13px;
+  background: rgba(255, 255, 255, 0.14);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
+.itl-tb-mode-btn {
+  padding: 0 8px;
+}
+
+.itl-tb-mode-btn.is-active {
+  background: rgba(255, 51, 51, 0.24);
+  border-color: rgba(255, 85, 85, 0.55);
+  color: #ff8888;
+  box-shadow: 0 0 8px rgba(255, 51, 51, 0.25);
+}
+
+.itl-tb-mode-btn.is-active:hover {
+  background: rgba(255, 51, 51, 0.34);
+  color: #ffffff;
+}
+
+.itl-tb-lock-btn {
+  padding: 0 6px;
+}
+
+.itl-tb-lock-btn.is-locked {
+  background: rgba(255, 184, 51, 0.2);
+  border-color: rgba(255, 184, 51, 0.55);
+  color: #ffd166;
+}
+
+.itl-tb-lock-btn.is-locked:hover {
+  background: rgba(255, 184, 51, 0.3);
+  color: #ffe08a;
 }
 
 .yt-smart-translate-text.hiding {
@@ -128,6 +275,26 @@
   text-shadow: 1px 1px 2px rgba(0,0,0,0.9);
 }
 
+.yt-dual-romaji.yt-dual-swapped-bottom {
+  margin-bottom: 0;
+  margin-top: 4px;
+}
+
+/* Blur-to-Reveal (Listening Practice Mode) */
+#yt-smart-translate-overlay.itl-dual-blur-translation .yt-dual-translation {
+  filter: blur(6px);
+  opacity: 0.72;
+  transition: filter 0.18s ease, opacity 0.18s ease;
+  user-select: none;
+}
+
+#yt-smart-translate-overlay.itl-dual-blur-translation:hover .yt-dual-translation,
+#yt-smart-translate-overlay.itl-dual-blur-translation:focus-within .yt-dual-translation {
+  filter: blur(0px);
+  opacity: 1;
+  user-select: text;
+}
+
 .yt-dual-translation {
   font-size: var(--font-size);
   color: var(--font-color, #ffffff) !important;
@@ -149,12 +316,8 @@
   user-select: none !important;
 }
 
-.immerselt-custom-subtitles-disabled .ytp-caption-window-container,
-.immerselt-custom-subtitles-disabled .caption-window {
-  opacity: 1 !important;
-  font-size: inherit !important;
-  pointer-events: auto !important;
-}
+/* When ImmerseTL custom subtitles are disabled, removing .immerselt-custom-subtitles-enabled
+   automatically restores YouTube's native caption window with 100% original behavior. */
 
 /* ============================== */
 /* SUBTITLE THEME SYSTEM          */
@@ -282,17 +445,19 @@
   -webkit-backdrop-filter: none !important;
   border: none !important;
   box-shadow: none !important;
-  text-shadow:
+  text-shadow: var(--itl-invis-shadow,
     2px 2px 4px rgba(0, 0, 0, 1),
     -1px -1px 3px rgba(0, 0, 0, 0.9),
     0 0 12px rgba(0, 0, 0, 0.8),
-    0 0 24px rgba(0, 0, 0, 0.5) !important;
+    0 0 24px rgba(0, 0, 0, 0.5)) !important;
+  -webkit-text-stroke: var(--itl-invis-stroke-width, 0px) var(--itl-invis-stroke-color, transparent);
+  paint-order: stroke fill;
   font-weight: 800;
   padding: 8px 16px;
 }
 .theme-invisible .yt-dual-romaji {
   color: #cccccc;
-  text-shadow: 2px 2px 4px rgba(0, 0, 0, 1), 0 0 10px rgba(0, 0, 0, 0.8);
+  text-shadow: var(--itl-invis-shadow, 2px 2px 4px rgba(0, 0, 0, 1), 0 0 10px rgba(0, 0, 0, 0.8));
 }
 
 /* Theme: Gaming HUD — Futuristic game overlay */
@@ -671,19 +836,24 @@
   animation: float-in 0.35s ease-out forwards;
 }
 
-/* Default / Cinema / Nature / Invisible: Smooth Fade Entrance */
+/* Default / Cinema / Nature / Invisible / WuWa: Smooth Fade Entrance */
 .yt-smart-translate-text.theme-cinema.anim-cue-in,
 .yt-smart-translate-text.theme-nature.anim-cue-in,
 .yt-smart-translate-text.theme-invisible.anim-cue-in,
+.yt-smart-translate-text.theme-wuwa.anim-cue-in,
 .yt-smart-translate-text:not([class*="theme-"]).anim-cue-in,
-.yt-smart-translate-text.theme-default.anim-cue-in {
+.yt-smart-translate-text.theme-default.anim-cue-in,
+.itl-metaphor-wrapper.anim-cue-in,
+.itl-medieval-wrapper.anim-cue-in {
   animation: smooth-fade-in 0.22s ease-out forwards;
 }
 
 /* --- Animation Intensity Modifiers --- */
 
 /* Subtle Mode: Remove aggressive wigglings / long keyframes */
-.anim-level-subtle .itl-p5-motion.anim-cue-in .itl-p5-dialog {
+.anim-level-subtle .itl-p5-motion.anim-cue-in .itl-p5-dialog,
+.anim-level-subtle .itl-metaphor-wrapper.anim-cue-in,
+.anim-level-subtle .itl-medieval-wrapper.anim-cue-in {
   animation: smooth-fade-in 0.18s ease-out both !important;
 }
 
@@ -828,8 +998,89 @@
   transform: translateX(var(--drag-x, 0px)) translateY(var(--drag-y, 0px));
 }
 
-#yt-smart-translate-history.minimized #yt-history-content {
+#yt-smart-translate-history.minimized #yt-history-content,
+#yt-smart-translate-history.minimized .yt-history-search-wrap,
+#yt-smart-translate-history.minimized .yt-history-export-menu {
   display: none !important;
+}
+
+.yt-history-export-menu {
+  display: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 6px 12px;
+  background: rgba(0, 0, 0, 0.65);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.yt-history-export-opt {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 5px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.yt-history-export-opt:hover {
+  background: rgba(255, 51, 51, 0.35);
+  border-color: rgba(255, 85, 85, 0.7);
+  color: #ffffff;
+}
+
+.yt-history-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: rgba(0, 0, 0, 0.32);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.yt-history-search-input {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  padding: 5px 9px;
+  color: #f1f5f9;
+  font-size: 12px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  outline: none;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.yt-history-search-input:focus {
+  border-color: rgba(255, 85, 85, 0.65);
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.yt-history-search-input::placeholder {
+  color: #8b949e;
+}
+
+.yt-history-search-clear {
+  background: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+  border: none;
+  border-radius: 4px;
+  width: 20px;
+  height: 20px;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.yt-history-search-clear:hover {
+  background: rgba(255, 68, 68, 0.4);
+  color: #ffffff;
 }
 
 .yt-history-header-container {
@@ -943,11 +1194,151 @@
   border-bottom: none;
 }
 
+.yt-history-meta {
+  display: flex;
+  align-items: center;
+  margin-bottom: 3px;
+}
+
+.yt-history-time-btn {
+  background: rgba(255, 68, 68, 0.14);
+  color: #ff8888;
+  border: 1px solid rgba(255, 85, 85, 0.28);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-family: 'Consolas', 'SFMono-Regular', monospace;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.yt-history-time-btn:hover {
+  background: rgba(255, 68, 68, 0.38);
+  border-color: rgba(255, 102, 102, 0.75);
+  color: #ffffff;
+  transform: translateX(1px);
+}
+
+.yt-history-body {
+  display: flex;
+  flex-direction: column;
+}
+
+/* =========================================
+   DYNAMIC VIDEO AMBIENT GLOW SYSTEM
+   ========================================= */
+#yt-smart-translate-overlay.ambient-glow-active .yt-smart-translate-text:not(.theme-invisible):not(.theme-comicHeist):not(.theme-metaphor):not(.theme-medieval):not(.theme-wuwa) {
+  border-color: rgba(var(--ambient-rgb, 255, 255, 255), 0.55) !important;
+  box-shadow:
+    0 4px 28px rgba(0, 0, 0, 0.55),
+    0 0 26px rgba(var(--ambient-rgb, 255, 255, 255), 0.44),
+    inset 0 0 18px rgba(var(--ambient-rgb, 255, 255, 255), 0.12) !important;
+}
+
+#yt-smart-translate-overlay.ambient-glow-active .yt-smart-translate-text.theme-wuwa,
+#yt-smart-translate-overlay.ambient-glow-active .yt-smart-translate-text.theme-comicHeist,
+#yt-smart-translate-overlay.ambient-glow-active .yt-smart-translate-text.theme-metaphor,
+#yt-smart-translate-overlay.ambient-glow-active .yt-smart-translate-text.theme-medieval,
+#yt-smart-translate-overlay.ambient-glow-active .yt-smart-translate-text.theme-invisible {
+  filter: drop-shadow(0 0 18px rgba(var(--ambient-rgb, 255, 255, 255), 0.45));
+  transition: filter 0.8s ease, opacity 0.3s ease-in-out;
+}
+
 .yt-history-romaji {
   font-size: 11.5px;
   color: #9ba1a6;
   font-style: italic;
   margin-bottom: 2px;
+}
+
+.yt-history-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.yt-history-glossary-btn {
+  opacity: 0;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.yt-history-line:hover .yt-history-glossary-btn,
+.yt-history-glossary-btn:focus-visible {
+  opacity: 1;
+}
+
+.yt-history-glossary-btn:hover {
+  background: rgba(255, 51, 51, 0.25);
+  border-color: rgba(255, 85, 85, 0.65);
+  color: #ffffff;
+}
+
+.yt-history-glossary-form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 85, 85, 0.35);
+}
+
+.yt-hg-input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(20, 20, 28, 0.9);
+  color: #ffffff;
+  font-size: 11px;
+  outline: none;
+}
+
+.yt-hg-input:focus {
+  border-color: #ff5555;
+}
+
+.yt-hg-arrow {
+  font-size: 11px;
+  color: #ff7777;
+  font-weight: 700;
+}
+
+.yt-hg-btn {
+  padding: 4px 7px;
+  border-radius: 4px;
+  border: none;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.yt-hg-save {
+  background: #ff3333;
+  color: #ffffff;
+}
+
+.yt-hg-save:hover {
+  background: #ff5555;
+}
+
+.yt-hg-cancel {
+  background: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
 }
 
 .yt-history-trans {
@@ -971,6 +1362,7 @@
 .emotion-shout {
   animation: emotion-shake 0.4s ease-in-out;
 }
+.yt-smart-translate-text.emotion-shout,
 .emotion-shout .yt-smart-translate-text {
   color: #ffcccc !important;
   text-shadow: 0 0 10px rgba(255, 50, 50, 0.8), 0 2px 4px rgba(0,0,0,0.8) !important;
@@ -985,6 +1377,7 @@
   animation: emotion-drift 1.5s ease-out;
   opacity: 0.9;
 }
+.yt-smart-translate-text.emotion-sad,
 .emotion-sad .yt-smart-translate-text {
   color: #d0d0e0 !important;
   text-shadow: 0 0 5px rgba(200, 200, 255, 0.5), 0 2px 4px rgba(0,0,0,0.8) !important;
@@ -998,6 +1391,7 @@
 .emotion-sing {
   animation: emotion-bounce 1.5s infinite ease-in-out;
 }
+.yt-smart-translate-text.emotion-sing,
 .emotion-sing .yt-smart-translate-text {
   color: #ffccff !important;
   text-shadow: 0 0 8px rgba(255, 100, 255, 0.8), 0 2px 4px rgba(0,0,0,0.8) !important;
@@ -1011,10 +1405,12 @@
 .emotion-flirt {
   animation: emotion-sway 3s infinite ease-in-out;
 }
+.yt-smart-translate-text.emotion-flirt,
 .emotion-flirt .yt-smart-translate-text {
   color: #ffcccc !important;
 }
-\n/* =========================================
+
+/* =========================================
    MANGA-STYLE SFX
    ========================================= */
 
@@ -1074,7 +1470,8 @@
     opacity: 0; 
   }
 }
-\n/* =========================================
+
+/* =========================================
    NEW ENTRANCE ANIMATION: SLIDE UP
    ========================================= */
 @keyframes cinematic-slide-in {
@@ -1262,7 +1659,7 @@
   pointer-events: none;
   z-index: 3;
 }
-\n
+
 .itl-metaphor-box::before {
   content: '';
   position: absolute;
@@ -1299,7 +1696,7 @@
   pointer-events: none;
   opacity: 0.8;
 }
-\n
+
 /* =========================================
    THEME: MEDIEVAL FANTASY SCROLL
    ========================================= */

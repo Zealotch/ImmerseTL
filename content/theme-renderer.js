@@ -7,22 +7,60 @@ window.ImmerseTL = window.ImmerseTL || {};
 
 (function (ITL) {
 
-  function renderModeInitial(mode, safeRaw, safeTarget, fontColor = '#ffffff') {
+  function renderModeInitial(mode, safeRaw, safeTarget, fontColor = '#ffffff', swapOrder = false) {
     if (mode === 'dual') {
+      if (swapOrder) {
+        return `<div class="yt-dual-translation yt-dual-swapped-top" style="color: ${fontColor} !important;">${safeTarget}</div><div class="yt-dual-romaji yt-dual-swapped-bottom" style="font-size: 0.7em; color: #aaa;">${safeRaw}</div>`;
+      }
       return `<div class="yt-dual-romaji" style="font-size: 0.7em; color: #aaa;">${safeRaw}</div><div class="yt-dual-translation" style="color: ${fontColor} !important;">${safeTarget}</div>`;
     }
     return `<div class="yt-single-translation" style="color: ${fontColor} !important;">${safeTarget}</div>`;
   }
 
+  function escapeSpeakerHtml(str) {
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  /**
+   * Extracts speaker name from common subtitle prefixes:
+   * - Japanese lenticular brackets: 【ぺこら】... / 【Peko】...
+   * - Square brackets: [Ryuji]...
+   * - Colon prefix: "Ann: ..." or "ぺこら：..."
+   */
+  function extractSpeakerName(rawText) {
+    const trimmed = rawText ? rawText.trim() : '';
+    if (!trimmed) return '';
+
+    const match =
+      trimmed.match(/^【([^】]+)】\s*[:：\-]?/) ||
+      trimmed.match(/^\[([^\]]+)\]\s*[:：\-]?/) ||
+      trimmed.match(/^([A-Z][a-zA-Z0-9\s]{0,20}):\s+/) ||
+      trimmed.match(/^([^\s:：\[\]【】]{1,15})：\s*/);
+
+    return match ? match[1].trim() : '';
+  }
+
+  /**
+   * Strips leading speaker tag from rendered HTML (both direct strings and inside
+   * wrapper divs like <div class="yt-single-translation">) so themes with dedicated
+   * speaker nameplates or speech bubbles don't duplicate the speaker prefix.
+   */
+  function stripLeadingSpeakerHtml(html) {
+    if (!html) return '';
+    const trackStart = '(^|<div class="yt-(?:single|dual)-translation(?:\\s+[^"]*)?"[^>]*>|<div class="yt-dual-romaji(?:\\s+[^"]*)?"[^>]*>(?:<span[^>]*>)?)';
+    return html
+      .replace(new RegExp(`${trackStart}\\s*<span class="yt-highlight-bracket">\\s*(?:\\[[^\\]]+\\]|【[^】]+】)\\s*<\\/span>\\s*[:：\\-]?\\s*`, 'gs'), '$1')
+      .replace(new RegExp(`${trackStart}\\s*(?:【[^】]+】\\s*[:：\\-]?|\\[[^\\]]+\\]\\s*[:：\\-]?|[A-Z][a-zA-Z0-9\\s]{0,20}:\\s+|[^\\s:：\\[\\]【】<]{1,15}：\\s*)\\s*`, 'g'), '$1');
+  }
+
   function formatMedievalDialogue(innerHtml, rawText) {
     let speakerName = '';
     let contentHtml = innerHtml;
-    
-    const rawTextTrimmed = rawText ? rawText.trim() : '';
-    const speakerMatch = rawTextTrimmed.match(/^([A-Z][a-zA-Z0-9\s]+):\s*(.*)/) || rawTextTrimmed.match(/^\[(.*?)\]\s*(.*)/);
-    
-    if (speakerMatch) {
-      speakerName = `<div class="itl-medieval-speaker">${speakerMatch[1]}</div>`;
+    const detected = extractSpeakerName(rawText);
+
+    if (detected && detected.length <= 20) {
+      speakerName = `<div class="itl-medieval-speaker">${escapeSpeakerHtml(detected)}</div>`;
+      contentHtml = stripLeadingSpeakerHtml(contentHtml);
     }
     
     return `
@@ -42,14 +80,13 @@ window.ImmerseTL = window.ImmerseTL || {};
   function formatMetaphorDialogue(innerHtml, rawText) {
     let speakerName = 'DIALOGUE';
     let contentHtml = innerHtml;
-    
-    const rawTextTrimmed = rawText ? rawText.trim() : '';
-    const speakerMatch = rawTextTrimmed.match(/^([A-Z][a-zA-Z0-9\s]+):\s*(.*)/) || rawTextTrimmed.match(/^\[(.*?)\]\s*(.*)/);
+    const detected = extractSpeakerName(rawText);
     let speakerClass = 'itl-metaphor-speaker generic-dialogue';
     
-    if (speakerMatch) {
-      speakerName = speakerMatch[1];
+    if (detected && detected.length <= 20) {
+      speakerName = escapeSpeakerHtml(detected);
       speakerClass = 'itl-metaphor-speaker';
+      contentHtml = stripLeadingSpeakerHtml(contentHtml);
     }
     
     return `
@@ -110,13 +147,10 @@ window.ImmerseTL = window.ImmerseTL || {};
   function formatP5Dialogue(innerHtml, rawText, fontColor = '#ffffff') {
     let cleanHtml = innerHtml;
 
-    // Detect and strip speaker prefixes (e.g. "Ann: Hello", "[Ann] Hello") so they don't clutter the text
-    const speakerMatch = rawText.match(/^\s*(?:\[([^\]]+)\]\s*[\:\-]?|([A-Za-z0-9_\-\s]{2,15})\s*[\:\-])\s*(.*)$/s);
-    if (speakerMatch) {
-      const detectedSpeaker = (speakerMatch[1] || speakerMatch[2]).trim();
-      if (detectedSpeaker && detectedSpeaker.length <= 15) {
-        cleanHtml = cleanHtml.replace(/^\s*(?:\[[^\]]+\]\s*[\:\-]?|[A-Za-z0-9_\-\s]{2,15}\s*[\:\-])\s*/s, '');
-      }
+    // Detect and strip speaker prefixes (e.g. "Ann: Hello", "[Ann] Hello", "【ぺこら】こんにちは")
+    const detectedSpeaker = extractSpeakerName(rawText);
+    if (detectedSpeaker && detectedSpeaker.length <= 20) {
+      cleanHtml = stripLeadingSpeakerHtml(cleanHtml);
     }
 
     return `

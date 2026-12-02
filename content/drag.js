@@ -42,7 +42,16 @@ window.ImmerseTL = window.ImmerseTL || {};
     let startLeft = 0, startTop = 0, startWidth = 0, startHeight = 0;
 
     handleElement.addEventListener('pointerdown', (e) => {
-      if (e.target.tagName.toLowerCase() === 'button' || e.target.closest('button')) return;
+      const target = e && e.target;
+      if (target) {
+        const tag = target.tagName ? target.tagName.toLowerCase() : '';
+        if (tag === 'button' || (typeof target.closest === 'function' && (target.closest('button') || target.closest('.itl-mini-toolbar')))) {
+          return;
+        }
+      }
+      if (storageXKey === 'dragX' && ITL.settings && ITL.settings.isPositionLocked) {
+        return;
+      }
       
       isDragging = true;
       e.target.setPointerCapture(e.pointerId); // Fix: use e.target instead of handleElement

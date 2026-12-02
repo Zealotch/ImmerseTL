@@ -54,4 +54,29 @@ test('theme-renderer.js HTML Formatting', async (t) => {
     const result = renderModeInitial('dual', 'RawText', 'TargetText', '#fff');
     assert.ok(result.includes('yt-dual-romaji'), 'Dual mode initial render worked without DOM');
   });
+
+  await t.test('CASE 5: Japanese 【】 speaker extraction for Metaphor & Medieval themes', () => {
+    const jpRaw = '【ぺこら】こんにちはみんな！';
+    const metaphorRes = renderFinalSubtitle('<div class="yt-single-translation">Halo semuanya!</div>', jpRaw, 'metaphor');
+    assert.ok(metaphorRes.includes('<div class="itl-metaphor-speaker">ぺこら</div>'), 'Metaphor should extract Japanese 【】 speaker without generic-dialogue class');
+
+    const medievalRes = renderFinalSubtitle('<div class="yt-single-translation">Halo semuanya!</div>', '【Peko】Hello!', 'medieval');
+    assert.ok(medievalRes.includes('<div class="itl-medieval-speaker">Peko</div>'), 'Medieval should extract 【】 speaker');
+  });
+
+  await t.test('CASE 6: Japanese 【】 and full-width colon speaker support in Persona 5 & fallback', () => {
+    const p5Plain = renderFinalSubtitle('【ぺこら】こんにちは', '【ぺこら】こんにちは', 'comicHeist');
+    assert.ok(!p5Plain.includes('【ぺこら】'), 'Persona 5 should strip plain 【】 speaker prefix');
+    assert.ok(p5Plain.includes('こんにちは'), 'Persona 5 should preserve dialogue text');
+
+    const p5Highlighted = renderFinalSubtitle('<span class="yt-highlight-bracket">【Peko】</span> Hello!', '【Peko】 Hello!', 'comicHeist');
+    assert.ok(!p5Highlighted.includes('【Peko】'), 'Persona 5 should strip highlighted 【】 speaker prefix');
+    assert.ok(p5Highlighted.includes('Hello!'), 'Persona 5 should preserve dialogue text after highlighted tag');
+
+    const colonRes = renderFinalSubtitle('<div>Hai</div>', 'ぺこら：はい！', 'metaphor');
+    assert.ok(colonRes.includes('<div class="itl-metaphor-speaker">ぺこら</div>'), 'Metaphor should extract full-width colon speaker');
+
+    const noSpeakerRes = renderFinalSubtitle('<div>Hello</div>', 'Just normal dialogue', 'metaphor');
+    assert.ok(noSpeakerRes.includes('generic-dialogue'), 'Normal dialogue should still use generic-dialogue');
+  });
 });

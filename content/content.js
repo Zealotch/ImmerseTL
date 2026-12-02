@@ -16,19 +16,28 @@ window.ImmerseTL = window.ImmerseTL || {};
       ITL.cueStabilizer.cleanup();
     }
 
-    // 3. Clear translation debounce & queue
+    // 3. Clear translation debounce, queue & previous-video sliding context
     if (ITL.translationTrigger && typeof ITL.translationTrigger.cancelPendingTranslation === 'function') {
       ITL.translationTrigger.cancelPendingTranslation();
     }
+    if (ITL.translator && typeof ITL.translator.resetContext === 'function') {
+      ITL.translator.resetContext();
+    }
 
-    // 4. Clear subtitle overlay DOM & fade-out timeouts
+    // 4. Stop ambient video glow sampler & clear subtitle overlay DOM
+    if (ITL.ambientGlow && typeof ITL.ambientGlow.cleanup === 'function') {
+      ITL.ambientGlow.cleanup();
+    }
     if (ITL.overlay && typeof ITL.overlay.clear === 'function') {
       ITL.overlay.clear();
     }
 
-    // 5. Clear history transcript
+    // 5. Clear history transcript & pending channel-profile retry
     if (ITL.history && typeof ITL.history.clear === 'function') {
       ITL.history.clear();
+    }
+    if (ITL.channelProfile && typeof ITL.channelProfile.cleanup === 'function') {
+      ITL.channelProfile.cleanup();
     }
   }
 
@@ -42,6 +51,12 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (ITL.captionSource && typeof ITL.captionSource.checkObserver === 'function') {
       ITL.captionSource.checkObserver();
     }
+    if (ITL.ambientGlow && typeof ITL.ambientGlow.syncState === 'function') {
+      ITL.ambientGlow.syncState();
+    }
+    if (ITL.channelProfile && typeof ITL.channelProfile.syncForCurrentChannel === 'function') {
+      ITL.channelProfile.syncForCurrentChannel();
+    }
   }
 
   // SPA Navigation Listener
@@ -50,6 +65,20 @@ window.ImmerseTL = window.ImmerseTL || {};
     cleanupPage();
     setTimeout(initPage, 1200);
   });
+
+  // Clear pending caption/translation timers when user seeks on the YouTube timeline
+  document.addEventListener('seeking', (e) => {
+    if (!e || !e.target || e.target.tagName !== 'VIDEO') return;
+    if (ITL.cueStabilizer && typeof ITL.cueStabilizer.cleanup === 'function') {
+      ITL.cueStabilizer.cleanup();
+    }
+    if (ITL.translationTrigger && typeof ITL.translationTrigger.cancelPendingTranslation === 'function') {
+      ITL.translationTrigger.cancelPendingTranslation();
+    }
+    if (ITL.translator && typeof ITL.translator.resetContext === 'function') {
+      ITL.translator.resetContext();
+    }
+  }, true);
 
   // Fullscreen Management for Free-Floating Overlays
   document.addEventListener('fullscreenchange', () => {
@@ -69,57 +98,47 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
   });
 
-  // Global Keyboard Shortcuts
-  document.addEventListener('keydown', (e) => {
-    // Prevent triggering if typing in an input/textarea
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
+  // Global Keyboard Shortcut: Alt + S (Quick toggle between ImmerseTL & Original YouTube CC)
+  // Registered in CAPTURE phase (true) on window so YouTube's #movie_player cannot swallow it via stopPropagation()
+  function isEditableTarget(e) {
+    const rawTarget = (typeof e.composedPath === 'function' && e.composedPath()[0]) || e.target || (typeof document !== 'undefined' ? document.activeElement : null);
+    if (!rawTarget) return false;
+    const tag = rawTarget.tagName ? rawTarget.tagName.toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (rawTarget.isContentEditable) return true;
+    if (typeof rawTarget.getAttribute === 'function' && rawTarget.getAttribute('contenteditable') === 'true') return true;
+    return false;
+  }
 
-    if (e.altKey && e.code === 'KeyS') {
-      e.preventDefault();
-      if (ITL.settings) {
-        ITL.settings.isSubtitleOverlayEnabled = !ITL.settings.isSubtitleOverlayEnabled;
-        if (ITL.overlay && typeof ITL.overlay.updateVisibility === 'function') {
-          ITL.overlay.updateVisibility();
-        }
-        try { chrome.storage.local.set({ isSubtitleOverlayEnabled: ITL.settings.isSubtitleOverlayEnabled }); } catch(err) {}
-      }
-    } else if (e.altKey && e.code === 'KeyH') {
-      e.preventDefault();
-      if (ITL.settings) {
-        ITL.settings.showHistory = !ITL.settings.showHistory;
-        if (ITL.history && typeof ITL.history.ensureOverlay === 'function') {
-          ITL.history.ensureOverlay();
-          if (ITL.history.overlay) {
-            ITL.history.overlay.style.display = ITL.settings.showHistory ? 'flex' : 'none';
-          }
-        }
-        try { chrome.storage.local.set({ showHistory: ITL.settings.showHistory }); } catch(err) {}
-      }
-    } else if (e.altKey && e.code === 'KeyR') {
-      e.preventDefault();
-      if (ITL.settings) {
-        ITL.settings.dragX = 0;
-        ITL.settings.dragY = 0;
-        ITL.settings.historyDragX = 0;
-        ITL.settings.historyDragY = 0;
-        const overlay = document.getElementById('yt-smart-translate-overlay');
-        const history = document.getElementById('yt-smart-translate-history');
-        if (overlay) {
-          overlay.style.setProperty('--drag-x', '0px');
-          overlay.style.setProperty('--drag-y', '0px');
-        }
-        if (history) {
-          history.style.setProperty('--drag-x', '0px');
-          history.style.setProperty('--drag-y', '0px');
-        }
-        try {
-          chrome.storage.local.set({
-            dragX: 0, dragY: 0, historyDragX: 0, historyDragY: 0
-          });
-        } catch(err) {}
+  function handleShortcutKeydown(e) {
+    if (!e || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (isEditableTarget(e)) return;
+
+    const isKeyS = e.code === 'KeyS' || (typeof e.key === 'string' && e.key.toLowerCase() === 's');
+    if (isKeyS) {
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+      if (typeof e.stopPropagation === 'function') e.stopPropagation();
+      if (ITL.shortcuts && typeof ITL.shortcuts.toggleSubtitle === 'function') {
+        ITL.shortcuts.toggleSubtitle();
       }
     }
-  });
+  }
+
+  const keyTarget = (typeof window !== 'undefined' && typeof window.addEventListener === 'function')
+    ? window
+    : document;
+  if (keyTarget && typeof keyTarget.addEventListener === 'function') {
+    keyTarget.addEventListener('keydown', handleShortcutKeydown, true);
+  }
+
+  // Keep player controls avoidance offset accurate when viewport resizes
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('resize', () => {
+      if (ITL.overlay && typeof ITL.overlay.updateControlsAvoidance === 'function') {
+        ITL.overlay.updateControlsAvoidance();
+      }
+    });
+  }
 
   // Start periodic check loop & initial bootstrap (skip auto-timers when required in unit tests)
   if (typeof module === 'undefined') {

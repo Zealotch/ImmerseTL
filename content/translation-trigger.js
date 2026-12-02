@@ -50,7 +50,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       try {
         let transData = null;
         if (ITL.translator && typeof ITL.translator.fetchTranslation === 'function') {
-          transData = await ITL.translator.fetchTranslation(text, activeTargetLang);
+          transData = await ITL.translator.fetchTranslation(text, activeTargetLang, { useContext: true });
         }
         
         // Check if the request identity changed while we were waiting for the network

@@ -5,9 +5,6 @@
   "extDesc": {
     "message": "Fixes YouTube's flickering auto-translate captions by buffering them in a custom UI."
   },
-  "cmdToggleHistory": {
-    "message": "Toggle Chat History Log"
-  },
   "cmdToggleSubtitle": {
     "message": "Toggle Subtitle Visibility"
   },
@@ -17,14 +14,20 @@
   "uiSubtitle": {
     "message": "Advanced Subtitle Control Panel"
   },
-  "tabDisplay": {
-    "message": "🎨 Style"
+  "tipEnableSubtitle": {
+    "message": "Enable / Disable Custom Subtitles"
+  },
+  "tabGeneral": {
+    "message": "General"
+  },
+  "tabTheme": {
+    "message": "Theme"
   },
   "tabFeatures": {
-    "message": "⚙️ Modes"
+    "message": "Features"
   },
   "tabTools": {
-    "message": "🛠️ Tools"
+    "message": "System"
   },
   "lblFontSize": {
     "message": "Font Size"
@@ -35,23 +38,77 @@
   "lblBgBlur": {
     "message": "Glass Effect (Blur)"
   },
-  "lblTheme": {
-    "message": "Subtitle Theme & Style"
+  "lblTargetLang": {
+    "message": "Target Language (CC)"
   },
   "lblTranslateMode": {
-    "message": "Operation Mode"
+    "message": "Display Mode"
   },
-  "modeDefault": {
-    "message": "📺 Default Buffer (YT Native)"
+  "modeSingle": {
+    "message": "Translation Only (Default)"
   },
-  "modeDualEn": {
-    "message": "🇯🇵 Dual Sub: Romaji + English"
+  "modeDual": {
+    "message": "Dual (Romaji + Translation)"
   },
-  "modeDualId": {
-    "message": "🇯🇵 Dual Sub: Romaji + Indonesian"
+  "lblQuickPresets": {
+    "message": "⚡ Quick Presets (1-Click)"
   },
-  "lblFreeFloating": {
-    "message": "Free-Floating Mode (Draggable anywhere)"
+  "grpDefaultPresets": {
+    "message": "⚡ Default Presets"
+  },
+  "grpMyPresets": {
+    "message": "⭐ My Presets"
+  },
+  "presetCustomOpt": {
+    "message": "⚙️ Custom"
+  },
+  "tipSavePreset": {
+    "message": "Save current style as a new preset"
+  },
+  "tipRenamePreset": {
+    "message": "Rename this preset"
+  },
+  "tipDeletePreset": {
+    "message": "Delete this preset"
+  },
+  "lblTheme": {
+    "message": "🎨 Subtitle Theme"
+  },
+  "themeDefault": {
+    "message": "Standard (Frosted Dark Box)"
+  },
+  "themeComicHeist": {
+    "message": "🎭 Comic Heist (Persona 5)"
+  },
+  "themeWuwa": {
+    "message": "⚔️ Wuthering Waves (Clean & Sharp)"
+  },
+  "themeMetaphor": {
+    "message": "👑 Metaphor: ReFantazio (Asymmetric)"
+  },
+  "themeMedieval": {
+    "message": "📜 Fantasy Scroll (Medieval)"
+  },
+  "themeCinema": {
+    "message": "🎬 Cinema"
+  },
+  "themeNeon": {
+    "message": "🔥 Neon Glow"
+  },
+  "themeRetro": {
+    "message": "📺 Retro VHS"
+  },
+  "themeGaming": {
+    "message": "🎮 Gaming HUD"
+  },
+  "themeSakura": {
+    "message": "🌸 Sakura"
+  },
+  "themeNature": {
+    "message": "🍃 Nature"
+  },
+  "themeInvisible": {
+    "message": "👻 Invisible"
   },
   "lblFontColor": {
     "message": "Subtitle Text Color"
@@ -83,50 +140,149 @@
   "colorCustom": {
     "message": "🎨 Custom Color..."
   },
-  "lblEnableSubtitle": {
-    "message": "Enable Custom Subtitles"
-  },
-  "lblShowHistory": {
-    "message": "Show Chat History Log"
-  },
-  "lblWordGlow": {
-    "message": "✨ Auto Word Glow & Karaoke"
-  },
-  "btnShortcuts": {
-    "message": "⚙️ Edit Shortcuts"
-  },
-  "btnResetPos": {
-    "message": "🔄 Reset Subtitle Position"
-  },
-  "btnResetPosDone": {
-    "message": "Position Reset!"
-  },
-  "errServerBusy": {
-    "message": "⏳ Translation Server Busy..."
-  },
-  "logTitle": {
-    "message": "History Log"
-  },
-  "logEmpty": {
-    "message": "Waiting for video subtitles..."
-  },
-  "lblQuickPresets": {
-    "message": "⚡ Quick Presets (1-Click)"
-  },
-  "lblCurrentPreset": {
-    "message": "Active Profile:"
+  "tipColorPicker": {
+    "message": "Click to pick a custom color"
   },
   "lblAnimationLevel": {
     "message": "✨ Subtitle Animation"
   },
   "animFull": {
-    "message": "⚡ Full (Pop & Wiggle / Glitch)"
+    "message": "⚡ Full (Theme Signature)"
+  },
+  "animSlideUp": {
+    "message": "🚀 Cinematic Slide (Visual Novel)"
+  },
+  "animExpand": {
+    "message": "🌀 Sci-Fi Expand (Cyberpunk)"
+  },
+  "animSlice": {
+    "message": "🎭 Dynamic Slice (Action)"
+  },
+  "animBounce": {
+    "message": "🎈 Playful Bounce (Anime)"
+  },
+  "animBurn": {
+    "message": "🔥 Burn-In (Cinematic)"
+  },
+  "animRipple": {
+    "message": "💧 Ripple (Liquid Drop)"
+  },
+  "animFlip": {
+    "message": "🌀 3D Flip (Dynamic)"
   },
   "animSubtle": {
     "message": "🍃 Subtle (Soft Fade)"
   },
   "animOff": {
     "message": "⛔ Off (Instant)"
+  },
+  "secModePos": {
+    "message": "⚙️ Mode & Positioning"
+  },
+  "lblUseNative": {
+    "message": "⚡ Bypass Google (Instant)"
+  },
+  "hintUseNative": {
+    "message": "Display raw YouTube captions without API translation"
+  },
+  "lblFreeFloating": {
+    "message": "Free-Floating Mode"
+  },
+  "hintFreeFloating": {
+    "message": "Drag subtitles freely anywhere outside the video player"
+  },
+  "secHistory": {
+    "message": "📋 Transcript Log"
+  },
+  "lblShowHistory": {
+    "message": "📋 Show Subtitle History"
+  },
+  "hintShowHistory": {
+    "message": "Searchable transcript with jump-to-time & TXT/SRT/JSON export"
+  },
+  "secVisualFx": {
+    "message": "✨ Visual Effects & Expression"
+  },
+  "lblAmbientGlow": {
+    "message": "🌈 Dynamic Video Ambient Glow"
+  },
+  "hintAmbientGlow": {
+    "message": "Sync subtitle border aura with real-time video scene colors"
+  },
+  "lblWordGlow": {
+    "message": "✨ Auto Word Glow & Highlight"
+  },
+  "lblAutoEmoji": {
+    "message": "🎭 Auto Emoji (CapCut Style)"
+  },
+  "lblTypewriter": {
+    "message": "⌨️ RPG Typewriter Effect"
+  },
+  "lblEmotion": {
+    "message": "🎭 Auto Expressive Tone"
+  },
+  "lblMangaSfx": {
+    "message": "💥 Manga-style SFX"
+  },
+  "lblUiLang": {
+    "message": "Interface Language (UI)"
+  },
+  "lblQuickShortcut": {
+    "message": "⌨️ Quick Shortcut"
+  },
+  "lblShortcutToggleSub": {
+    "message": "Custom ↔ Original YouTube CC"
+  },
+  "btnShortcuts": {
+    "message": "Customize Browser Shortcuts"
+  },
+  "btnResetPos": {
+    "message": "Reset Subtitle Position"
+  },
+  "btnResetPosDone": {
+    "message": "Position Reset!"
+  },
+  "btnResetAll": {
+    "message": "Reset All Settings to Default"
+  },
+  "btnCancel": {
+    "message": "Cancel"
+  },
+  "btnConfirm": {
+    "message": "OK"
+  },
+  "placeholderInput": {
+    "message": "Type here..."
+  },
+  "promptPresetName": {
+    "message": "Enter a name for the new preset:"
+  },
+  "promptRenamePreset": {
+    "message": "Rename this preset:"
+  },
+  "confirmDeletePreset": {
+    "message": "Delete preset \"{name}\"?"
+  },
+  "confirmResetAll": {
+    "message": "Reset all settings to default values? (Your custom presets will be kept)"
+  },
+  "logTitle": {
+    "message": "SUBTITLE HISTORY"
+  },
+  "logEmpty": {
+    "message": "Waiting for video subtitles..."
+  },
+  "logNoMatch": {
+    "message": "No matching subtitles found."
+  },
+  "logSearchPlaceholder": {
+    "message": "🔍 Search transcript..."
+  },
+  "tipHistoryJump": {
+    "message": "Jump to"
+  },
+  "btnHistoryExport": {
+    "message": "Export History (.TXT / .SRT / .JSON)"
   },
   "btnHistoryClear": {
     "message": "Clear History"
@@ -140,13 +296,226 @@
   "btnHistoryClose": {
     "message": "Close"
   },
-  "lblP5Avatar": {
-    "message": "🎭 Persona 5 Character"
+  "fallbackBadge": {
+    "message": "[Original]"
   },
-  "lblP5Speaker": {
-    "message": "Speaker Name (Optional Override)"
+  "tipFallbackBadge": {
+    "message": "Translation connection busy/rate-limited, showing original caption"
   },
-  "lblAutoEmoji": {
-    "message": "Auto Emoji (CapCut Style)"
+  "hintTargetLang": {
+    "message": "Destination language for subtitle translation"
+  },
+  "hintTranslateMode": {
+    "message": "Single translation line or Dual Japanese Romaji + translation"
+  },
+  "hintQuickPresets": {
+    "message": "Apply curated style bundles in 1 click or save your own"
+  },
+  "hintAnimationLevel": {
+    "message": "Entrance motion effect played whenever a new subtitle appears"
+  },
+  "hintWordGlow": {
+    "message": "Highlights quoted dialogue, numbers, honorifics, and key exclamations"
+  },
+  "hintAutoEmoji": {
+    "message": "Appends expressive reaction emojis next to emotional keywords"
+  },
+  "hintTypewriter": {
+    "message": "Reveals each subtitle character-by-character like classic RPG dialogue"
+  },
+  "hintEmotion": {
+    "message": "Animates subtitle motion for singing (♪), shouting (!), sighs, and laughs"
+  },
+  "hintMangaSfx": {
+    "message": "Spawns floating comic sound effects behind subtitles for bracketed audio cues"
+  },
+  "tbFontDec": {
+    "message": "Decrease font size"
+  },
+  "tbFontInc": {
+    "message": "Increase font size"
+  },
+  "tbModeSingle": {
+    "message": "Single"
+  },
+  "tbModeDual": {
+    "message": "Dual"
+  },
+  "tbTipMode": {
+    "message": "Switch Single ↔ Dual (Romaji + Translation)"
+  },
+  "tbTipLock": {
+    "message": "Lock subtitle position"
+  },
+  "tbTipUnlock": {
+    "message": "Unlock subtitle position"
+  },
+  "lblInvisibleFx": {
+    "message": "🖋️ Text Outline & Shadow"
+  },
+  "hintInvisibleFx": {
+    "message": "Invisible theme only: outline and shadow keep text readable on bright scenes"
+  },
+  "lblIfxStyle": {
+    "message": "Style"
+  },
+  "ifxStyleBoth": {
+    "message": "Outline + Shadow"
+  },
+  "ifxStyleOutline": {
+    "message": "Outline only"
+  },
+  "ifxStyleShadow": {
+    "message": "Shadow only"
+  },
+  "ifxSecOutline": {
+    "message": "Outline"
+  },
+  "ifxSecShadow": {
+    "message": "Shadow"
+  },
+  "lblIfxOutlineWidth": {
+    "message": "Thickness"
+  },
+  "lblIfxOutlineColor": {
+    "message": "Color"
+  },
+  "lblIfxOutlineOpacity": {
+    "message": "Opacity"
+  },
+  "lblIfxShadowBlur": {
+    "message": "Blur"
+  },
+  "lblIfxShadowX": {
+    "message": "Offset X"
+  },
+  "lblIfxShadowY": {
+    "message": "Offset Y"
+  },
+  "lblIfxShadowStrength": {
+    "message": "Strength"
+  },
+  "lblIfxShadowColor": {
+    "message": "Color"
+  },
+  "lblIfxShadowOpacity": {
+    "message": "Opacity"
+  },
+  "btnIfxReset": {
+    "message": "↺ Reset Outline & Shadow"
+  },
+  "lblDualTopTrack": {
+    "message": "Dual Reference Line"
+  },
+  "hintDualTopTrack": {
+    "message": "Choose whether the reference line shows Auto, Japanese Romaji, or Original CC"
+  },
+  "dualTrackAuto": {
+    "message": "Auto (Romaji JP / Original)"
+  },
+  "dualTrackRomaji": {
+    "message": "Romaji (Japanese)"
+  },
+  "dualTrackOriginal": {
+    "message": "Original Caption (CC)"
+  },
+  "lblDualSwapOrder": {
+    "message": "↕️ Translation on Top"
+  },
+  "hintDualSwapOrder": {
+    "message": "Place the main translation on the top line and reference text below"
+  },
+  "lblDualBlur": {
+    "message": "Blur-to-Reveal (Listening)"
+  },
+  "hintDualBlur": {
+    "message": "Blur the translation line for listening practice; hover over subtitles to reveal"
+  },
+  "lblGlossary": {
+    "message": "Custom Glossary"
+  },
+  "hintGlossary": {
+    "message": "Force specific translations for character names, terms, or mistranslated words"
+  },
+  "btnManageGlossary": {
+    "message": "Manage"
+  },
+  "glossaryDrawerTitle": {
+    "message": "📖 Custom Glossary"
+  },
+  "btnBack": {
+    "message": "← Back"
+  },
+  "btnExportJson": {
+    "message": "Export"
+  },
+  "btnImportJson": {
+    "message": "Import"
+  },
+  "phGlossarySource": {
+    "message": "Source / wrong word..."
+  },
+  "phGlossaryTarget": {
+    "message": "Replacement..."
+  },
+  "btnAddWord": {
+    "message": "+ Add"
+  },
+  "phGlossarySearch": {
+    "message": "🔍 Search glossary..."
+  },
+  "glossaryEmpty": {
+    "message": "No glossary entries yet. Add one above or click +📖 in Subtitle History!"
+  },
+  "tipHistoryGlossary": {
+    "message": "Add word to Custom Glossary"
+  },
+  "btnSaveShort": {
+    "message": "Save"
+  },
+  "lblChannelProfile": {
+    "message": "Channel Auto Profile"
+  },
+  "hintChannelProfile": {
+    "message": "Pin current theme, Dual mode & language to this YouTube channel; auto-restores on other channels"
+  },
+  "btnPinChannel": {
+    "message": "📌 Pin"
+  },
+  "btnUpdatePin": {
+    "message": "📌 Update"
+  },
+  "btnUnpinChannel": {
+    "message": "Unpin"
+  },
+  "channelNoneActive": {
+    "message": "Open a YouTube video to pin its channel"
+  },
+  "channelSavedListEmpty": {
+    "message": "No pinned channels yet."
+  },
+  "lblBackupRestore": {
+    "message": "Backup & Restore"
+  },
+  "hintBackupRestore": {
+    "message": "Export or restore all settings, Custom Presets, Glossary, and Channel Profiles as JSON"
+  },
+  "btnExportBackup": {
+    "message": "Export Backup"
+  },
+  "btnImportBackup": {
+    "message": "Import Backup"
+  },
+  "confirmImportBackup": {
+    "message": "Restore settings, presets, glossary, and channel profiles from this backup file?"
+  },
+  "msgBackupImported": {
+    "message": "Backup restored successfully!"
+  },
+  "msgBackupInvalid": {
+    "message": "Invalid ImmerseTL backup file."
+  },
+  "msgSubtitlesPaused": {
+    "message": "Subtitles Paused · Press Alt + S to resume"
   }
 }

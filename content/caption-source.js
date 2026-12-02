@@ -7,6 +7,7 @@ window.ImmerseTL = window.ImmerseTL || {};
   let subtitleObservers = [];
   let isObserverHooked = false;
   let observerIntervalId = null;
+  let lastRawCaptionHint = "";
 
   function extractCaptionText(targetNode) {
     let segments = Array.from(targetNode.querySelectorAll('.ytp-caption-segment, .caption-visual-line'));
@@ -20,18 +21,68 @@ window.ImmerseTL = window.ImmerseTL || {};
 
     let raw = "";
     if (leafSegments.length > 0) {
-      raw = leafSegments.map(seg => seg.textContent).join(' ');
+      const parts = leafSegments.map(seg => seg.textContent).filter(t => t && t.trim() !== "");
+      if (ITL.captionProcessor && typeof ITL.captionProcessor.joinCaptionSegments === 'function') {
+        raw = ITL.captionProcessor.joinCaptionSegments(parts);
+      } else {
+        raw = parts.join(' ');
+      }
     } else {
       raw = targetNode.textContent || "";
     }
 
+    const unfilteredRaw = raw.trim();
+
     if (ITL.captionProcessor && typeof ITL.captionProcessor.filterAudioTags === 'function') {
-      return ITL.captionProcessor.filterAudioTags(raw);
+      raw = ITL.captionProcessor.filterAudioTags(raw);
     }
+    if (ITL.captionProcessor && typeof ITL.captionProcessor.cleanCaptionPunctuation === 'function') {
+      raw = ITL.captionProcessor.cleanCaptionPunctuation(raw);
+    }
+
+    lastRawCaptionHint = (raw && raw.trim()) ? unfilteredRaw : "";
     return raw;
   }
 
+  const hadInitialRuntimeId = (() => {
+    try {
+      return Boolean(typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id);
+    } catch (e) {
+      return false;
+    }
+  })();
+
+  function isContextInvalidated() {
+    if (!hadInitialRuntimeId) return false;
+    try {
+      return !(typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id);
+    } catch (e) {
+      return true;
+    }
+  }
+
+  function shutdownInvalidatedContext() {
+    if (observerIntervalId) {
+      clearInterval(observerIntervalId);
+      observerIntervalId = null;
+    }
+    cleanup();
+    if (ITL.ambientGlow && typeof ITL.ambientGlow.cleanup === 'function') {
+      ITL.ambientGlow.cleanup();
+    }
+    if (ITL.overlay && typeof ITL.overlay.clear === 'function') {
+      ITL.overlay.clear();
+    }
+    if (ITL.history && typeof ITL.history.clear === 'function') {
+      ITL.history.clear();
+    }
+  }
+
   function checkObserver() {
+    if (isContextInvalidated()) {
+      shutdownInvalidatedContext();
+      return;
+    }
     if (!document.querySelector('video')) return;
 
     // --- Orphaned Observer GC ---
@@ -119,24 +170,33 @@ window.ImmerseTL = window.ImmerseTL || {};
             // When CC is disabled, empty, or temporarily hidden, start grace period
             if (lastExtractedText !== "") {
               if (ITL.overlay && !ITL.overlay.hideGraceTimeoutId) {
-                ITL.overlay.hideGraceTimeoutId = setTimeout(() => {
+                const runHideGrace = () => {
+                  if (ITL.overlay && typeof ITL.overlay.isHovered === 'function' && ITL.overlay.isHovered()) {
+                    ITL.overlay.hideGraceTimeoutId = setTimeout(runHideGrace, 500);
+                    return;
+                  }
                   lastExtractedText = "";
-                  ITL.overlay.hideGraceTimeoutId = null;
+                  lastRawCaptionHint = "";
+                  if (ITL.overlay) ITL.overlay.hideGraceTimeoutId = null;
                   if (ITL.cueStabilizer && typeof ITL.cueStabilizer.finalize === 'function') {
                     ITL.cueStabilizer.finalize();
                   }
-                  if (ITL.overlay.currentTextElement) {
+                  if (ITL.overlay && ITL.overlay.currentTextElement) {
                     ITL.overlay.currentTextElement.style.opacity = '0';
+                    if (ITL.overlay.element && ITL.overlay.element.classList) {
+                      ITL.overlay.element.classList.remove('itl-has-caption');
+                    }
                     ITL.overlay.ghostTimeoutId = setTimeout(() => {
                       if (typeof ITL.overlay.clear === 'function') {
                         ITL.overlay.clear();
                       }
                       ITL.overlay.ghostTimeoutId = null;
                     }, 400);
-                  } else if (typeof ITL.overlay.clear === 'function') {
+                  } else if (ITL.overlay && typeof ITL.overlay.clear === 'function') {
                     ITL.overlay.clear();
                   }
-                }, CAPTION_HIDE_GRACE_MS);
+                };
+                ITL.overlay.hideGraceTimeoutId = setTimeout(runHideGrace, CAPTION_HIDE_GRACE_MS);
               }
             }
           }
@@ -170,9 +230,16 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (ITL.overlay && ITL.overlay.currentTextElement) {
       if (!anyVisible) {
         if (!ITL.overlay.clearTimeoutId) {
-          ITL.overlay.clearTimeoutId = setTimeout(() => {
+          const runIdleFade = () => {
+            if (ITL.overlay && typeof ITL.overlay.isHovered === 'function' && ITL.overlay.isHovered()) {
+              ITL.overlay.clearTimeoutId = setTimeout(runIdleFade, 600);
+              return;
+            }
             if (ITL.overlay && ITL.overlay.currentTextElement) {
               ITL.overlay.currentTextElement.style.opacity = '0';
+              if (ITL.overlay.element && ITL.overlay.element.classList) {
+                ITL.overlay.element.classList.remove('itl-has-caption');
+              }
               // Actually clear the DOM after transition finishes to prevent ghost UI
               ITL.overlay.ghostTimeoutId = setTimeout(() => {
                 if (ITL.overlay && typeof ITL.overlay.clear === 'function') {
@@ -182,7 +249,8 @@ window.ImmerseTL = window.ImmerseTL || {};
               }, 400);
             }
             if (ITL.overlay) ITL.overlay.clearTimeoutId = null;
-          }, 3000);
+          };
+          ITL.overlay.clearTimeoutId = setTimeout(runIdleFade, 3000);
         }
       } else {
         if (ITL.overlay.clearTimeoutId) {
@@ -227,6 +295,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     });
 
     isObserverHooked = false;
+    lastRawCaptionHint = "";
     if (ITL.overlay && typeof ITL.overlay.updateVisibility === 'function') {
       ITL.overlay.updateVisibility();
     }
@@ -237,11 +306,38 @@ window.ImmerseTL = window.ImmerseTL || {};
     observerIntervalId = setInterval(checkObserver, 1000);
   }
 
+  function syncCurrentCaption() {
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return false;
+    const targetNodes = document.querySelectorAll('.ytp-caption-window-container, #ytp-caption-window-container, .caption-window');
+    for (const targetNode of targetNodes) {
+      const compStyle = typeof getComputedStyle === 'function' ? getComputedStyle(targetNode) : null;
+      const isContainerHidden = (targetNode.offsetWidth === 0 || targetNode.offsetHeight === 0 ||
+        (compStyle && (compStyle.display === 'none' || compStyle.visibility === 'hidden' || compStyle.opacity === '0')));
+      if (isContainerHidden) continue;
+
+      const captionWindow = targetNode.querySelector ? (targetNode.querySelector('.ytp-caption-window') || (targetNode.classList && targetNode.classList.contains('ytp-caption-window') ? targetNode : null)) : null;
+      const cwStyle = (captionWindow && typeof getComputedStyle === 'function') ? getComputedStyle(captionWindow) : null;
+      const isWindowHidden = cwStyle && (cwStyle.display === 'none' || cwStyle.visibility === 'hidden' || cwStyle.opacity === '0');
+      if (isWindowHidden) continue;
+
+      const activeText = extractCaptionText(targetNode);
+      if (activeText && activeText.trim()) {
+        if (ITL.overlay && typeof ITL.overlay.updateCustomSubtitle === 'function') {
+          ITL.overlay.updateCustomSubtitle(activeText, true, true, false);
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
   ITL.captionSource = {
     checkObserver: checkObserver,
     cleanup: cleanup,
     startObserverLoop: startObserverLoop,
+    syncCurrentCaption: syncCurrentCaption,
     get isHooked() { return isObserverHooked; },
-    get observers() { return subtitleObservers; }
+    get observers() { return subtitleObservers; },
+    get lastRawCaptionHint() { return lastRawCaptionHint; }
   };
 })(window.ImmerseTL);

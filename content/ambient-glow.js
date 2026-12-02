@@ -1,0 +1,241 @@
+// content/ambient-glow.js - Lightweight 8x4 offscreen video color sampler for subtitle ambient aura
+
+if (typeof window === 'undefined') {
+  global.window = {};
+}
+window.ImmerseTL = window.ImmerseTL || {};
+
+(function (ITL) {
+  const SAMPLE_INTERVAL_MS = 750;
+  const SAMPLE_W = 8;
+  const SAMPLE_H = 4;
+
+  let samplerIntervalId = null;
+  let offscreenCanvas = null;
+  let offscreenCtx = null;
+  let securityBlocked = false;
+  let lastAppliedRgb = '';
+
+  function rgbToHsl(r, g, b) {
+    const rn = r / 255;
+    const gn = g / 255;
+    const bn = b / 255;
+    const max = Math.max(rn, gn, bn);
+    const min = Math.min(rn, gn, bn);
+    let h = 0;
+    let s = 0;
+    const l = (max + min) / 2;
+
+    if (max !== min) {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      switch (max) {
+        case rn:
+          h = ((gn - bn) / d + (gn < bn ? 6 : 0)) / 6;
+          break;
+        case gn:
+          h = ((bn - rn) / d + 2) / 6;
+          break;
+        default:
+          h = ((rn - gn) / d + 4) / 6;
+          break;
+      }
+    }
+    return [h, s, l];
+  }
+
+  function hslToRgb(h, s, l) {
+    if (s === 0) {
+      const gray = Math.round(l * 255);
+      return [gray, gray, gray];
+    }
+    const hue2rgb = (p, q, t) => {
+      let tn = t;
+      if (tn < 0) tn += 1;
+      if (tn > 1) tn -= 1;
+      if (tn < 1 / 6) return p + (q - p) * 6 * tn;
+      if (tn < 1 / 2) return q;
+      if (tn < 2 / 3) return p + (q - p) * (2 / 3 - tn) * 6;
+      return p;
+    };
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    return [
+      Math.round(hue2rgb(p, q, h + 1 / 3) * 255),
+      Math.round(hue2rgb(p, q, h) * 255),
+      Math.round(hue2rgb(p, q, h - 1 / 3) * 255)
+    ];
+  }
+
+  /**
+   * Computes a normalized, vibrant "R, G, B" string from an RGBA Uint8ClampedArray.
+   * Returns null if the sampled region is near-pitch-black so dark fades stay neutral.
+   */
+  function computeVibrantAmbientRgb(rgbaData) {
+    if (!rgbaData || rgbaData.length < 4) return null;
+
+    let sumR = 0;
+    let sumG = 0;
+    let sumB = 0;
+    let count = 0;
+
+    for (let i = 0; i + 3 < rgbaData.length; i += 4) {
+      const alpha = rgbaData[i + 3];
+      if (alpha < 32) continue;
+      sumR += rgbaData[i];
+      sumG += rgbaData[i + 1];
+      sumB += rgbaData[i + 2];
+      count++;
+    }
+
+    if (count === 0) return null;
+
+    const avgR = sumR / count;
+    const avgG = sumG / count;
+    const avgB = sumB / count;
+    const luminance = 0.2126 * avgR + 0.7152 * avgG + 0.0722 * avgB;
+
+    // Fade off ambient tint on near-pitch-black frames
+    if (luminance < 12) return null;
+
+    let [h, s, l] = rgbToHsl(avgR, avgG, avgB);
+
+    // Boost subtle chromatic colors while keeping pure grayscale neutral
+    if (s >= 0.08) {
+      s = Math.max(0.38, Math.min(0.92, s * 1.25));
+    }
+    // Clamp lightness so glow aura is always visible yet never harsh white
+    l = Math.max(0.48, Math.min(0.68, l));
+
+    const [outR, outG, outB] = hslToRgb(h, s, l);
+    return `${outR}, ${outG}, ${outB}`;
+  }
+
+  function getOverlayElement() {
+    if (ITL.overlay && ITL.overlay.element) return ITL.overlay.element;
+    if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+      return document.getElementById('yt-smart-translate-overlay');
+    }
+    return null;
+  }
+
+  function clearGlowStyle() {
+    lastAppliedRgb = '';
+    const overlayEl = getOverlayElement();
+    if (overlayEl) {
+      if (overlayEl.classList) overlayEl.classList.remove('ambient-glow-active');
+      if (overlayEl.style && typeof overlayEl.style.removeProperty === 'function') {
+        overlayEl.style.removeProperty('--ambient-rgb');
+      } else if (overlayEl.style && typeof overlayEl.style.setProperty === 'function') {
+        overlayEl.style.setProperty('--ambient-rgb', '');
+      }
+    }
+  }
+
+  function isAmbientEnabled() {
+    return Boolean(
+      ITL.settings &&
+      ITL.settings.ambientGlowEnabled === true &&
+      ITL.settings.isSubtitleOverlayEnabled !== false
+    );
+  }
+
+  function ensureCanvas() {
+    if (offscreenCanvas && offscreenCtx) return true;
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return false;
+    const cvs = document.createElement('canvas');
+    if (!cvs || typeof cvs.getContext !== 'function') return false;
+    cvs.width = SAMPLE_W;
+    cvs.height = SAMPLE_H;
+    const ctx = cvs.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return false;
+    offscreenCanvas = cvs;
+    offscreenCtx = ctx;
+    return true;
+  }
+
+  function sampleOnce() {
+    if (!isAmbientEnabled() || securityBlocked) return null;
+    if (typeof document === 'undefined' || document.hidden) return null;
+
+    const video = typeof document.querySelector === 'function' ? document.querySelector('video') : null;
+    if (!video || video.paused || video.ended || video.readyState < 2) return null;
+
+    const vw = video.videoWidth || 0;
+    const vh = video.videoHeight || 0;
+    if (vw <= 0 || vh <= 0) return null;
+
+    const overlayEl = getOverlayElement();
+    if (!overlayEl) return null;
+    if (!ensureCanvas()) return null;
+
+    let imageData = null;
+    try {
+      // Sample bottom 35% of the video frame (the exact region behind subtitles)
+      const sy = Math.floor(vh * 0.65);
+      const sh = Math.max(1, vh - sy);
+      offscreenCtx.drawImage(video, 0, sy, vw, sh, 0, 0, SAMPLE_W, SAMPLE_H);
+      imageData = offscreenCtx.getImageData(0, 0, SAMPLE_W, SAMPLE_H);
+    } catch (e) {
+      // Cross-origin or DRM-protected stream: disable silently for current video
+      securityBlocked = true;
+      clearGlowStyle();
+      return null;
+    }
+
+    const rgbStr = computeVibrantAmbientRgb(imageData && imageData.data);
+    if (!rgbStr) {
+      clearGlowStyle();
+      return null;
+    }
+
+    if (rgbStr !== lastAppliedRgb) {
+      lastAppliedRgb = rgbStr;
+      if (overlayEl.style && typeof overlayEl.style.setProperty === 'function') {
+        overlayEl.style.setProperty('--ambient-rgb', rgbStr);
+      }
+      if (overlayEl.classList) {
+        overlayEl.classList.add('ambient-glow-active');
+      }
+    }
+    return rgbStr;
+  }
+
+  function syncState() {
+    if (isAmbientEnabled()) {
+      if (!samplerIntervalId) {
+        samplerIntervalId = setInterval(sampleOnce, SAMPLE_INTERVAL_MS);
+      }
+      sampleOnce();
+    } else {
+      if (samplerIntervalId) {
+        clearInterval(samplerIntervalId);
+        samplerIntervalId = null;
+      }
+      clearGlowStyle();
+    }
+  }
+
+  function cleanup() {
+    if (samplerIntervalId) {
+      clearInterval(samplerIntervalId);
+      samplerIntervalId = null;
+    }
+    securityBlocked = false;
+    clearGlowStyle();
+  }
+
+  ITL.ambientGlow = {
+    computeVibrantAmbientRgb,
+    sampleOnce,
+    syncState,
+    cleanup,
+    get isRunning() { return samplerIntervalId !== null; },
+    get lastAppliedRgb() { return lastAppliedRgb; },
+    get isSecurityBlocked() { return securityBlocked; }
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = ITL.ambientGlow;
+  }
+})(window.ImmerseTL);

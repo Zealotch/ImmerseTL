@@ -22,7 +22,7 @@
       overflow-y: auto;
       overflow-x: hidden;
       margin: 0;
-      padding: 14px 14px 28px 14px;
+      padding: 12px 13px 18px 13px;
       background: radial-gradient(circle at top right, #24161b 0%, #15151a 50%, #0d0d10 100%);
       color: #fff;
     }
@@ -55,12 +55,31 @@
     }
     
     .header {
-      margin-bottom: 12px;
+      margin-bottom: 9px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      padding-bottom: 10px;
+      padding-bottom: 8px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+    }
+
+    .ui-ico {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      display: inline-block;
+      vertical-align: middle;
+      color: #9ba1a6;
+      transition: color 0.18s ease;
+    }
+
+    .tab-btn.active .ui-ico,
+    .tab-btn:hover .ui-ico {
+      color: #ffffff;
+    }
+
+    .label-info-row .ui-ico {
+      color: #ff6b6b;
     }
 
     .header-text h2 {
@@ -81,6 +100,13 @@
       margin: 0;
     }
 
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
     .badge-ver {
       font-size: 10px;
       font-weight: 700;
@@ -99,7 +125,7 @@
       border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 9px;
       padding: 3px;
-      margin-bottom: 12px;
+      margin-bottom: 9px;
       gap: 3px;
     }
 
@@ -108,7 +134,7 @@
       background: transparent;
       border: 1px solid transparent;
       border-radius: 7px;
-      padding: 7px 4px;
+      padding: 6px 4px;
       font-size: 11.5px;
       font-weight: 600;
       color: #9ba1a6;
@@ -137,6 +163,30 @@
     .tab-panel {
       display: none;
       animation: tabFadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .paused-banner {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 5px 10px;
+      margin-bottom: 8px;
+      border-radius: 7px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fcd34d;
+      font-size: 10.5px;
+      font-weight: 600;
+      animation: tabFadeIn 0.18s ease forwards;
+    }
+
+    .paused-banner.show {
+      display: flex;
+    }
+
+    body.is-paused .tab-panel.active {
+      opacity: 0.65;
     }
 
     .tab-panel.active {
@@ -191,18 +241,22 @@
     }
     
     .setting-group {
+      position: relative;
+      z-index: 1;
       background: rgba(255, 255, 255, 0.035);
       border: 1px solid rgba(255, 255, 255, 0.06);
-      border-radius: 10px;
-      padding: 10px 12px;
-      margin-bottom: 8px;
+      border-radius: 9px;
+      padding: 8px 11px;
+      margin-bottom: 6px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
       transition: background 0.2s, border-color 0.2s;
     }
     
-    .setting-group:hover {
+    .setting-group:hover,
+    .setting-group:focus-within {
+      z-index: 60;
       background: rgba(255, 255, 255, 0.055);
       border-color: rgba(255, 255, 255, 0.1);
     }
@@ -366,13 +420,13 @@
     
     select {
       width: 100%;
-      padding: 8px 24px 8px 10px;
+      padding: 7px 24px 7px 10px;
       background: rgba(0, 0, 0, 0.4);
       color: #fff;
       border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 6px;
       font-family: inherit;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 500;
       cursor: pointer;
       outline: none;
@@ -380,6 +434,10 @@
       transition: border-color 0.2s, box-shadow 0.2s;
     }
     
+    select:hover {
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
     select:focus {
       border-color: #ff3333;
       box-shadow: 0 0 6px rgba(255, 51, 51, 0.3);
@@ -404,12 +462,17 @@
     .select-wrapper::after {
       content: "▾";
       font-size: 11px;
-      color: #ff5555;
+      color: #9ba1a6;
       position: absolute;
       right: 10px;
       top: 50%;
       transform: translateY(-50%);
       pointer-events: none;
+      transition: color 0.18s ease;
+    }
+
+    .select-wrapper:hover::after {
+      color: #e2e8f0;
     }
 
     /* Preset Action Buttons */
@@ -466,17 +529,139 @@
       box-shadow: 0 0 10px rgba(239, 68, 68, 0.4);
     }
     
+    /* Compact Label + Info Badge & Floating Glass Tooltip */
+    .label-info-row {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      max-width: calc(100% - 44px);
+    }
+
+    .setting-header .label-info-row {
+      max-width: 100%;
+    }
+
+    .info-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #9ba1a6;
+      font-size: 9.5px;
+      font-weight: 800;
+      line-height: 1;
+      cursor: help;
+      flex-shrink: 0;
+      user-select: none;
+      outline: none;
+      transition: all 0.16s ease;
+    }
+
+    .info-badge:hover,
+    .info-badge:focus-visible {
+      background: rgba(255, 51, 51, 0.25);
+      border-color: rgba(255, 85, 85, 0.75);
+      color: #ffffff;
+      box-shadow: 0 0 8px rgba(255, 51, 51, 0.4);
+      transform: scale(1.08);
+    }
+
+    .info-tooltip {
+      position: absolute;
+      left: 0;
+      top: calc(100% + 7px);
+      width: 238px;
+      padding: 7px 9px;
+      border-radius: 7px;
+      background: rgba(14, 14, 20, 0.97);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 85, 85, 0.35);
+      border-left: 2.5px solid #ff4444;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.72), 0 0 12px rgba(255, 51, 51, 0.12);
+      color: #e2e8f0;
+      font-size: 10.5px;
+      font-weight: 400;
+      line-height: 1.38;
+      letter-spacing: 0.1px;
+      z-index: 200;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-4px);
+      transition: opacity 0.16s cubic-bezier(0.16, 1, 0.3, 1), transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.16s;
+    }
+
+    .info-tooltip.tooltip-up {
+      top: auto;
+      bottom: calc(100% + 7px);
+      transform: translateY(4px);
+    }
+
+    .info-badge:hover + .info-tooltip,
+    .info-badge:focus-visible + .info-tooltip {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+
+    .feature-section-title {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: #8b949e;
+      margin: 9px 2px 5px 2px;
+    }
+
+    .feature-section-title:first-child {
+      margin-top: 1px;
+    }
+
+    .btn-danger-outline {
+      border-color: rgba(239, 68, 68, 0.35) !important;
+      color: #fca5a5 !important;
+      background: rgba(239, 68, 68, 0.08) !important;
+    }
+
+    .btn-danger-outline:hover {
+      border-color: rgba(239, 68, 68, 0.75) !important;
+      background: rgba(239, 68, 68, 0.2) !important;
+      color: #ffffff !important;
+    }
+
+    .popup-footer {
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      text-align: center;
+      font-size: 10.5px;
+      color: #6e7681;
+      letter-spacing: 0.4px;
+    }
+
     /* Custom Toggle Switch */
+    .setting-group.toggle-container {
+      padding: 7px 11px;
+      margin-bottom: 5px;
+      gap: 8px;
+    }
+
     .toggle-container {
       display: flex;
       flex-direction: row;
       align-items: center;
       justify-content: space-between;
-      cursor: pointer;
     }
     
     .toggle-container label {
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 600;
       color: #e2e8f0;
       cursor: pointer;
@@ -566,14 +751,15 @@
     }
     
     #resetPosBtn {
-      background: linear-gradient(135deg, #e60000, #b30000);
-      color: white;
-      box-shadow: 0 3px 10px rgba(255, 0, 0, 0.25);
+      background: rgba(255, 255, 255, 0.05);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.14);
     }
     
     #resetPosBtn:hover {
-      transform: translateY(-1px);
-      box-shadow: 0 5px 14px rgba(255, 0, 0, 0.4);
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.28);
+      color: #ffffff;
     }
     
     #resetPosBtn:active {
@@ -582,8 +768,9 @@
 
     /* Theme Preview Mini Box */
     .theme-preview-box {
+      position: relative;
       margin-top: 2px;
-      padding: 8px 12px;
+      padding: 10px 28px 10px 12px;
       border-radius: 8px;
       text-align: center;
       transition: all 0.3s ease;
@@ -592,6 +779,36 @@
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       box-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+    }
+    .theme-preview-box.preview-light-bg {
+      background: linear-gradient(135deg, #e2e8f0 0%, #cbd5e1 100%) !important;
+      border-color: rgba(0, 0, 0, 0.15) !important;
+    }
+    .preview-bg-toggle {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      font-size: 11px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .preview-bg-toggle:hover {
+      background: rgba(255, 255, 255, 0.25);
+    }
+    .preview-dual-romaji {
+      display: block;
+      font-size: 10.5px;
+      font-style: italic;
+      color: #cbd5e1;
+      margin-bottom: 2px;
+      opacity: 0.9;
     }
     .theme-preview-text {
       font-size: 12.5px;
@@ -733,6 +950,450 @@
       text-shadow: 1px 1px 2px rgba(0,0,0,0.9);
       font-family: 'Segoe UI', sans-serif;
       letter-spacing: 0.3px;
+    }
+
+    /* Mini Toast Feedback Pill */
+    .popup-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 12px;
+      transform: translateX(-50%) translateY(14px);
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(16, 18, 24, 0.95);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65);
+      color: #6ee7b7;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      z-index: 1200;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .popup-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    button:active {
+      transform: scale(0.97);
+    }
+
+    /* Per-Channel Auto Profile & Backup Controls */
+    .channel-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .channel-name-pill {
+      flex: 1;
+      min-width: 0;
+      font-size: 11px;
+      color: #9ba1a6;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .channel-name-pill.is-active {
+      color: #34d399;
+      font-weight: 600;
+    }
+
+    #pinChannelBtn {
+      background: rgba(52, 211, 153, 0.12);
+      border-color: rgba(52, 211, 153, 0.35);
+      color: #6ee7b7;
+    }
+
+    #pinChannelBtn:hover {
+      background: rgba(52, 211, 153, 0.24);
+      border-color: rgba(52, 211, 153, 0.65);
+      color: #ffffff;
+    }
+
+    .channel-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .channel-list-box {
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 4px;
+      padding-top: 6px;
+      border-top: 1px dashed rgba(255, 255, 255, 0.09);
+      max-height: 110px;
+      overflow-y: auto;
+    }
+
+    .channel-list-box.open {
+      display: flex;
+    }
+
+    .backup-btn-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .backup-btn-row button {
+      flex: 1;
+      padding: 8px 8px;
+      font-size: 11px;
+      background: rgba(255, 255, 255, 0.06);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .backup-btn-row button:hover {
+      background: rgba(255, 51, 51, 0.2);
+      border-color: rgba(255, 85, 85, 0.55);
+      color: #ffffff;
+    }
+
+    /* Compact Glossary Row & Full-View Drawer */
+    .glossary-manage-btn {
+      width: auto;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      gap: 5px;
+      background: rgba(255, 51, 51, 0.14);
+      color: #ff8888;
+      border: 1px solid rgba(255, 85, 85, 0.35);
+      cursor: pointer;
+    }
+
+    .mini-count-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 16px;
+      height: 15px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: rgba(255, 51, 51, 0.25);
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .card-divider {
+      border-top: 1px dashed rgba(255, 255, 255, 0.08);
+      padding-top: 7px;
+      margin-top: 2px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .glossary-manage-btn:hover {
+      background: rgba(255, 51, 51, 0.28);
+      color: #ffffff;
+    }
+
+    .glossary-drawer {
+      position: fixed;
+      inset: 0;
+      background: #121218;
+      z-index: 900;
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      gap: 8px;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateX(18px);
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.2s;
+    }
+
+    .glossary-drawer.open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transform: translateX(0);
+    }
+
+    .gd-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .gd-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffffff;
+      flex: 1;
+      text-align: center;
+    }
+
+    .gd-btn-sm {
+      width: auto;
+      padding: 4px 8px;
+      font-size: 10.5px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.07);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .gd-btn-sm:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+    }
+
+    .gd-add-row {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .gd-input {
+      flex: 1;
+      min-width: 0;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(0, 0, 0, 0.45);
+      color: #ffffff;
+      font-size: 11.5px;
+      outline: none;
+    }
+
+    .gd-input:focus {
+      border-color: #ff4444;
+    }
+
+    .gd-add-btn {
+      width: auto;
+      padding: 6px 10px;
+      font-size: 11px;
+      background: #ff3333;
+      color: #ffffff;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .gd-add-btn:hover {
+      background: #ff5555;
+    }
+
+    .gd-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding-right: 2px;
+    }
+
+    .gd-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 11.5px;
+    }
+
+    .gd-item-text {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .gd-src {
+      color: #7efcf0;
+      font-weight: 600;
+    }
+
+    .gd-arrow {
+      color: #8b949e;
+      margin: 0 4px;
+    }
+
+    .gd-tgt {
+      color: #ffffff;
+    }
+
+    .gd-del {
+      width: auto;
+      padding: 2px 6px;
+      font-size: 11px;
+      background: transparent;
+      color: #9ba1a6;
+      border-radius: 4px;
+    }
+
+    .gd-del:hover {
+      background: rgba(239, 68, 68, 0.25);
+      color: #fca5a5;
+    }
+
+    .gd-empty {
+      text-align: center;
+      color: #8b949e;
+      font-size: 11px;
+      padding: 24px 10px;
+      line-height: 1.4;
+    }
+
+    /* Dual Mode Conditional Sub-Options */
+    #dualOptionsGroup {
+      display: none;
+      border-color: rgba(255, 85, 85, 0.25);
+      gap: 8px;
+    }
+
+    #dualOptionsGroup.visible {
+      display: flex;
+      animation: tabFadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .dual-opt-divider {
+      border-top: 1px dashed rgba(255, 255, 255, 0.09);
+      padding-top: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .dual-opt-divider label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #e2e8f0;
+      cursor: pointer;
+    }
+
+    /* Invisible Theme: Text Outline & Shadow (advanced) */
+    #invisibleFxGroup {
+      display: none;
+      border-color: rgba(255, 85, 85, 0.25);
+    }
+
+    #invisibleFxGroup.visible {
+      display: flex;
+      animation: tabFadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    #invisibleFxGroup .ifx-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .ifx-body {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: opacity 0.18s ease;
+    }
+
+    .ifx-body.disabled {
+      opacity: 0.4;
+      pointer-events: none;
+    }
+
+    .ifx-section {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding-top: 6px;
+      border-top: 1px dashed rgba(255, 255, 255, 0.09);
+    }
+
+    .ifx-section[hidden] {
+      display: none;
+    }
+
+    .ifx-section-title {
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      color: #ff7777;
+    }
+
+    .ifx-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+
+    .ifx-row input[type="range"] {
+      width: 112px;
+      margin: 0;
+    }
+
+    .ifx-ctrl {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ifx-val {
+      min-width: 34px;
+      text-align: right;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #ff5555;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ifx-color {
+      width: 30px;
+      height: 20px;
+      padding: 0;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 5px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .ifx-select {
+      width: 140px;
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+
+    .ifx-reset {
+      padding: 6px 10px;
+      font-size: 11px;
+      background: rgba(255, 255, 255, 0.05);
+      color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .ifx-reset:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
     }
 
     /* Quick Presets Grid Styles */
@@ -913,107 +1574,221 @@
   
   <div class="header">
     <div class="header-text">
-      <h2><span style="font-size: 16px;">⚡</span> <span data-i18n="uiTitle">ImmerseTL</span></h2>
-      <p class="subtitle" data-i18n="uiSubtitle">Panel Pengaturan Subtitle Lanjutan</p>
+      <h2><svg class="ui-ico" style="width:16px;height:16px;color:#ff3333;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> <span data-i18n="uiTitle">ImmerseTL</span></h2>
+      <p class="subtitle" data-i18n="uiSubtitle">Advanced Subtitle Control Panel</p>
     </div>
-    <span class="badge-ver">PRO</span>
+    <div class="header-actions">
+      <span class="badge-ver">PRO</span>
+      <label class="toggle-switch" data-i18n-title="tipEnableSubtitle" title="Enable / Disable Custom Subtitles">
+        <input type="checkbox" id="enableSubtitle">
+        <span class="slider"></span>
+      </label>
+    </div>
   </div>
 
   <!-- Modern Tab Navigation Bar -->
   <div class="tab-bar">
     <button class="tab-btn active" data-tab="tab-general" id="btnTabGeneral">
-      <span data-i18n="tabGeneral">⚙️ Umum</span>
+      <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span data-i18n="tabGeneral">General</span>
     </button>
     <button class="tab-btn" data-tab="tab-theme" id="btnTabTheme">
-      <span data-i18n="tabTheme">🎨 Tema</span>
+      <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+      <span data-i18n="tabTheme">Theme</span>
     </button>
     <button class="tab-btn" data-tab="tab-features" id="btnTabFeatures">
-      <span data-i18n="tabFeatures">✨ Fitur</span>
+      <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
+      <span data-i18n="tabFeatures">Features</span>
     </button>
     <button class="tab-btn" data-tab="tab-tools" id="btnTabTools">
-      <span data-i18n="tabTools">🛠️ Pintasan</span>
+      <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      <span data-i18n="tabTools">System</span>
     </button>
   </div>
 
-  <!-- TAB 1: UMUM (GENERAL) -->
+  <!-- Paused Status Banner (shown when Master Toggle is OFF) -->
+  <div id="pausedBanner" class="paused-banner">
+    <span>⏸</span>
+    <span data-i18n="msgSubtitlesPaused">Subtitles Paused · Press Alt + S to resume</span>
+  </div>
+
+  <!-- TAB 1: GENERAL -->
   <div id="tab-general" class="tab-panel active">
-    <!-- Font Size with Direct Numeric Input -->
+    <!-- Grouped Appearance Sliders -->
     <div class="setting-group">
-      <div class="setting-header">
-        <label for="fontSize" data-i18n="lblFontSize">Ukuran Font</label>
-        <div class="num-input-wrap">
-          <input type="number" id="fontSizeInput" class="num-input" min="10" max="64" step="1" value="28">
-          <span class="unit-badge">px</span>
+      <div>
+        <div class="setting-header">
+          <label for="fontSize" data-i18n="lblFontSize">Font Size</label>
+          <div class="num-input-wrap">
+            <input type="number" id="fontSizeInput" class="num-input" min="10" max="72" step="1" value="28">
+            <span class="unit-badge">px</span>
+          </div>
         </div>
+        <input type="range" id="fontSize" min="10" max="72" step="1" value="28">
       </div>
-      <input type="range" id="fontSize" min="10" max="64" step="1" value="28">
+
+      <div class="card-divider">
+        <div class="setting-header">
+          <label for="bgOpacity" data-i18n="lblBgOpacity">Background Opacity</label>
+          <div class="num-input-wrap">
+            <input type="number" id="bgOpacityInput" class="num-input" min="0" max="100" step="1" value="60">
+            <span class="unit-badge">%</span>
+          </div>
+        </div>
+        <input type="range" id="bgOpacity" min="0" max="100" step="1" value="60">
+      </div>
+
+      <div class="card-divider">
+        <div class="setting-header">
+          <label for="bgBlur" data-i18n="lblBgBlur">Glass Effect (Blur)</label>
+          <div class="num-input-wrap">
+            <input type="number" id="bgBlurInput" class="num-input" min="0" max="50" step="1" value="8">
+            <span class="unit-badge">px</span>
+          </div>
+        </div>
+        <input type="range" id="bgBlur" min="0" max="50" step="1" value="8">
+      </div>
     </div>
 
-    <!-- Background Opacity with Direct Numeric Input -->
+    <!-- Grouped Translation Settings -->
     <div class="setting-group">
-      <div class="setting-header">
-        <label for="bgOpacity" data-i18n="lblBgOpacity">Kegelapan Background</label>
-        <div class="num-input-wrap">
-          <input type="number" id="bgOpacityInput" class="num-input" min="0" max="100" step="1" value="60">
-          <span class="unit-badge">%</span>
+      <div>
+        <div class="setting-header" style="margin-bottom: 4px;">
+          <div class="label-info-row">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            <span data-i18n="lblTargetLang">Target Language (CC)</span>
+            <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+            <span class="info-tooltip" data-i18n="hintTargetLang">Destination language for subtitle translation</span>
+          </div>
+        </div>
+        <div class="select-wrapper">
+          <select id="target-lang" class="custom-select">
+            <option value="id">Bahasa Indonesia (ID)</option>
+            <option value="en">English (EN)</option>
+            <option value="ja">日本語 — Japanese (JA)</option>
+            <option value="ko">한국어 — Korean (KO)</option>
+            <option value="zh-CN">简体中文 — Chinese (ZH)</option>
+          </select>
         </div>
       </div>
-      <input type="range" id="bgOpacity" min="0" max="100" step="1" value="60">
-    </div>
 
-    <!-- Glass Effect Blur with Direct Numeric Input -->
-    <div class="setting-group">
-      <div class="setting-header">
-        <label for="bgBlur" data-i18n="lblBgBlur">Efek Kaca (Blur)</label>
-        <div class="num-input-wrap">
-          <input type="number" id="bgBlurInput" class="num-input" min="0" max="30" step="1" value="8">
-          <span class="unit-badge">px</span>
+      <div class="card-divider">
+        <div class="setting-header">
+          <div class="label-info-row">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="12" x2="21" y2="12"/></svg>
+            <span data-i18n="lblTranslateMode">Display Mode</span>
+            <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+            <span class="info-tooltip tooltip-up" data-i18n="hintTranslateMode">Single translation line or Dual Japanese Romaji + translation</span>
+          </div>
+        </div>
+        <div class="select-wrapper">
+          <select id="translate-mode" class="custom-select">
+            <option value="default" data-i18n="modeSingle">Translation Only (Default)</option>
+            <option value="dual" data-i18n="modeDual">Dual (Romaji + Translation)</option>
+          </select>
         </div>
       </div>
-      <input type="range" id="bgBlur" min="0" max="30" step="1" value="8">
     </div>
 
-    <!-- Target Language -->
-    <div class="setting-group">
+    <!-- Dual Mode Only: Reference Line & Swap Order -->
+    <div class="setting-group" id="dualOptionsGroup">
       <div class="setting-header">
-        <span data-i18n="lblTargetLang">🌐 Bahasa Tujuan</span>
+        <div class="label-info-row">
+          <label for="dualTopTrack" data-i18n="lblDualTopTrack">📑 Dual Reference Line</label>
+          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+          <span class="info-tooltip tooltip-up" data-i18n="hintDualTopTrack">Choose whether the reference line shows Auto, Japanese Romaji, or Original CC</span>
+        </div>
       </div>
-      <div class="custom-select-wrapper">
-        <select id="target-lang" class="custom-select">
-          <option value="id">🇮🇩 Indonesia (ID)</option>
-          <option value="en">🇬🇧 English (EN)</option>
-          <option value="ja">🇯🇵 Japanese (JA)</option>
-          <option value="ko">🇰🇷 Korean (KO)</option>
-          <option value="zh-CN">🇨🇳 Chinese (Simplified)</option>
+      <div class="select-wrapper">
+        <select id="dualTopTrack">
+          <option value="auto" data-i18n="dualTrackAuto">Auto (Romaji JP / Original)</option>
+          <option value="romaji" data-i18n="dualTrackRomaji">Romaji (Japanese)</option>
+          <option value="original" data-i18n="dualTrackOriginal">Original Caption (CC)</option>
         </select>
       </div>
+
+      <div class="dual-opt-divider">
+        <div class="label-info-row">
+          <label for="dualSwapOrder" data-i18n="lblDualSwapOrder">↕️ Translation on Top</label>
+          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+          <span class="info-tooltip tooltip-up" data-i18n="hintDualSwapOrder">Place the main translation on the top line and reference text below</span>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="dualSwapOrder">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="dual-opt-divider">
+        <div class="label-info-row">
+          <label for="dualBlurTranslation" data-i18n="lblDualBlur">👁️ Blur-to-Reveal (Listening)</label>
+          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+          <span class="info-tooltip tooltip-up" data-i18n="hintDualBlur">Blur the translation line for listening practice; hover over subtitles to reveal</span>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="dualBlurTranslation">
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+    <!-- Per-Channel Auto Profile Compact Card -->
+    <div class="setting-group" id="channelProfileCard">
+      <div class="setting-header">
+        <div class="label-info-row">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>
+          <span data-i18n="lblChannelProfile">Channel Auto Profile</span>
+          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+          <span class="info-tooltip tooltip-up" data-i18n="hintChannelProfile">Pin current theme, Dual mode &amp; language to this YouTube channel; auto-restores on other channels</span>
+        </div>
+        <button type="button" id="toggleChannelListBtn" class="gd-btn-sm">
+          📌 <span id="channelCountBadge">0</span>
+        </button>
+      </div>
+      <div class="channel-bar">
+        <span id="activeChannelLabel" class="channel-name-pill" data-i18n="channelNoneActive">Open a YouTube video to pin its channel</span>
+        <div class="channel-actions">
+          <button type="button" id="pinChannelBtn" class="glossary-manage-btn" data-i18n="btnPinChannel" style="display: none;">📌 Pin</button>
+          <button type="button" id="unpinChannelBtn" class="gd-btn-sm" data-i18n="btnUnpinChannel" style="display: none;">Unpin</button>
+        </div>
+      </div>
+      <div id="channelPinnedList" class="channel-list-box"></div>
     </div>
 
-    <!-- Translation Mode -->
-    <div class="setting-group">
-      <div class="setting-header">
-        <span data-i18n="lblTranslateMode">🔄 Mode Tampilan</span>
+    <!-- Custom Glossary Compact Row -->
+    <div class="setting-group toggle-container">
+      <div class="label-info-row">
+        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <label for="glossaryEnabled" data-i18n="lblGlossary">Custom Glossary</label>
+        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+        <span class="info-tooltip tooltip-up" data-i18n="hintGlossary">Force specific translations for character names, terms, or mistranslated words</span>
       </div>
-      <div class="custom-select-wrapper">
-        <select id="translate-mode" class="custom-select">
-          <option value="default">Hanya Terjemahan (Default)</option>
-          <option value="dual">Dual (Romaji + Terjemahan)</option>
-        </select>
+      <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+        <button type="button" id="openGlossaryBtn" class="glossary-manage-btn">
+          <span data-i18n="btnManageGlossary">Manage</span><span id="glossaryCountBadge" class="mini-count-pill">0</span>
+        </button>
+        <label class="toggle-switch">
+          <input type="checkbox" id="glossaryEnabled">
+          <span class="slider"></span>
+        </label>
       </div>
     </div>
   </div>
 
-  <!-- TAB 2: TEMA (THEME BUILDER) -->
+  <!-- TAB 2: THEME BUILDER -->
   <div id="tab-theme" class="tab-panel">
     <!-- Quick Presets Section -->
     <div class="setting-group" id="quickPresetsGroup">
       <div class="setting-header">
-        <span data-i18n="lblQuickPresets">⚡ Quick Presets (1-Klik)</span>
+        <div class="label-info-row">
+          <span data-i18n="lblQuickPresets">⚡ Quick Presets (1-Click)</span>
+          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+          <span class="info-tooltip" data-i18n="hintQuickPresets">Apply curated style bundles in 1 click or save your own</span>
+        </div>
       </div>
       <div class="preset-controls">
         <div class="select-wrapper">
           <select id="presetDropdown">
-            <optgroup label="⚡ Default Presets" id="defaultPresetsGroup">
+            <optgroup label="⚡ Default Presets" data-i18n-label="grpDefaultPresets" id="defaultPresetsGroup">
               <option value="cinema">🎬 Cinema</option>
               <option value="comicHeist">🎭 Comic Heist</option>
               <option value="wuwa">🌊 Wuthering Waves</option>
@@ -1022,15 +1797,15 @@
               <option value="minimal">🪟 Minimal Glass</option>
               <option value="accessibility">👁️ Accessibility</option>
             </optgroup>
-            <optgroup label="⭐ My Presets" id="myPresetsGroup">
+            <optgroup label="⭐ My Presets" data-i18n-label="grpMyPresets" id="myPresetsGroup">
               <!-- Custom presets injected here -->
             </optgroup>
-            <option value="custom" hidden disabled>⚙️ Custom</option>
+            <option value="custom" data-i18n="presetCustomOpt" hidden disabled>⚙️ Custom</option>
           </select>
         </div>
-        <button id="savePresetBtn" class="btn-preset-action" title="Simpan pengaturan saat ini sebagai preset baru">➕</button>
-        <button id="renamePresetBtn" class="btn-preset-action" title="Ubah nama preset ini" style="display: none; border-color: rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.05); color: #e2e8f0;">✏️</button>
-        <button id="deletePresetBtn" class="btn-preset-action btn-preset-delete" title="Hapus preset ini" style="display: none;">🗑️</button>
+        <button id="savePresetBtn" class="btn-preset-action" data-i18n-title="tipSavePreset" title="Save current style as a new preset">➕</button>
+        <button id="renamePresetBtn" class="btn-preset-action" data-i18n-title="tipRenamePreset" title="Rename this preset" style="display: none; border-color: rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.05); color: #e2e8f0;">✏️</button>
+        <button id="deletePresetBtn" class="btn-preset-action btn-preset-delete" data-i18n-title="tipDeletePreset" title="Delete this preset" style="display: none;">🗑️</button>
       </div>
     </div>
 
@@ -1038,45 +1813,45 @@
     <div class="setting-group" style="display: flex; flex-direction: column; gap: 8px;">
       <div>
         <div class="setting-header" style="margin-bottom: 4px;">
-          <label for="subtitleTheme" data-i18n="lblTheme">🎨 Tema Subtitle</label>
+          <label for="subtitleTheme" data-i18n="lblTheme">🎨 Subtitle Theme</label>
         </div>
         <div class="select-wrapper">
           <select id="subtitleTheme">
-            <option value="default" data-i18n="themeDefault">Standar (Kotak Hitam Transparan)</option>
-            <option value="comicHeist">🎭 Comic Heist (Persona 5)</option>
-            <option value="wuwa">⚔️ Wuthering Waves (Clean & Sharp)</option>
-            <option value="metaphor">👑 Metaphor: ReFantazio (Asymmetric)</option>
-            <option value="medieval">📜 Fantasy Scroll (Medieval)</option>
-            <option value="cinema">🎬 Cinema</option>
-            <option value="neon">🔥 Neon Glow</option>
-            <option value="retro">📺 Retro VHS</option>
-            <option value="gaming">🎮 Gaming HUD</option>
-            <option value="sakura">🌸 Sakura</option>
-            <option value="nature">🍃 Nature</option>
-            <option value="invisible">👻 Invisible</option>
+            <option value="default" data-i18n="themeDefault">Standard (Frosted Dark Box)</option>
+            <option value="comicHeist" data-i18n="themeComicHeist">🎭 Comic Heist (Persona 5)</option>
+            <option value="wuwa" data-i18n="themeWuwa">⚔️ Wuthering Waves (Clean &amp; Sharp)</option>
+            <option value="metaphor" data-i18n="themeMetaphor">👑 Metaphor: ReFantazio (Asymmetric)</option>
+            <option value="medieval" data-i18n="themeMedieval">📜 Fantasy Scroll (Medieval)</option>
+            <option value="cinema" data-i18n="themeCinema">🎬 Cinema</option>
+            <option value="neon" data-i18n="themeNeon">🔥 Neon Glow</option>
+            <option value="retro" data-i18n="themeRetro">📺 Retro VHS</option>
+            <option value="gaming" data-i18n="themeGaming">🎮 Gaming HUD</option>
+            <option value="sakura" data-i18n="themeSakura">🌸 Sakura</option>
+            <option value="nature" data-i18n="themeNature">🍃 Nature</option>
+            <option value="invisible" data-i18n="themeInvisible">👻 Invisible</option>
           </select>
         </div>
       </div>
 
       <div>
         <div class="setting-header" style="margin-bottom: 4px;">
-          <label for="fontColor" data-i18n="lblFontColor">Warna Teks Subtitle</label>
+          <label for="fontColor" data-i18n="lblFontColor">Subtitle Text Color</label>
         </div>
         <div class="color-select-row">
           <div class="select-wrapper">
             <select id="fontColor">
-              <option value="#ffffff" data-i18n="colorWhite">🤍 Putih Standar</option>
-              <option value="#ffd700" data-i18n="colorYellow">💛 Kuning (Gaya Anime)</option>
-              <option value="#00ffff" data-i18n="colorCyan">💙 Cyan (Biru Muda)</option>
-              <option value="#00ff00" data-i18n="colorGreen">💚 Hijau Terang</option>
-              <option value="#ffb6c1" data-i18n="colorPink">🌸 Pink Pastel</option>
-              <option value="#ff8c00" data-i18n="colorOrange">🍊 Oranye Terang</option>
-              <option value="#dda0dd" data-i18n="colorPurple">🍇 Ungu Muda (Plum)</option>
-              <option value="#cccccc" data-i18n="colorGray">🌫️ Abu-abu Lembut</option>
-              <option value="custom" data-i18n="colorCustom">🎨 Warna Kustom...</option>
+              <option value="#ffffff" data-i18n="colorWhite">🤍 Standard White</option>
+              <option value="#ffd700" data-i18n="colorYellow">💛 Anime Yellow</option>
+              <option value="#00ffff" data-i18n="colorCyan">💙 Light Cyan</option>
+              <option value="#00ff00" data-i18n="colorGreen">💚 Bright Green</option>
+              <option value="#ffb6c1" data-i18n="colorPink">🌸 Pastel Pink</option>
+              <option value="#ff8c00" data-i18n="colorOrange">🍊 Bright Orange</option>
+              <option value="#dda0dd" data-i18n="colorPurple">🍇 Light Plum</option>
+              <option value="#cccccc" data-i18n="colorGray">🌫️ Soft Gray</option>
+              <option value="custom" data-i18n="colorCustom">🎨 Custom Color...</option>
             </select>
           </div>
-          <div class="color-picker-wrap" title="Klik untuk pilih warna custom">
+          <div class="color-picker-wrap" data-i18n-title="tipColorPicker" title="Click to pick a custom color">
             <div id="colorPreviewDot" class="color-preview-dot"></div>
             <input type="color" id="customColorPicker" class="color-picker-input" value="#ffffff">
           </div>
@@ -1084,27 +1859,106 @@
       </div>
 
       <div id="themePreview" class="theme-preview-box">
+        <button type="button" id="previewBgToggle" class="preview-bg-toggle" title="Toggle Dark / Light Preview">🌙</button>
         <span class="theme-preview-text">Sample subtitle text 字幕サンプル</span>
+      </div>
+    </div>
+
+    <!-- Invisible Theme Only: Advanced Text Outline & Shadow -->
+    <div class="setting-group" id="invisibleFxGroup">
+      <div class="ifx-header">
+        <div class="label-info-row">
+          <span class="ifx-title" data-i18n="lblInvisibleFx">🖋️ Text Outline &amp; Shadow</span>
+          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+          <span class="info-tooltip tooltip-up" data-i18n="hintInvisibleFx">Invisible theme only: outline and shadow keep text readable on bright scenes</span>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="invisibleFxEnabled">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="ifx-body" id="invisibleFxBody">
+        <div class="ifx-row">
+          <label for="invisibleFxStyle" data-i18n="lblIfxStyle">Style</label>
+          <div class="select-wrapper" style="flex: 0 0 148px;">
+            <select id="invisibleFxStyle" class="ifx-select" style="width: 100%;">
+              <option value="both" data-i18n="ifxStyleBoth">Outline + Shadow</option>
+              <option value="outline" data-i18n="ifxStyleOutline">Outline only</option>
+              <option value="shadow" data-i18n="ifxStyleShadow">Shadow only</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="ifx-section" id="ifxOutlineSection">
+          <div class="ifx-section-title" data-i18n="ifxSecOutline">Outline</div>
+          <div class="ifx-row">
+            <label for="invisibleOutlineWidth" data-i18n="lblIfxOutlineWidth">Thickness</label>
+            <span class="ifx-ctrl"><input type="range" id="invisibleOutlineWidth" min="0" max="8" step="1" value="2"><span class="ifx-val" data-val-for="invisibleOutlineWidth" data-unit="px">2px</span></span>
+          </div>
+          <div class="ifx-row">
+            <label for="invisibleOutlineOpacity" data-i18n="lblIfxOutlineOpacity">Opacity</label>
+            <span class="ifx-ctrl"><input type="range" id="invisibleOutlineOpacity" min="0" max="100" step="5" value="100"><span class="ifx-val" data-val-for="invisibleOutlineOpacity" data-unit="%">100%</span></span>
+          </div>
+          <div class="ifx-row">
+            <label for="invisibleOutlineColor" data-i18n="lblIfxOutlineColor">Color</label>
+            <input type="color" id="invisibleOutlineColor" class="ifx-color" value="#000000">
+          </div>
+        </div>
+
+        <div class="ifx-section" id="ifxShadowSection">
+          <div class="ifx-section-title" data-i18n="ifxSecShadow">Shadow</div>
+          <div class="ifx-row">
+            <label for="invisibleShadowBlur" data-i18n="lblIfxShadowBlur">Blur</label>
+            <span class="ifx-ctrl"><input type="range" id="invisibleShadowBlur" min="0" max="30" step="1" value="6"><span class="ifx-val" data-val-for="invisibleShadowBlur" data-unit="px">6px</span></span>
+          </div>
+          <div class="ifx-row">
+            <label for="invisibleShadowOffsetX" data-i18n="lblIfxShadowX">Offset X</label>
+            <span class="ifx-ctrl"><input type="range" id="invisibleShadowOffsetX" min="-12" max="12" step="1" value="2"><span class="ifx-val" data-val-for="invisibleShadowOffsetX" data-unit="px">2px</span></span>
+          </div>
+          <div class="ifx-row">
+            <label for="invisibleShadowOffsetY" data-i18n="lblIfxShadowY">Offset Y</label>
+            <span class="ifx-ctrl"><input type="range" id="invisibleShadowOffsetY" min="-12" max="12" step="1" value="2"><span class="ifx-val" data-val-for="invisibleShadowOffsetY" data-unit="px">2px</span></span>
+          </div>
+          <div class="ifx-row">
+            <label for="invisibleShadowStrength" data-i18n="lblIfxShadowStrength">Strength</label>
+            <span class="ifx-ctrl"><input type="range" id="invisibleShadowStrength" min="1" max="4" step="1" value="2"><span class="ifx-val" data-val-for="invisibleShadowStrength" data-unit="">2</span></span>
+          </div>
+          <div class="ifx-row">
+            <label for="invisibleShadowOpacity" data-i18n="lblIfxShadowOpacity">Opacity</label>
+            <span class="ifx-ctrl"><input type="range" id="invisibleShadowOpacity" min="0" max="100" step="5" value="90"><span class="ifx-val" data-val-for="invisibleShadowOpacity" data-unit="%">90%</span></span>
+          </div>
+          <div class="ifx-row">
+            <label for="invisibleShadowColor" data-i18n="lblIfxShadowColor">Color</label>
+            <input type="color" id="invisibleShadowColor" class="ifx-color" value="#000000">
+          </div>
+        </div>
+
+        <button type="button" id="invisibleFxReset" class="ifx-reset" data-i18n="btnIfxReset">↺ Reset Outline &amp; Shadow</button>
       </div>
     </div>
 
     <!-- Animation Intensity Control -->
     <div class="setting-group">
       <div class="setting-header" style="margin-bottom: -2px;">
-        <label for="animationLevel" data-i18n="lblAnimationLevel">✨ Animasi Subtitle</label>
+        <div class="label-info-row">
+          <label for="animationLevel" data-i18n="lblAnimationLevel">✨ Subtitle Animation</label>
+          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+          <span class="info-tooltip tooltip-up" data-i18n="hintAnimationLevel">Entrance motion effect played whenever a new subtitle appears</span>
+        </div>
       </div>
       <div class="select-wrapper">
         <select id="animationLevel">
-          <option value="full" data-i18n="animFull">⚡ Penuh (Pop & Wiggle / Glitch)</option>
-          <option value="slide-up">🚀 Cinematic Slide (Visual Novel)</option>
-          <option value="expand">🌀 Sci-Fi Expand (Cyberpunk/Holo)</option>
-          <option value="slice">🎭 Dynamic Slice (Action/Persona)</option>
-          <option value="bounce">🎈 Playful Bounce (Anime/Casual)</option>
-          <option value="burn">🔥 Burn-In (Cinematic/Horror)</option>
-          <option value="ripple">💧 Ripple (Liquid Drop)</option>
-          <option value="flip">🌀 3D Flip (Action/Dynamic)</option>
-          <option value="subtle" data-i18n="animSubtle">🍃 Halus (Fade Lembut)</option>
-          <option value="off" data-i18n="animOff">⛔ Mati (Tanpa Animasi)</option>
+          <option value="full" data-i18n="animFull">⚡ Full (Theme Signature)</option>
+          <option value="slide-up" data-i18n="animSlideUp">🚀 Cinematic Slide (Visual Novel)</option>
+          <option value="expand" data-i18n="animExpand">🌀 Sci-Fi Expand (Cyberpunk)</option>
+          <option value="slice" data-i18n="animSlice">🎭 Dynamic Slice (Action)</option>
+          <option value="bounce" data-i18n="animBounce">🎈 Playful Bounce (Anime)</option>
+          <option value="burn" data-i18n="animBurn">🔥 Burn-In (Cinematic)</option>
+          <option value="ripple" data-i18n="animRipple">💧 Ripple (Liquid Drop)</option>
+          <option value="flip" data-i18n="animFlip">🌀 3D Flip (Dynamic)</option>
+          <option value="subtle" data-i18n="animSubtle">🍃 Subtle (Soft Fade)</option>
+          <option value="off" data-i18n="animOff">⛔ Off (Instant)</option>
         </select>
       </div>
     </div>
@@ -1113,34 +1967,66 @@
   <!-- TAB 3: MODES & BEHAVIOR (FEATURES) -->
   <div id="tab-features" class="tab-panel">
 
-    <!-- Toggles -->
-    <div class="setting-group toggle-container">
-      <label for="enableSubtitle" data-i18n="lblEnableSubtitle">Aktifkan Subtitle Kustom</label>
-      <label class="toggle-switch">
-        <input type="checkbox" id="enableSubtitle">
-        <span class="slider"></span>
-      </label>
-    </div>
+    <div class="feature-section-title" data-i18n="secModePos">⚙️ Mode &amp; Positioning</div>
 
     <div class="setting-group toggle-container" style="border-color: rgba(255,51,51,0.3); background: rgba(255,51,51,0.05);">
-      <label for="useNativeTranslation" data-i18n="lblUseNative" style="color: #ff8888;">⚡ Bypass Google (Instan)</label>
+      <div class="label-info-row">
+        <label for="useNativeTranslation" data-i18n="lblUseNative" style="color: #ff8888;">⚡ Bypass Google (Instant)</label>
+        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+        <span class="info-tooltip toggle-hint" data-i18n="hintUseNative">Display raw YouTube captions without API translation</span>
+      </div>
       <label class="toggle-switch">
         <input type="checkbox" id="useNativeTranslation">
         <span class="slider"></span>
       </label>
     </div>
 
+    <div class="setting-group toggle-container">
+      <div class="label-info-row">
+        <label for="isFreeFloating" data-i18n="lblFreeFloating">Free-Floating Mode</label>
+        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+        <span class="info-tooltip toggle-hint" data-i18n="hintFreeFloating">Drag subtitles freely anywhere outside the video player</span>
+      </div>
+      <label class="toggle-switch">
+        <input type="checkbox" id="isFreeFloating">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="feature-section-title" data-i18n="secHistory">📋 Transcript Log</div>
 
     <div class="setting-group toggle-container">
-      <label for="showHistory" data-i18n="lblShowHistory">📋 Tampilkan Riwayat Subtitle (History)</label>
+      <div class="label-info-row">
+        <label for="showHistory" data-i18n="lblShowHistory">📋 Show Subtitle History</label>
+        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+        <span class="info-tooltip toggle-hint" data-i18n="hintShowHistory">Searchable transcript with jump-to-time &amp; TXT/SRT/JSON export</span>
+      </div>
       <label class="toggle-switch">
         <input type="checkbox" id="showHistory">
         <span class="slider"></span>
       </label>
     </div>
 
+    <div class="feature-section-title" data-i18n="secVisualFx">✨ Visual Effects &amp; Expression</div>
+
     <div class="setting-group toggle-container">
-      <label for="wordGlowEnabled" data-i18n="lblWordGlow">✨ Auto Word Glow & Karaoke</label>
+      <div class="label-info-row">
+        <label for="ambientGlowEnabled" data-i18n="lblAmbientGlow">🌈 Dynamic Video Ambient Glow</label>
+        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+        <span class="info-tooltip toggle-hint" data-i18n="hintAmbientGlow">Sync subtitle border aura with real-time video scene colors</span>
+      </div>
+      <label class="toggle-switch">
+        <input type="checkbox" id="ambientGlowEnabled">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="setting-group toggle-container">
+      <div class="label-info-row">
+        <label for="wordGlowEnabled" data-i18n="lblWordGlow">✨ Auto Word Glow &amp; Highlight</label>
+        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+        <span class="info-tooltip toggle-hint" data-i18n="hintWordGlow">Highlights quoted dialogue, numbers, honorifics, and key exclamations</span>
+      </div>
       <label class="toggle-switch">
         <input type="checkbox" id="wordGlowEnabled">
         <span class="slider"></span>
@@ -1148,7 +2034,11 @@
     </div>
 
     <div class="setting-group toggle-container">
-      <label for="autoEmojiEnabled" data-i18n="lblAutoEmoji">Auto Emoji (CapCut Style)</label>
+      <div class="label-info-row">
+        <label for="autoEmojiEnabled" data-i18n="lblAutoEmoji">🎭 Auto Emoji (CapCut Style)</label>
+        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+        <span class="info-tooltip toggle-hint" data-i18n="hintAutoEmoji">Appends expressive reaction emojis next to emotional keywords</span>
+      </div>
       <label class="toggle-switch">
         <input type="checkbox" id="autoEmojiEnabled">
         <span class="slider"></span>
@@ -1156,7 +2046,11 @@
     </div>
 
     <div class="setting-group toggle-container">
-      <label for="typewriterEffect" data-i18n="lblTypewriter">⌨️ Efek Mengetik RPG (Typewriter)</label>
+      <div class="label-info-row">
+        <label for="typewriterEffect" data-i18n="lblTypewriter">⌨️ RPG Typewriter Effect</label>
+        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+        <span class="info-tooltip toggle-hint" data-i18n="hintTypewriter">Reveals each subtitle character-by-character like classic RPG dialogue</span>
+      </div>
       <label class="toggle-switch">
         <input type="checkbox" id="typewriterEffect">
         <span class="slider"></span>
@@ -1164,7 +2058,11 @@
     </div>
 
     <div class="setting-group toggle-container">
-      <label for="emotionDetection" data-i18n="lblEmotion">🎭 Teks Berekspresi Otomatis</label>
+      <div class="label-info-row">
+        <label for="emotionDetection" data-i18n="lblEmotion">🎭 Auto Expressive Tone</label>
+        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+        <span class="info-tooltip toggle-hint tooltip-up" data-i18n="hintEmotion">Animates subtitle motion for singing (♪), shouting (!), sighs, and laughs</span>
+      </div>
       <label class="toggle-switch">
         <input type="checkbox" id="emotionDetection">
         <span class="slider"></span>
@@ -1172,53 +2070,101 @@
     </div>
 
     <div class="setting-group toggle-container">
-      <label for="mangaSfxEnabled">💥 Manga-style SFX</label>
+      <div class="label-info-row">
+        <label for="mangaSfxEnabled" data-i18n="lblMangaSfx">💥 Manga-style SFX</label>
+        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+        <span class="info-tooltip toggle-hint tooltip-up" data-i18n="hintMangaSfx">Spawns floating comic sound effects behind subtitles for bracketed audio cues</span>
+      </div>
       <label class="toggle-switch">
         <input type="checkbox" id="mangaSfxEnabled">
         <span class="slider"></span>
       </label>
     </div>
-
-    <div class="setting-group toggle-container">
-      <label for="isFreeFloating" data-i18n="lblFreeFloating">Free-Floating Mode (Bebas Bergerak)</label>
-      <label class="toggle-switch">
-        <input type="checkbox" id="isFreeFloating">
-        <span class="slider"></span>
-      </label>
-    </div>
   </div>
 
-  <!-- TAB 3: TOOLS & SHORTCUTS -->
+  <!-- TAB 3: TOOLS & SYSTEM -->
   <div id="tab-tools" class="tab-panel">
+    <!-- Interface Language (UI) -->
     <div class="setting-group">
       <div class="setting-header">
-        <span>⌨️ Pintasan Cepat</span>
+        <span data-i18n="lblUiLang">🌍 Interface Language (UI)</span>
+      </div>
+      <div class="select-wrapper">
+        <select id="ui-lang" class="custom-select">
+          <option value="en">English (EN)</option>
+          <option value="id">Bahasa Indonesia (ID)</option>
+          <option value="ja">日本語 — Japanese (JA)</option>
+          <option value="ko">한국어 — Korean (KO)</option>
+          <option value="zh-CN">简体中文 — Chinese (ZH)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <div class="setting-header">
+        <span data-i18n="lblQuickShortcut">⌨️ Quick Shortcut</span>
       </div>
       <div class="shortcut-list">
         <div class="shortcut-row">
-          <span class="shortcut-label">Toggle Subtitle</span>
+          <span class="shortcut-label" data-i18n="lblShortcutToggleSub">Custom ↔ Original YouTube CC</span>
           <kbd class="shortcut-key">Alt + S</kbd>
         </div>
-        <div class="shortcut-row">
-          <span class="shortcut-label">Toggle History Log</span>
-          <kbd class="shortcut-key">Alt + H</kbd>
+      </div>
+    </div>
+
+    <div class="setting-group" id="backupRestoreCard">
+      <div class="setting-header">
+        <div class="label-info-row">
+          <span data-i18n="lblBackupRestore">💾 Backup &amp; Restore</span>
+          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+          <span class="info-tooltip" data-i18n="hintBackupRestore">Export or restore all settings, Custom Presets, Glossary, and Channel Profiles as JSON</span>
         </div>
-        <div class="shortcut-row">
-          <span class="shortcut-label">Reset Posisi Drag</span>
-          <kbd class="shortcut-key">Alt + R</kbd>
-        </div>
+      </div>
+      <div class="backup-btn-row">
+        <button type="button" id="exportBackupBtn" data-i18n="btnExportBackup">💾 Export Backup</button>
+        <button type="button" id="importBackupBtn" data-i18n="btnImportBackup">📂 Import Backup</button>
+        <input type="file" id="backupImportFile" accept=".json,application/json" style="display: none;" />
       </div>
     </div>
 
     <div class="btn-group" style="margin-top: 10px;">
       <button id="openShortcutsBtn" data-i18n="btnShortcuts">
-        ⚙️ Ubah Tombol Shortcut
+        ⚙️ Customize Browser Shortcuts
       </button>
 
       <button id="resetPosBtn" data-i18n="btnResetPos">
-        🔄 Reset Posisi Subtitle
+        🔄 Reset Subtitle Position
+      </button>
+
+      <button id="resetAllBtn" class="btn-danger-outline" data-i18n="btnResetAll">
+        ♻️ Reset All Settings to Default
       </button>
     </div>
+
+    <div class="popup-footer">ImmerseTL v1.5.0</div>
+  </div>
+
+  <!-- Full-View Custom Glossary Drawer -->
+  <div id="glossaryDrawer" class="glossary-drawer">
+    <div class="gd-header">
+      <button type="button" id="glossaryBackBtn" class="gd-btn-sm" data-i18n="btnBack">← Back</button>
+      <div class="gd-title" data-i18n="glossaryDrawerTitle">📖 Custom Glossary</div>
+      <div style="display: flex; gap: 4px;">
+        <button type="button" id="glossaryExportBtn" class="gd-btn-sm" data-i18n="btnExportJson">Export</button>
+        <button type="button" id="glossaryImportBtn" class="gd-btn-sm" data-i18n="btnImportJson">Import</button>
+        <input type="file" id="glossaryImportFile" accept=".json,application/json" style="display: none;" />
+      </div>
+    </div>
+
+    <div class="gd-add-row">
+      <input type="text" id="glossarySourceInput" class="gd-input" data-i18n-placeholder="phGlossarySource" placeholder="Source / wrong word..." />
+      <input type="text" id="glossaryTargetInput" class="gd-input" data-i18n-placeholder="phGlossaryTarget" placeholder="Replacement..." />
+      <button type="button" id="glossaryAddBtn" class="gd-add-btn" data-i18n="btnAddWord">+ Add</button>
+    </div>
+
+    <input type="text" id="glossarySearchInput" class="gd-input" style="flex: 0 0 auto;" data-i18n-placeholder="phGlossarySearch" placeholder="🔍 Search glossary..." />
+
+    <div id="glossaryList" class="gd-list"></div>
   </div>
 
   <!-- Custom Modal Dialogs -->
@@ -1226,15 +2172,18 @@
     <div class="modal-box">
       <div class="modal-header" id="modalHeader">⚡ ImmerseTL</div>
       <div class="modal-body" id="modalMessage"></div>
-      <input type="text" id="modalInput" class="modal-input" style="display: none;" />
+      <input type="text" id="modalInput" class="modal-input" data-i18n-placeholder="placeholderInput" placeholder="Type here..." style="display: none;" />
       <div class="modal-footer">
-        <button id="modalBtnCancel" class="modal-btn modal-btn-secondary">Batal</button>
-        <button id="modalBtnConfirm" class="modal-btn modal-btn-primary">OK</button>
+        <button id="modalBtnCancel" class="modal-btn modal-btn-secondary" data-i18n="btnCancel">Cancel</button>
+        <button id="modalBtnConfirm" class="modal-btn modal-btn-primary" data-i18n="btnConfirm">OK</button>
       </div>
     </div>
   </div>
 
+  <div id="popupToast" class="popup-toast" aria-live="polite"></div>
+
   <script src="common.js"></script>
+  <script src="locales.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

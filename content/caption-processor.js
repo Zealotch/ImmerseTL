@@ -57,10 +57,22 @@ window.ImmerseTL = window.ImmerseTL || {};
     return true;
   }
 
+  const CJK_GLOBAL_REGEX = /[\u3040-\u309f\u30a0-\u30ff\uff66-\uff9f\u4e00-\u9faf\u3400-\u4dbf]/g;
+  const MAX_CJK_CHARS = 75;
+
+  function estimateWordCount(str) {
+    if (!str || !str.trim()) return 0;
+    const cjkMatches = str.match(CJK_GLOBAL_REGEX);
+    const cjkCount = cjkMatches ? cjkMatches.length : 0;
+    const nonCjk = str.replace(CJK_GLOBAL_REGEX, ' ').trim();
+    const latinWords = nonCjk ? nonCjk.split(/\s+/).filter(Boolean).length : 0;
+    return latinWords + Math.ceil(cjkCount / 2.5);
+  }
+
   function chunkCaptionText(text) {
     if (!text || !text.trim()) return "";
     
-    // Smart sentence grouping (~25 words)
+    // Smart sentence grouping (~25 words or ~62 CJK chars)
     let rawSentences = text.match(/[^.!?。！？]+[.!?。！？]*/g) || [text];
     let sentences = [];
     for (let i = 0; i < rawSentences.length; i++) {
@@ -74,7 +86,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     
     for (let i = sentences.length - 1; i >= 0; i--) {
       let sentence = sentences[i];
-      let sentenceWordCount = sentence.trim().split(/\s+/).length;
+      let sentenceWordCount = estimateWordCount(sentence);
       if (wordCount + sentenceWordCount > 25 && displayText !== "") {
         break;
       }
@@ -86,6 +98,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     let finalWords = displayText.split(/\s+/);
     if (finalWords.length > 30) {
       displayText = finalWords.slice(-30).join(' ');
+    } else if (estimateWordCount(displayText) > 30 && displayText.length > MAX_CJK_CHARS) {
+      displayText = displayText.slice(-MAX_CJK_CHARS).trim();
     }
     
     return displayText;
@@ -101,14 +115,55 @@ window.ImmerseTL = window.ImmerseTL || {};
       .trim();
   }
 
+  const NO_SPACE_CJK_REGEX = /[\u3000-\u303f\u3040-\u309f\u30a0-\u30ff\uff00-\uff9f\u4e00-\u9faf\u3400-\u4dbf]/;
+  const LEADING_PUNCT_REGEX = /^[.,!?;:)\]}"'’。、！？）」』】]/;
+
+  function joinCaptionSegments(segments) {
+    if (!Array.isArray(segments) || segments.length === 0) return "";
+    const parts = segments.map(s => (s || "").trim()).filter(Boolean);
+    if (parts.length === 0) return "";
+
+    let result = parts[0];
+    for (let i = 1; i < parts.length; i++) {
+      const part = parts[i];
+      const prevChar = result.slice(-1);
+      const nextChar = part.slice(0, 1);
+
+      if ((NO_SPACE_CJK_REGEX.test(prevChar) && NO_SPACE_CJK_REGEX.test(nextChar)) || LEADING_PUNCT_REGEX.test(part)) {
+        result += part;
+      } else {
+        result += ' ' + part;
+      }
+    }
+    return result;
+  }
+
+  function cleanCaptionPunctuation(text) {
+    if (!text) return "";
+    return text
+      .replace(/\s+([.,!?;:。、！？）」』】])/g, '$1')
+      .replace(/[\s\u3000]{2,}/g, ' ')
+      .trim();
+  }
+
   ITL.captionProcessor = {
     isNewDialogueCue: isNewDialogueCue,
     chunkCaptionText: chunkCaptionText,
-    filterAudioTags: filterAudioTags
+    estimateWordCount: estimateWordCount,
+    filterAudioTags: filterAudioTags,
+    joinCaptionSegments: joinCaptionSegments,
+    cleanCaptionPunctuation: cleanCaptionPunctuation
   };
   
   // Export for testing
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { isNewDialogueCue, chunkCaptionText, filterAudioTags };
+    module.exports = {
+      isNewDialogueCue,
+      chunkCaptionText,
+      estimateWordCount,
+      filterAudioTags,
+      joinCaptionSegments,
+      cleanCaptionPunctuation
+    };
   }
 })(window.ImmerseTL);

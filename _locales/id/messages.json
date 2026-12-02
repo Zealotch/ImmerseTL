@@ -5,9 +5,6 @@
   "extDesc": {
     "message": "Memperbaiki subtitle YouTube yang berkedip dengan menyimpannya di antarmuka khusus."
   },
-  "cmdToggleHistory": {
-    "message": "Tampilkan/Sembunyikan Log History"
-  },
   "cmdToggleSubtitle": {
     "message": "Tampilkan/Sembunyikan Subtitle"
   },
@@ -17,14 +14,20 @@
   "uiSubtitle": {
     "message": "Panel Pengaturan Subtitle Lanjutan"
   },
-  "tabDisplay": {
-    "message": "🎨 Tampilan"
+  "tipEnableSubtitle": {
+    "message": "Aktifkan / Nonaktifkan Subtitle Kustom"
+  },
+  "tabGeneral": {
+    "message": "Umum"
+  },
+  "tabTheme": {
+    "message": "Tema"
   },
   "tabFeatures": {
-    "message": "⚙️ Fitur"
+    "message": "Fitur"
   },
   "tabTools": {
-    "message": "🛠️ Pintasan"
+    "message": "Sistem"
   },
   "lblFontSize": {
     "message": "Ukuran Font"
@@ -35,23 +38,77 @@
   "lblBgBlur": {
     "message": "Efek Kaca (Blur)"
   },
-  "lblTheme": {
-    "message": "Tema & Gaya Subtitle"
+  "lblTargetLang": {
+    "message": "Bahasa Tujuan (CC)"
   },
   "lblTranslateMode": {
-    "message": "Mode Operasi"
+    "message": "Mode Tampilan"
   },
-  "modeDefault": {
-    "message": "📺 Buffer Biasa (Bawaan YT)"
+  "modeSingle": {
+    "message": "Hanya Terjemahan (Default)"
   },
-  "modeDualEn": {
-    "message": "🇯🇵 Dual Sub: Romaji + Inggris"
+  "modeDual": {
+    "message": "Dual (Romaji + Terjemahan)"
   },
-  "modeDualId": {
-    "message": "🇯🇵 Dual Sub: Romaji + Indonesia"
+  "lblQuickPresets": {
+    "message": "⚡ Quick Presets (1-Klik)"
   },
-  "lblFreeFloating": {
-    "message": "Free-Floating Mode (Bebas Bergerak)"
+  "grpDefaultPresets": {
+    "message": "⚡ Preset Bawaan"
+  },
+  "grpMyPresets": {
+    "message": "⭐ Preset Saya"
+  },
+  "presetCustomOpt": {
+    "message": "⚙️ Kustom"
+  },
+  "tipSavePreset": {
+    "message": "Simpan pengaturan saat ini sebagai preset baru"
+  },
+  "tipRenamePreset": {
+    "message": "Ubah nama preset ini"
+  },
+  "tipDeletePreset": {
+    "message": "Hapus preset ini"
+  },
+  "lblTheme": {
+    "message": "🎨 Tema Subtitle"
+  },
+  "themeDefault": {
+    "message": "Standar (Kotak Hitam Transparan)"
+  },
+  "themeComicHeist": {
+    "message": "🎭 Comic Heist (Persona 5)"
+  },
+  "themeWuwa": {
+    "message": "⚔️ Wuthering Waves (Bersih & Tajam)"
+  },
+  "themeMetaphor": {
+    "message": "👑 Metaphor: ReFantazio (Asimetris)"
+  },
+  "themeMedieval": {
+    "message": "📜 Gulungan Fantasi (Medieval)"
+  },
+  "themeCinema": {
+    "message": "🎬 Cinema"
+  },
+  "themeNeon": {
+    "message": "🔥 Neon Glow"
+  },
+  "themeRetro": {
+    "message": "📺 Retro VHS"
+  },
+  "themeGaming": {
+    "message": "🎮 Gaming HUD"
+  },
+  "themeSakura": {
+    "message": "🌸 Sakura"
+  },
+  "themeNature": {
+    "message": "🍃 Nature"
+  },
+  "themeInvisible": {
+    "message": "👻 Invisible (Tanpa Kotak)"
   },
   "lblFontColor": {
     "message": "Warna Teks Subtitle"
@@ -83,44 +140,35 @@
   "colorCustom": {
     "message": "🎨 Warna Kustom..."
   },
-  "lblEnableSubtitle": {
-    "message": "Aktifkan Subtitle Kustom"
-  },
-  "lblShowHistory": {
-    "message": "Tampilkan Chat History Log"
-  },
-  "lblWordGlow": {
-    "message": "✨ Auto Word Glow & Karaoke"
-  },
-  "btnShortcuts": {
-    "message": "⚙️ Ubah Tombol Shortcut"
-  },
-  "btnResetPos": {
-    "message": "🔄 Reset Posisi Subtitle"
-  },
-  "btnResetPosDone": {
-    "message": "Posisi Direset!"
-  },
-  "errServerBusy": {
-    "message": "⏳ Translation Server Busy..."
-  },
-  "logTitle": {
-    "message": "History Log"
-  },
-  "logEmpty": {
-    "message": "Menunggu subtitle video..."
-  },
-  "lblQuickPresets": {
-    "message": "⚡ Quick Presets (1-Klik)"
-  },
-  "lblCurrentPreset": {
-    "message": "Profil Aktif:"
+  "tipColorPicker": {
+    "message": "Klik untuk pilih warna kustom"
   },
   "lblAnimationLevel": {
     "message": "✨ Animasi Subtitle"
   },
   "animFull": {
-    "message": "⚡ Penuh (Pop & Wiggle / Glitch)"
+    "message": "⚡ Penuh (Khas Tema)"
+  },
+  "animSlideUp": {
+    "message": "🚀 Cinematic Slide (Visual Novel)"
+  },
+  "animExpand": {
+    "message": "🌀 Sci-Fi Expand (Cyberpunk)"
+  },
+  "animSlice": {
+    "message": "🎭 Dynamic Slice (Action)"
+  },
+  "animBounce": {
+    "message": "🎈 Playful Bounce (Anime)"
+  },
+  "animBurn": {
+    "message": "🔥 Burn-In (Sinematik)"
+  },
+  "animRipple": {
+    "message": "💧 Ripple (Tetesan Air)"
+  },
+  "animFlip": {
+    "message": "🌀 3D Flip (Dinamis)"
   },
   "animSubtle": {
     "message": "🍃 Halus (Fade Lembut)"
@@ -128,25 +176,346 @@
   "animOff": {
     "message": "⛔ Mati (Tanpa Animasi)"
   },
-  "btnHistoryClear": {
-    "message": "Hapus Riwayat (Clear)"
+  "secModePos": {
+    "message": "⚙️ Mode & Posisi"
   },
-  "btnHistoryMin": {
-    "message": "Perkecil (Minimize)"
+  "lblUseNative": {
+    "message": "⚡ Bypass Google (Instan)"
   },
-  "btnHistoryExp": {
-    "message": "Perbesar (Expand)"
+  "hintUseNative": {
+    "message": "Tampilkan caption asli tanpa terjemahan API"
   },
-  "btnHistoryClose": {
-    "message": "Tutup (Close)"
+  "lblFreeFloating": {
+    "message": "Mode Bebas Bergerak"
   },
-  "lblP5Avatar": {
-    "message": "🎭 Karakter Persona 5"
+  "hintFreeFloating": {
+    "message": "Geser subtitle bebas ke luar area video player"
   },
-  "lblP5Speaker": {
-    "message": "Nama Pembicara (Opsional Override)"
+  "secHistory": {
+    "message": "📋 Riwayat Transkrip"
+  },
+  "lblShowHistory": {
+    "message": "📋 Tampilkan Riwayat Subtitle"
+  },
+  "hintShowHistory": {
+    "message": "Panel transkrip dengan cari kata, lompat waktu & ekspor TXT/SRT/JSON"
+  },
+  "secVisualFx": {
+    "message": "✨ Efek Visual & Ekspresi"
+  },
+  "lblAmbientGlow": {
+    "message": "🌈 Cahaya Ambient Video Dinamis"
+  },
+  "hintAmbientGlow": {
+    "message": "Selaraskan pendaran tepi subtitle dengan warna adegan video real-time"
+  },
+  "lblWordGlow": {
+    "message": "✨ Auto Word Glow & Sorotan Kata"
   },
   "lblAutoEmoji": {
-    "message": "Auto Emoji (Gaya CapCut)"
+    "message": "🎭 Auto Emoji (Gaya CapCut)"
+  },
+  "lblTypewriter": {
+    "message": "⌨️ Efek Mengetik RPG (Typewriter)"
+  },
+  "lblEmotion": {
+    "message": "🎭 Teks Berekspresi Otomatis"
+  },
+  "lblMangaSfx": {
+    "message": "💥 Efek Suara Manga (SFX)"
+  },
+  "lblUiLang": {
+    "message": "Bahasa Antarmuka (UI)"
+  },
+  "lblQuickShortcut": {
+    "message": "⌨️ Pintasan Cepat"
+  },
+  "lblShortcutToggleSub": {
+    "message": "Subtitle Kustom ↔ Asli YouTube"
+  },
+  "btnShortcuts": {
+    "message": "Ubah Tombol Shortcut Browser"
+  },
+  "btnResetPos": {
+    "message": "Reset Posisi Subtitle"
+  },
+  "btnResetPosDone": {
+    "message": "Posisi Direset!"
+  },
+  "btnResetAll": {
+    "message": "Reset Semua Pengaturan ke Default"
+  },
+  "btnCancel": {
+    "message": "Batal"
+  },
+  "btnConfirm": {
+    "message": "OK"
+  },
+  "placeholderInput": {
+    "message": "Ketik di sini..."
+  },
+  "promptPresetName": {
+    "message": "Masukkan nama preset baru:"
+  },
+  "promptRenamePreset": {
+    "message": "Ubah nama preset ini:"
+  },
+  "confirmDeletePreset": {
+    "message": "Hapus preset \"{name}\"?"
+  },
+  "confirmResetAll": {
+    "message": "Kembalikan semua pengaturan ke nilai default? (Preset kustom tetap tersimpan)"
+  },
+  "logTitle": {
+    "message": "RIWAYAT SUBTITLE"
+  },
+  "logEmpty": {
+    "message": "Menunggu subtitle video..."
+  },
+  "logNoMatch": {
+    "message": "Tidak ada subtitle yang cocok."
+  },
+  "logSearchPlaceholder": {
+    "message": "🔍 Cari kata di riwayat..."
+  },
+  "tipHistoryJump": {
+    "message": "Lompat ke"
+  },
+  "btnHistoryExport": {
+    "message": "Ekspor Riwayat (.TXT / .SRT / .JSON)"
+  },
+  "btnHistoryClear": {
+    "message": "Hapus Riwayat"
+  },
+  "btnHistoryMin": {
+    "message": "Perkecil"
+  },
+  "btnHistoryExp": {
+    "message": "Perbesar"
+  },
+  "btnHistoryClose": {
+    "message": "Tutup"
+  },
+  "fallbackBadge": {
+    "message": "[Asli]"
+  },
+  "tipFallbackBadge": {
+    "message": "Koneksi terjemahan sedang sibuk/limit, menampilkan teks asli"
+  },
+  "hintTargetLang": {
+    "message": "Bahasa tujuan untuk terjemahan subtitle"
+  },
+  "hintTranslateMode": {
+    "message": "Satu baris terjemahan atau Dual Romaji Jepang + terjemahan"
+  },
+  "hintQuickPresets": {
+    "message": "Terapkan paket gaya instan 1-klik atau simpan racikanmu sendiri"
+  },
+  "hintAnimationLevel": {
+    "message": "Efek animasi masuk setiap kali baris subtitle baru muncul"
+  },
+  "hintWordGlow": {
+    "message": "Menyorot kutipan dialog, angka, honorifik (-san/-sama), dan kata seru"
+  },
+  "hintAutoEmoji": {
+    "message": "Menambahkan emoji reaksi otomatis di samping kata-kata ekspresif"
+  },
+  "hintTypewriter": {
+    "message": "Menampilkan huruf satu per satu seperti kotak dialog game RPG"
+  },
+  "hintEmotion": {
+    "message": "Menganimasikan gerak teks saat bernyanyi (♪), berteriak (!), atau menghela napas"
+  },
+  "hintMangaSfx": {
+    "message": "Memunculkan teks efek suara komik melayang saat ada tanda suara [Applause]/(sigh)"
+  },
+  "tbFontDec": {
+    "message": "Perkecil ukuran font"
+  },
+  "tbFontInc": {
+    "message": "Perbesar ukuran font"
+  },
+  "tbModeSingle": {
+    "message": "Single"
+  },
+  "tbModeDual": {
+    "message": "Dual"
+  },
+  "tbTipMode": {
+    "message": "Ganti Single ↔ Dual (Romaji + Terjemahan)"
+  },
+  "tbTipLock": {
+    "message": "Kunci posisi subtitle"
+  },
+  "tbTipUnlock": {
+    "message": "Buka kunci posisi subtitle"
+  },
+  "lblInvisibleFx": {
+    "message": "🖋️ Outline & Bayangan Teks"
+  },
+  "hintInvisibleFx": {
+    "message": "Khusus tema Invisible: outline dan bayangan menjaga teks tetap terbaca di adegan terang"
+  },
+  "lblIfxStyle": {
+    "message": "Gaya"
+  },
+  "ifxStyleBoth": {
+    "message": "Outline + Bayangan"
+  },
+  "ifxStyleOutline": {
+    "message": "Outline saja"
+  },
+  "ifxStyleShadow": {
+    "message": "Bayangan saja"
+  },
+  "ifxSecOutline": {
+    "message": "Outline"
+  },
+  "ifxSecShadow": {
+    "message": "Bayangan"
+  },
+  "lblIfxOutlineWidth": {
+    "message": "Ketebalan"
+  },
+  "lblIfxOutlineColor": {
+    "message": "Warna"
+  },
+  "lblIfxOutlineOpacity": {
+    "message": "Opasitas"
+  },
+  "lblIfxShadowBlur": {
+    "message": "Blur"
+  },
+  "lblIfxShadowX": {
+    "message": "Geser X"
+  },
+  "lblIfxShadowY": {
+    "message": "Geser Y"
+  },
+  "lblIfxShadowStrength": {
+    "message": "Kekuatan"
+  },
+  "lblIfxShadowColor": {
+    "message": "Warna"
+  },
+  "lblIfxShadowOpacity": {
+    "message": "Opasitas"
+  },
+  "btnIfxReset": {
+    "message": "↺ Reset Outline & Bayangan"
+  },
+  "lblDualTopTrack": {
+    "message": "Baris Referensi Dual"
+  },
+  "hintDualTopTrack": {
+    "message": "Pilih isi baris referensi: Otomatis, Romaji Jepang, atau Teks Asli (CC)"
+  },
+  "dualTrackAuto": {
+    "message": "Otomatis (Romaji JP / Asli)"
+  },
+  "dualTrackRomaji": {
+    "message": "Romaji (Jepang)"
+  },
+  "dualTrackOriginal": {
+    "message": "Teks Asli (Original CC)"
+  },
+  "lblDualSwapOrder": {
+    "message": "↕️ Terjemahan di Atas"
+  },
+  "hintDualSwapOrder": {
+    "message": "Tukar urutan agar terjemahan utama di atas dan teks referensi di bawah"
+  },
+  "lblDualBlur": {
+    "message": "Blur-to-Reveal (Listening)"
+  },
+  "hintDualBlur": {
+    "message": "Buramkan baris terjemahan untuk latihan listening; arahkan kursor ke subtitle untuk membuka"
+  },
+  "lblGlossary": {
+    "message": "Kamus Kustom (Glossary)"
+  },
+  "hintGlossary": {
+    "message": "Paksa terjemahan khusus untuk nama karakter, istilah, atau kata yang sering salah arti"
+  },
+  "btnManageGlossary": {
+    "message": "Kelola"
+  },
+  "glossaryDrawerTitle": {
+    "message": "📖 Kamus Kustom"
+  },
+  "btnBack": {
+    "message": "← Kembali"
+  },
+  "btnExportJson": {
+    "message": "Ekspor"
+  },
+  "btnImportJson": {
+    "message": "Impor"
+  },
+  "phGlossarySource": {
+    "message": "Kata asli / salah..."
+  },
+  "phGlossaryTarget": {
+    "message": "Pengganti..."
+  },
+  "btnAddWord": {
+    "message": "+ Tambah"
+  },
+  "phGlossarySearch": {
+    "message": "🔍 Cari di kamus..."
+  },
+  "glossaryEmpty": {
+    "message": "Belum ada entri kamus. Tambah di atas atau klik +📖 di Riwayat Subtitle!"
+  },
+  "tipHistoryGlossary": {
+    "message": "Tambah kata ke Kamus Kustom"
+  },
+  "btnSaveShort": {
+    "message": "Simpan"
+  },
+  "lblChannelProfile": {
+    "message": "Profil Otomatis Channel"
+  },
+  "hintChannelProfile": {
+    "message": "Sematkan tema, mode Dual & bahasa ke channel YouTube ini; otomatis kembali ke global di channel lain"
+  },
+  "btnPinChannel": {
+    "message": "📌 Pin"
+  },
+  "btnUpdatePin": {
+    "message": "📌 Perbarui"
+  },
+  "btnUnpinChannel": {
+    "message": "Lepas"
+  },
+  "channelNoneActive": {
+    "message": "Buka video YouTube untuk menyematkan channel"
+  },
+  "channelSavedListEmpty": {
+    "message": "Belum ada channel yang disematkan."
+  },
+  "lblBackupRestore": {
+    "message": "Cadangkan & Pulihkan"
+  },
+  "hintBackupRestore": {
+    "message": "Ekspor atau pulihkan semua pengaturan, Preset Kustom, Kamus, dan Profil Channel sebagai JSON"
+  },
+  "btnExportBackup": {
+    "message": "Ekspor Backup"
+  },
+  "btnImportBackup": {
+    "message": "Impor Backup"
+  },
+  "confirmImportBackup": {
+    "message": "Pulihkan semua pengaturan, preset, kamus, dan profil channel dari file backup ini?"
+  },
+  "msgBackupImported": {
+    "message": "Backup berhasil dipulihkan!"
+  },
+  "msgBackupInvalid": {
+    "message": "File backup ImmerseTL tidak valid."
+  },
+  "msgSubtitlesPaused": {
+    "message": "Subtitle Dijeda · Tekan Alt + S untuk melanjutkan"
   }
 }

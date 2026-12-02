@@ -1,8 +1,16 @@
-// content/settings.js - Settings management, persistence, and live sync
+// content/settings.js - Settings management, persistence, shortcuts, and live sync
 
+if (typeof window === 'undefined') {
+  global.window = {};
+}
 window.ImmerseTL = window.ImmerseTL || {};
 
 (function (ITL) {
+  const SHORTCUT_DEDUP_MS = 250;
+  let lastSubToggleTs = 0;
+  let lastHistToggleTs = 0;
+  let lastResetPosTs = 0;
+
   // Default Settings State (Using shared common.js if available)
   ITL.settings = (typeof window !== 'undefined' && window.ImmerseTL_Common)
     ? Object.assign({}, window.ImmerseTL_Common.DEFAULT_SETTINGS)
@@ -13,10 +21,29 @@ window.ImmerseTL = window.ImmerseTL || {};
         bgBlur: 8,
         fontColor: '#ffffff',
         subtitleTheme: 'default',
+        uiLang: 'en',
         targetLang: 'id',
         translateMode: 'default',
+        dualTopTrack: 'auto',
+        dualSwapOrder: false,
+        dualBlurTranslation: false,
+        animationLevel: 'full',
         showHistory: false,
         isFreeFloating: false,
+        isPositionLocked: false,
+        wordGlowEnabled: true,
+        ambientGlowEnabled: false,
+        autoEmojiEnabled: false,
+        typewriterEffect: false,
+        emotionDetection: false,
+        mangaSfxEnabled: false,
+        useNativeTranslation: false,
+        glossaryEnabled: true,
+        customGlossary: [],
+        channelProfiles: {},
+        lastGlobalProfile: null,
+        activePreset: 'custom',
+        customPresets: {},
         dragX: 0,
         dragY: 0,
         historyDragX: 0,
@@ -31,38 +58,332 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
   }
 
+  /**
+   * Unified live patch applier used by both chrome.storage.onChanged and
+   * chrome.runtime.onMessage to eliminate duplicate code and prevent redundant
+   * double DOM re-renders when both channels report the same values.
+   */
+  function applySettingsPatch(patch) {
+    if (!patch || typeof patch !== 'object') return false;
+
+    let changed = false;
+    let needsThemeRerender = false;
+
+    const updateField = (key, rawVal, fallbackVal, triggersRerender = true) => {
+      if (rawVal === undefined) return false;
+      const nextVal = fallbackVal !== undefined ? (rawVal || fallbackVal) : rawVal;
+      if (ITL.settings[key] === nextVal) return false;
+      ITL.settings[key] = nextVal;
+      changed = true;
+      if (triggersRerender) needsThemeRerender = true;
+      return true;
+    };
+
+    if (updateField('isSubtitleOverlayEnabled', patch.isSubtitleOverlayEnabled, undefined, false)) {
+      if (ITL.overlay && typeof ITL.overlay.updateVisibility === 'function') {
+        ITL.overlay.updateVisibility();
+      }
+      if (ITL.settings.isSubtitleOverlayEnabled) {
+        if (ITL.captionSource && typeof ITL.captionSource.syncCurrentCaption === 'function') {
+          ITL.captionSource.syncCurrentCaption();
+        }
+      } else {
+        if (ITL.translationTrigger && typeof ITL.translationTrigger.cancelPendingTranslation === 'function') {
+          ITL.translationTrigger.cancelPendingTranslation();
+        }
+        if (ITL.cueStabilizer && typeof ITL.cueStabilizer.cleanup === 'function') {
+          ITL.cueStabilizer.cleanup();
+        }
+      }
+      if (ITL.ambientGlow && typeof ITL.ambientGlow.syncState === 'function') {
+        ITL.ambientGlow.syncState();
+      }
+    }
+
+    updateField('fontSize', patch.fontSize);
+    updateField('bgOpacity', patch.bgOpacity);
+    updateField('bgBlur', patch.bgBlur);
+    updateField('fontColor', patch.fontColor, '#ffffff');
+    updateField('subtitleTheme', patch.subtitleTheme, 'default');
+    const modeChanged = updateField('translateMode', patch.translateMode, 'default');
+    // Selecting Dual mode automatically disables raw Bypass Google so Romaji + Translation works in 1 click
+    if (modeChanged && ITL.settings.translateMode === 'dual' && patch.useNativeTranslation === undefined) {
+      updateField('useNativeTranslation', false);
+    }
+    updateField('dualTopTrack', patch.dualTopTrack, 'auto');
+    updateField('dualSwapOrder', patch.dualSwapOrder);
+    updateField('dualBlurTranslation', patch.dualBlurTranslation);
+    updateField('animationLevel', patch.animationLevel, 'full');
+    updateField('wordGlowEnabled', patch.wordGlowEnabled);
+    if (updateField('ambientGlowEnabled', patch.ambientGlowEnabled, undefined, false)) {
+      if (ITL.ambientGlow && typeof ITL.ambientGlow.syncState === 'function') {
+        ITL.ambientGlow.syncState();
+      }
+    }
+    updateField('autoEmojiEnabled', patch.autoEmojiEnabled);
+    updateField('useNativeTranslation', patch.useNativeTranslation);
+    updateField('typewriterEffect', patch.typewriterEffect);
+    updateField('emotionDetection', patch.emotionDetection);
+    updateField('mangaSfxEnabled', patch.mangaSfxEnabled);
+    const fxKeys = (typeof window !== 'undefined' && window.ImmerseTL_Common && window.ImmerseTL_Common.INVISIBLE_FX_KEYS) || [];
+    fxKeys.forEach((key) => updateField(key, patch[key]));
+    updateField('activePreset', patch.activePreset, undefined, false);
+
+    const glossaryChanged =
+      updateField('glossaryEnabled', patch.glossaryEnabled, undefined, false) ||
+      (patch.customGlossary !== undefined && JSON.stringify(ITL.settings.customGlossary) !== JSON.stringify(patch.customGlossary));
+
+    if (patch.customGlossary !== undefined) {
+      const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+      ITL.settings.customGlossary = (commonApi && typeof commonApi.validateGlossaryEntries === 'function')
+        ? commonApi.validateGlossaryEntries(patch.customGlossary)
+        : (Array.isArray(patch.customGlossary) ? patch.customGlossary : []);
+      changed = true;
+    }
+
+    if (glossaryChanged) {
+      if (ITL.translator && typeof ITL.translator.clearCache === 'function') {
+        ITL.translator.clearCache();
+      }
+      if (ITL.translationTrigger && typeof ITL.translationTrigger.invalidateCurrentRequest === 'function') {
+        ITL.translationTrigger.invalidateCurrentRequest();
+      }
+      if (ITL.cueStabilizer && typeof ITL.cueStabilizer.retranslateCurrentCue === 'function') {
+        ITL.cueStabilizer.retranslateCurrentCue();
+      }
+    }
+
+    if (patch.channelProfiles !== undefined) {
+      const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+      ITL.settings.channelProfiles = (commonApi && typeof commonApi.validateChannelProfiles === 'function')
+        ? commonApi.validateChannelProfiles(patch.channelProfiles)
+        : (patch.channelProfiles || {});
+      changed = true;
+    }
+    if (patch.lastGlobalProfile !== undefined) {
+      ITL.settings.lastGlobalProfile = patch.lastGlobalProfile || null;
+      changed = true;
+    }
+
+    if (updateField('uiLang', patch.uiLang, 'en', true)) {
+      if (ITL.history && typeof ITL.history.updateLocaleStrings === 'function') {
+        ITL.history.updateLocaleStrings();
+      }
+    }
+
+    if (updateField('targetLang', patch.targetLang, 'id', true)) {
+      if (ITL.translator && typeof ITL.translator.resetContext === 'function') {
+        ITL.translator.resetContext();
+      }
+      if (ITL.translationTrigger && typeof ITL.translationTrigger.invalidateCurrentRequest === 'function') {
+        ITL.translationTrigger.invalidateCurrentRequest();
+      }
+      if (ITL.cueStabilizer && typeof ITL.cueStabilizer.retranslateCurrentCue === 'function') {
+        ITL.cueStabilizer.retranslateCurrentCue();
+      }
+    }
+
+    if (updateField('dragX', patch.dragX, undefined, false)) {
+      if (ITL.overlay && ITL.overlay.element) {
+        ITL.overlay.element.style.setProperty('--drag-x', ITL.settings.dragX + 'px');
+      }
+    }
+    if (updateField('dragY', patch.dragY, undefined, false)) {
+      if (ITL.overlay && ITL.overlay.element) {
+        ITL.overlay.element.style.setProperty('--drag-y', ITL.settings.dragY + 'px');
+      }
+    }
+    if (updateField('historyDragX', patch.historyDragX, undefined, false)) {
+      if (ITL.history && ITL.history.overlay) {
+        ITL.history.overlay.style.setProperty('--drag-x', ITL.settings.historyDragX + 'px');
+      }
+    }
+    if (updateField('historyDragY', patch.historyDragY, undefined, false)) {
+      if (ITL.history && ITL.history.overlay) {
+        ITL.history.overlay.style.setProperty('--drag-y', ITL.settings.historyDragY + 'px');
+      }
+    }
+
+    if (patch.resetPos) {
+      ITL.settings.dragX = 0;
+      ITL.settings.dragY = 0;
+      ITL.settings.historyDragX = 0;
+      ITL.settings.historyDragY = 0;
+      changed = true;
+      if (ITL.overlay && ITL.overlay.element) {
+        ITL.overlay.element.style.setProperty('--drag-x', '0px');
+        ITL.overlay.element.style.setProperty('--drag-y', '0px');
+      }
+      if (ITL.history && ITL.history.overlay) {
+        ITL.history.overlay.style.setProperty('--drag-x', '0px');
+        ITL.history.overlay.style.setProperty('--drag-y', '0px');
+      }
+    }
+
+    if (updateField('showHistory', patch.showHistory, undefined, false)) {
+      if (ITL.history && typeof ITL.history.ensureOverlay === 'function') {
+        ITL.history.ensureOverlay();
+        if (ITL.history.overlay) {
+          ITL.history.overlay.style.display = ITL.settings.showHistory ? 'flex' : 'none';
+          if (ITL.settings.showHistory && typeof ITL.history.ensureInBounds === 'function') {
+            ITL.history.ensureInBounds();
+          }
+          if (typeof ITL.history.render === 'function') {
+            ITL.history.render();
+          }
+        }
+      }
+    }
+
+    if (updateField('isPositionLocked', patch.isPositionLocked, undefined, false)) {
+      if (ITL.overlay && typeof ITL.overlay.syncMiniToolbar === 'function') {
+        ITL.overlay.syncMiniToolbar();
+      }
+    }
+
+    if (updateField('isFreeFloating', patch.isFreeFloating, undefined, true)) {
+      if (ITL.overlay && typeof ITL.overlay.updatePositioningMode === 'function') {
+        ITL.overlay.updatePositioningMode();
+      }
+      if (ITL.history && typeof ITL.history.updatePositioningMode === 'function') {
+        ITL.history.updatePositioningMode();
+      }
+    }
+
+    if (needsThemeRerender && ITL.overlay && typeof ITL.overlay.applyThemeAndStyles === 'function') {
+      // A settings change may rebuild the visual layout, but must never be
+      // treated as a fresh caption cue (which would replay the entrance).
+      ITL.overlay.applyThemeAndStyles(true, false);
+    }
+
+    return changed;
+  }
+
+  function toggleSubtitle() {
+    const now = Date.now();
+    if (now - lastSubToggleTs < SHORTCUT_DEDUP_MS) return false;
+    lastSubToggleTs = now;
+
+    const nextState = !(ITL.settings && ITL.settings.isSubtitleOverlayEnabled !== false);
+    if (ITL.settings) {
+      ITL.settings.isSubtitleOverlayEnabled = nextState;
+    }
+    if (ITL.overlay && typeof ITL.overlay.updateVisibility === 'function') {
+      ITL.overlay.updateVisibility();
+    }
+    if (nextState) {
+      if (ITL.captionSource && typeof ITL.captionSource.syncCurrentCaption === 'function') {
+        ITL.captionSource.syncCurrentCaption();
+      }
+    } else {
+      if (ITL.translationTrigger && typeof ITL.translationTrigger.cancelPendingTranslation === 'function') {
+        ITL.translationTrigger.cancelPendingTranslation();
+      }
+      if (ITL.cueStabilizer && typeof ITL.cueStabilizer.cleanup === 'function') {
+        ITL.cueStabilizer.cleanup();
+      }
+    }
+    if (ITL.ambientGlow && typeof ITL.ambientGlow.syncState === 'function') {
+      ITL.ambientGlow.syncState();
+    }
+    if (isExtensionValid() && chrome.storage && chrome.storage.local) {
+      try { chrome.storage.local.set({ isSubtitleOverlayEnabled: nextState }); } catch (err) {}
+    }
+    return true;
+  }
+
+  function toggleHistory() {
+    const now = Date.now();
+    if (now - lastHistToggleTs < SHORTCUT_DEDUP_MS) return false;
+    lastHistToggleTs = now;
+
+    const nextState = !(ITL.settings && ITL.settings.showHistory === true);
+    if (ITL.settings) {
+      ITL.settings.showHistory = nextState;
+    }
+    if (ITL.history && typeof ITL.history.ensureOverlay === 'function') {
+      ITL.history.ensureOverlay();
+      if (ITL.history.overlay) {
+        ITL.history.overlay.style.display = nextState ? 'flex' : 'none';
+        if (nextState && typeof ITL.history.render === 'function') {
+          ITL.history.render();
+        }
+      }
+    }
+    if (isExtensionValid() && chrome.storage && chrome.storage.local) {
+      try { chrome.storage.local.set({ showHistory: nextState }); } catch (err) {}
+    }
+    return true;
+  }
+
+  function resetPositions() {
+    const now = Date.now();
+    if (now - lastResetPosTs < SHORTCUT_DEDUP_MS) return false;
+    lastResetPosTs = now;
+
+    if (ITL.settings) {
+      ITL.settings.dragX = 0;
+      ITL.settings.dragY = 0;
+      ITL.settings.historyDragX = 0;
+      ITL.settings.historyDragY = 0;
+    }
+    const overlay = (ITL.overlay && ITL.overlay.element) ||
+      (typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('yt-smart-translate-overlay') : null);
+    const history = (ITL.history && ITL.history.overlay) ||
+      (typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('yt-smart-translate-history') : null);
+
+    if (overlay && overlay.style && typeof overlay.style.setProperty === 'function') {
+      overlay.style.setProperty('--drag-x', '0px');
+      overlay.style.setProperty('--drag-y', '0px');
+    }
+    if (history && history.style && typeof history.style.setProperty === 'function') {
+      history.style.setProperty('--drag-x', '0px');
+      history.style.setProperty('--drag-y', '0px');
+    }
+    if (isExtensionValid() && chrome.storage && chrome.storage.local) {
+      try {
+        chrome.storage.local.set({ dragX: 0, dragY: 0, historyDragX: 0, historyDragY: 0 });
+      } catch (err) {}
+    }
+    return true;
+  }
+
   function applySettings() {
     if (!isExtensionValid() || !chrome.storage || !chrome.storage.local) return;
     try {
-      // Use defaults from common.js if available
-      const defaultState = (typeof window !== 'undefined' && window.ImmerseTL_Common) 
-        ? window.ImmerseTL_Common.DEFAULT_SETTINGS 
+      const defaultState = (typeof window !== 'undefined' && window.ImmerseTL_Common)
+        ? window.ImmerseTL_Common.DEFAULT_SETTINGS
         : ITL.settings;
-        
+
       chrome.storage.local.get(defaultState, (items) => {
         if (!isExtensionValid() || (chrome.runtime && chrome.runtime.lastError)) return;
-        
-        // Validate items
+
         const validItems = (typeof window !== 'undefined' && window.ImmerseTL_Common && typeof window.ImmerseTL_Common.validateSettings === 'function')
           ? window.ImmerseTL_Common.validateSettings(items)
           : items;
-          
+
         ITL.settings = Object.assign({}, ITL.settings, validItems);
-        
+
         if (ITL.overlay && ITL.overlay.element) {
           ITL.overlay.element.style.setProperty('--drag-x', ITL.settings.dragX + 'px');
           ITL.overlay.element.style.setProperty('--drag-y', ITL.settings.dragY + 'px');
         }
-        
+
         if (ITL.overlay && typeof ITL.overlay.applyThemeAndStyles === 'function') {
-          ITL.overlay.applyThemeAndStyles();
+          ITL.overlay.applyThemeAndStyles(true, false);
         }
         if (ITL.overlay && typeof ITL.overlay.updateVisibility === 'function') {
           ITL.overlay.updateVisibility();
         }
-        
+        if (ITL.ambientGlow && typeof ITL.ambientGlow.syncState === 'function') {
+          ITL.ambientGlow.syncState();
+        }
+
         if (ITL.history && typeof ITL.history.ensureOverlay === 'function') {
           ITL.history.ensureOverlay();
+          if (typeof ITL.history.updateLocaleStrings === 'function') {
+            ITL.history.updateLocaleStrings();
+          }
           if (ITL.history.overlay) {
             ITL.history.overlay.style.display = ITL.settings.showHistory ? 'flex' : 'none';
             ITL.history.overlay.style.setProperty('--drag-x', ITL.settings.historyDragX + 'px');
@@ -85,89 +406,18 @@ window.ImmerseTL = window.ImmerseTL || {};
   try {
     if (isExtensionValid() && chrome.storage && chrome.storage.onChanged) {
       chrome.storage.onChanged.addListener((changes, namespace) => {
-        if (!isExtensionValid()) return;
-        if (namespace === 'local') {
-        if (changes.isSubtitleOverlayEnabled !== undefined) {
-          ITL.settings.isSubtitleOverlayEnabled = changes.isSubtitleOverlayEnabled.newValue;
-          if (ITL.overlay && typeof ITL.overlay.updateVisibility === 'function') {
-            ITL.overlay.updateVisibility();
+        if (!isExtensionValid() || namespace !== 'local' || !changes) return;
+        const patch = {};
+        for (const [key, changeObj] of Object.entries(changes)) {
+          if (changeObj && 'newValue' in changeObj) {
+            patch[key] = changeObj.newValue;
           }
         }
-        if (changes.fontSize) ITL.settings.fontSize = changes.fontSize.newValue;
-        if (changes.bgOpacity) ITL.settings.bgOpacity = changes.bgOpacity.newValue;
-        if (changes.bgBlur) ITL.settings.bgBlur = changes.bgBlur.newValue;
-        if (changes.fontColor) ITL.settings.fontColor = changes.fontColor.newValue || '#ffffff';
-        if (changes.subtitleTheme) ITL.settings.subtitleTheme = changes.subtitleTheme.newValue || 'default';
-        if (changes.targetLang) {
-          ITL.settings.targetLang = changes.targetLang.newValue || 'id';
-          if (ITL.translationTrigger && typeof ITL.translationTrigger.invalidateCurrentRequest === 'function') {
-            ITL.translationTrigger.invalidateCurrentRequest();
-          }
-          if (ITL.cueStabilizer && typeof ITL.cueStabilizer.retranslateCurrentCue === 'function') {
-            ITL.cueStabilizer.retranslateCurrentCue();
-          }
-        }
-        if (changes.translateMode) ITL.settings.translateMode = changes.translateMode.newValue || 'default';
-        if (changes.animationLevel) ITL.settings.animationLevel = changes.animationLevel.newValue || 'full';
-        if (changes.wordGlowEnabled !== undefined) ITL.settings.wordGlowEnabled = changes.wordGlowEnabled.newValue;
-        if (changes.autoEmojiEnabled !== undefined) ITL.settings.autoEmojiEnabled = changes.autoEmojiEnabled.newValue;
-        if (changes.useNativeTranslation !== undefined) ITL.settings.useNativeTranslation = changes.useNativeTranslation.newValue;
-        if (changes.typewriterEffect !== undefined) ITL.settings.typewriterEffect = changes.typewriterEffect.newValue;
-        if (changes.emotionDetection !== undefined) ITL.settings.emotionDetection = changes.emotionDetection.newValue;
-        if (changes.mangaSfxEnabled !== undefined) ITL.settings.mangaSfxEnabled = changes.mangaSfxEnabled.newValue;
-        
-        if (changes.dragX && ITL.overlay && ITL.overlay.element) {
-          ITL.settings.dragX = changes.dragX.newValue;
-          ITL.overlay.element.style.setProperty('--drag-x', ITL.settings.dragX + 'px');
-        }
-        if (changes.dragY && ITL.overlay && ITL.overlay.element) {
-          ITL.settings.dragY = changes.dragY.newValue;
-          ITL.overlay.element.style.setProperty('--drag-y', ITL.settings.dragY + 'px');
-        }
-        if (changes.showHistory !== undefined) {
-          ITL.settings.showHistory = changes.showHistory.newValue;
-          if (ITL.history && typeof ITL.history.ensureOverlay === 'function') {
-            ITL.history.ensureOverlay();
-            if (ITL.history.overlay) {
-              ITL.history.overlay.style.display = ITL.settings.showHistory ? 'flex' : 'none';
-              ITL.history.render();
-            }
-          }
-        }
-        if (changes.isFreeFloating !== undefined) {
-          ITL.settings.isFreeFloating = changes.isFreeFloating.newValue;
-          if (ITL.overlay && typeof ITL.overlay.updatePositioningMode === 'function') {
-            ITL.overlay.updatePositioningMode();
-          }
-          if (ITL.history && typeof ITL.history.updatePositioningMode === 'function') {
-            ITL.history.updatePositioningMode();
-          }
-        }
-        if (changes.historyDragX) {
-          ITL.settings.historyDragX = changes.historyDragX.newValue;
-          if (ITL.history && ITL.history.overlay) {
-            ITL.history.overlay.style.setProperty('--drag-x', ITL.settings.historyDragX + 'px');
-          }
-        }
-        if (changes.historyDragY) {
-          ITL.settings.historyDragY = changes.historyDragY.newValue;
-          if (ITL.history && ITL.history.overlay) {
-            ITL.history.overlay.style.setProperty('--drag-y', ITL.settings.historyDragY + 'px');
-          }
-        }
-        
-        if (ITL.overlay && typeof ITL.overlay.applyThemeAndStyles === 'function') {
-          // A settings change may rebuild the visual layout, but must never be
-          // treated as a fresh caption cue (which would replay the entrance).
-          ITL.overlay.applyThemeAndStyles(true, false);
-        }
-        }
+        applySettingsPatch(patch);
       });
     }
   } catch (e) {
-    if (e && e.message && e.message.includes('Extension context invalidated')) {
-      // Ignored: Extension context invalidated
-    } else {
+    if (!e || !e.message || !e.message.includes('Extension context invalidated')) {
       console.warn("[ImmerseTL] storage.onChanged listener failed:", e);
     }
   }
@@ -176,112 +426,53 @@ window.ImmerseTL = window.ImmerseTL || {};
   try {
     if (isExtensionValid() && chrome.runtime && chrome.runtime.onMessage) {
       chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-        if (!isExtensionValid()) return;
+        if (!isExtensionValid() || !request) return;
         if ((request.action === 'updateLiveSettings' || request.action === 'applyPreset') && (request.settings || request.preset)) {
-          const s = request.settings || request.preset;
-          if (s.isSubtitleOverlayEnabled !== undefined) {
-            ITL.settings.isSubtitleOverlayEnabled = s.isSubtitleOverlayEnabled;
-            if (ITL.overlay && typeof ITL.overlay.updateVisibility === 'function') {
-              ITL.overlay.updateVisibility();
-            }
+          applySettingsPatch(request.settings || request.preset);
+          if (typeof sendResponse === 'function') {
+            sendResponse({ success: true });
           }
-          if (s.fontSize !== undefined) ITL.settings.fontSize = s.fontSize;
-          if (s.bgOpacity !== undefined) ITL.settings.bgOpacity = s.bgOpacity;
-          if (s.bgBlur !== undefined) ITL.settings.bgBlur = s.bgBlur;
-          if (s.fontColor !== undefined) ITL.settings.fontColor = s.fontColor;
-          if (s.subtitleTheme !== undefined) ITL.settings.subtitleTheme = s.subtitleTheme;
-          if (s.targetLang !== undefined) {
-            ITL.settings.targetLang = s.targetLang;
-            if (ITL.translationTrigger && typeof ITL.translationTrigger.invalidateCurrentRequest === 'function') {
-              ITL.translationTrigger.invalidateCurrentRequest();
-            }
-            if (ITL.cueStabilizer && typeof ITL.cueStabilizer.retranslateCurrentCue === 'function') {
-              ITL.cueStabilizer.retranslateCurrentCue();
-            }
+        } else if (request.action === 'getActiveChannelInfo') {
+          const info = (ITL.channelProfile && typeof ITL.channelProfile.extractChannelInfo === 'function')
+            ? ITL.channelProfile.extractChannelInfo()
+            : null;
+          if (typeof sendResponse === 'function') {
+            sendResponse({ channel: info });
           }
-          if (s.translateMode !== undefined) ITL.settings.translateMode = s.translateMode;
-          if (s.animationLevel !== undefined) ITL.settings.animationLevel = s.animationLevel;
-          if (s.wordGlowEnabled !== undefined) ITL.settings.wordGlowEnabled = s.wordGlowEnabled;
-          if (s.autoEmojiEnabled !== undefined) ITL.settings.autoEmojiEnabled = s.autoEmojiEnabled;
-          if (s.useNativeTranslation !== undefined) ITL.settings.useNativeTranslation = s.useNativeTranslation;
-          if (s.typewriterEffect !== undefined) ITL.settings.typewriterEffect = s.typewriterEffect;
-          if (s.emotionDetection !== undefined) ITL.settings.emotionDetection = s.emotionDetection;
-          if (s.mangaSfxEnabled !== undefined) ITL.settings.mangaSfxEnabled = s.mangaSfxEnabled;
-          if (s.activePreset !== undefined) ITL.settings.activePreset = s.activePreset;
-          if (s.showHistory !== undefined) {
-            ITL.settings.showHistory = s.showHistory;
-            if (ITL.history && typeof ITL.history.ensureOverlay === 'function') {
-              ITL.history.ensureOverlay();
-              if (ITL.history.overlay) {
-                ITL.history.overlay.style.display = ITL.settings.showHistory ? 'flex' : 'none';
-                ITL.history.render();
-              }
-            }
-          }
-          if (s.isFreeFloating !== undefined) {
-            ITL.settings.isFreeFloating = s.isFreeFloating;
-            if (ITL.overlay && typeof ITL.overlay.updatePositioningMode === 'function') {
-              ITL.overlay.updatePositioningMode();
-            }
-            if (ITL.history && typeof ITL.history.updatePositioningMode === 'function') {
-              ITL.history.updatePositioningMode();
-            }
-          }
-          if (s.resetPos) {
-            ITL.settings.dragX = 0;
-            ITL.settings.dragY = 0;
-            ITL.settings.historyDragX = 0;
-            ITL.settings.historyDragY = 0;
-            if (ITL.overlay && ITL.overlay.element) {
-              ITL.overlay.element.style.setProperty('--drag-x', '0px');
-              ITL.overlay.element.style.setProperty('--drag-y', '0px');
-            }
-            if (ITL.history && ITL.history.overlay) {
-              ITL.history.overlay.style.setProperty('--drag-x', '0px');
-              ITL.history.overlay.style.setProperty('--drag-y', '0px');
-            }
-          }
-          if (ITL.overlay && typeof ITL.overlay.applyThemeAndStyles === 'function') {
-            // Apply a popup/preset update without replaying caption motion.
-            ITL.overlay.applyThemeAndStyles(true, false);
-          }
-          sendResponse({ success: true });
-        } else if (request.command === 'toggle_history') {
-          if (!isExtensionValid()) return;
-          chrome.storage.local.get({ showHistory: false }, (items) => {
-            if (!isExtensionValid() || (chrome.runtime && chrome.runtime.lastError)) return;
-            const nextState = !items.showHistory;
-            chrome.storage.local.set({ showHistory: nextState });
-            ITL.settings.showHistory = nextState;
-            if (ITL.history && typeof ITL.history.ensureOverlay === 'function') {
-              ITL.history.ensureOverlay();
-              if (ITL.history.overlay) {
-                ITL.history.overlay.style.display = nextState ? 'flex' : 'none';
-                ITL.history.render();
-              }
-            }
-          });
         } else if (request.command === 'toggle_subtitle') {
-          if (!isExtensionValid()) return;
-          chrome.storage.local.get({ isSubtitleOverlayEnabled: true }, (items) => {
-            if (!isExtensionValid() || (chrome.runtime && chrome.runtime.lastError)) return;
-            const nextState = items.isSubtitleOverlayEnabled === undefined ? false : !items.isSubtitleOverlayEnabled;
-            chrome.storage.local.set({ isSubtitleOverlayEnabled: nextState });
-            ITL.settings.isSubtitleOverlayEnabled = nextState;
-            if (ITL.overlay && typeof ITL.overlay.updateVisibility === 'function') {
-              ITL.overlay.updateVisibility();
-            }
-          });
+          toggleSubtitle();
         }
       });
     }
   } catch (e) {
-    if (e && e.message && e.message.includes('Extension context invalidated')) {
-      // Ignored: Extension context invalidated
-    } else {
+    if (!e || !e.message || !e.message.includes('Extension context invalidated')) {
       console.warn("[ImmerseTL] onMessage listener failed:", e);
     }
   }
 
   ITL.applySettings = applySettings;
+  ITL.applySettingsPatch = applySettingsPatch;
+
+  // Hydrate persisted settings immediately at script load in browser context
+  if (typeof module === 'undefined') {
+    applySettings();
+  }
+  ITL.shortcuts = {
+    toggleSubtitle,
+    toggleHistory,
+    resetPositions,
+    _resetDedupForTest: () => {
+      lastSubToggleTs = 0;
+      lastHistToggleTs = 0;
+      lastResetPosTs = 0;
+    }
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = {
+      applySettings,
+      applySettingsPatch,
+      shortcuts: ITL.shortcuts
+    };
+  }
 })(window.ImmerseTL);

@@ -1,92 +1,421 @@
-// content/translator.js - Translation proxy fetcher, cache, and text highlighting
+// content/translator.js - Translation proxy fetcher, speaker preservation, guarded context window, cache, and text highlighting
 
+if (typeof window === 'undefined') {
+  global.window = {};
+}
 window.ImmerseTL = window.ImmerseTL || {};
 
 (function (ITL) {
   const MAX_CACHE_SIZE = 1000;
+  const CONTEXT_MAX_AGE_MS = 8000;
+  const CONTEXT_MAX_WORDS = 6;
+  const CONTEXT_MAX_ANCHOR_CHARS = 140;
+
   const translationCache = new Map();
-
-  function getCachedTranslation(text, targetLang) {
-    if (!text.trim()) return null;
-    const cacheKey = `${targetLang}:${text}`;
-    return translationCache.get(cacheKey) || null;
-  }
-
   let globalRequestCount = 0;
 
-  async function fetchTranslation(text, targetLang) {
-    if (!text.trim()) return null;
-    const cacheKey = `${targetLang}:${text}`;
-    
-    globalRequestCount++;
-    const reqId = globalRequestCount;
-    const timestamp = Date.now();
-    
-    if (translationCache.has(cacheKey)) {
-      console.log(`[ImmerseTL-DEBUG] CACHE HIT - reqId: ${reqId}, textLen: ${text.length}`);
-      return translationCache.get(cacheKey);
+  // Sliding 1-sentence context state for short/ambiguous live cues
+  let lastContextSource = "";
+  let lastContextRomaji = "";
+  let lastContextTimestamp = 0;
+
+  // Editorial / non-speaker bracket or label words that SHOULD be translated normally
+  const NON_SPEAKER_JP_REGEX = /^(?:速報|悲報|朗報|注意|警告|お知らせ|解説|質問|回答|要約|まとめ|字幕|翻訳|次回|前回|実況|切り抜き|ネタバレ|注|例|問|答)$/;
+  const NON_SPEAKER_LATIN_REGEX = /^(?:note|warning|caution|info|update|tip|example|summary|question|answer|chapter|part|episode|scene|sfx|music|applause|laughter|sigh|sighs|gasp|gasps|catatan|peringatan|contoh|pertanyaan|jawaban)$/i;
+  const CJK_CHAR_REGEX = /[\u3040-\u309f\u30a0-\u30ff\uff66-\uff9f\u4e00-\u9faf\u3400-\u4dbf]/;
+  const CJK_GLOBAL_REGEX = /[\u3040-\u309f\u30a0-\u30ff\uff66-\uff9f\u4e00-\u9faf\u3400-\u4dbf]/g;
+
+  function debugLog(...args) {
+    if (ITL.DEBUG === true) {
+      console.log(...args);
+    }
+  }
+
+  function setCacheEntry(key, value) {
+    if (translationCache.size >= MAX_CACHE_SIZE && !translationCache.has(key)) {
+      const firstKey = translationCache.keys().next().value;
+      translationCache.delete(firstKey);
+    }
+    translationCache.set(key, value);
+  }
+
+  function resetContext() {
+    lastContextSource = "";
+    lastContextRomaji = "";
+    lastContextTimestamp = 0;
+  }
+
+  function countWordsApprox(str) {
+    if (!str || !str.trim()) return 0;
+    if (ITL.captionProcessor && typeof ITL.captionProcessor.estimateWordCount === 'function') {
+      return ITL.captionProcessor.estimateWordCount(str);
+    }
+    const cjkMatches = str.match(CJK_GLOBAL_REGEX);
+    const cjkCount = cjkMatches ? cjkMatches.length : 0;
+    const nonCjk = str.replace(CJK_GLOBAL_REGEX, ' ').trim();
+    const latinWords = nonCjk ? nonCjk.split(/\s+/).filter(Boolean).length : 0;
+    return latinWords + Math.ceil(cjkCount / 2.5);
+  }
+
+  function isExcludedSpeakerToken(token) {
+    const clean = (token || "").trim();
+    if (!clean) return true;
+    return NON_SPEAKER_JP_REGEX.test(clean) || NON_SPEAKER_LATIN_REGEX.test(clean);
+  }
+
+  /**
+   * Separates high-confidence speaker tags from dialogue before sending to Google Translate
+   * so character/VTuber names are not mistranslated (e.g. 【さくら】 -> [Cherry Blossom]).
+   */
+  function separateSpeakerPrefix(text) {
+    if (!text || !text.trim()) {
+      return { prefix: "", speaker: "", dialogue: "" };
+    }
+    const trimmed = text.trim();
+
+    // 1. Japanese lenticular brackets: 【ぺこら】こんにちは or 【Peko】: Hello
+    let m = trimmed.match(/^【([^】]{1,20})】\s*([:：\-]?)\s*(.+)$/s);
+    if (m && m[3].trim() && !isExcludedSpeakerToken(m[1])) {
+      const speaker = m[1].trim();
+      const sep = m[2] || "";
+      return {
+        prefix: `【${speaker}】${sep ? sep + " " : " "}`,
+        speaker,
+        dialogue: m[3].trim()
+      };
     }
 
-    console.log(`[ImmerseTL-DEBUG] CACHE MISS - reqId: ${reqId}, textLen: ${text.length}`);
-    console.log(`[ImmerseTL-DEBUG] Translation request START - reqId: ${reqId}, target: ${targetLang}, ts: ${timestamp}`);
+    // 2. Square brackets with explicit separator: [Anya]: Waku waku!
+    m = trimmed.match(/^\[([^\]]{1,20})\]\s*([:：\-])\s*(.+)$/s);
+    if (m && m[3].trim() && !isExcludedSpeakerToken(m[1])) {
+      const speaker = m[1].trim();
+      const sep = m[2];
+      return {
+        prefix: `[${speaker}]${sep} `,
+        speaker,
+        dialogue: m[3].trim()
+      };
+    }
 
+    // 3. Title-Case proper name inside square brackets without colon: [Ryuji] For real?!
+    // Excludes ALL-CAPS SFX like [CRASH] and lowercase actions like [sighs]
+    m = trimmed.match(/^\[([A-Z][a-z]{1,14}(?:\s+[A-Z][a-z]{1,14})?)\]\s+(.+)$/s);
+    if (m && m[2].trim() && !isExcludedSpeakerToken(m[1])) {
+      const speaker = m[1].trim();
+      return {
+        prefix: `[${speaker}] `,
+        speaker,
+        dialogue: m[2].trim()
+      };
+    }
+
+    // 4. Title-Case speaker + ASCII colon + space: "Kirito: Stay cool!"
+    m = trimmed.match(/^([A-Z][a-z]{1,14}(?:\s+[A-Z][a-z]{1,14})?):\s+(.+)$/s);
+    if (m && m[2].trim() && !isExcludedSpeakerToken(m[1])) {
+      const speaker = m[1].trim();
+      return {
+        prefix: `${speaker}: `,
+        speaker,
+        dialogue: m[2].trim()
+      };
+    }
+
+    // 5. CJK / non-digit speaker + full-width colon: "ぺこら：はい！"
+    m = trimmed.match(/^([^\s:：\[\]【】0-9]{1,12})：\s*(.+)$/s);
+    if (m && m[2].trim() && !isExcludedSpeakerToken(m[1])) {
+      const speaker = m[1].trim();
+      return {
+        prefix: `${speaker}：`,
+        speaker,
+        dialogue: m[2].trim()
+      };
+    }
+
+    return { prefix: "", speaker: "", dialogue: trimmed };
+  }
+
+  function reattachSpeakerPrefix(prefix, translatedDialogue) {
+    if (!prefix) return translatedDialogue;
+    if (!translatedDialogue) return prefix.trim();
+    return prefix.endsWith('：')
+      ? `${prefix}${translatedDialogue}`
+      : `${prefix.trimEnd()} ${translatedDialogue}`;
+  }
+
+  /**
+   * Conservative post-processor for Google Translate NMT output:
+   * - Removes zero-width characters & redundant spaces
+   * - Fixes stray spaces before punctuation (preserving "..." ellipses and "3.14" decimals)
+   * - Trims stray spaces inside parentheses/brackets
+   * - Adds missing space after comma/!/? before Latin letters (without touching numbers or URLs)
+   */
+  function postProcessTranslation(text) {
+    if (!text) return "";
+    return String(text)
+      .replace(/[\u200B-\u200D\uFEFF]/g, '')
+      .replace(/[ \t\u3000]{2,}/g, ' ')
+      .replace(/\s+([,!?;:。、！？）」』】])/g, '$1')
+      .replace(/\s+\.(?!\.)/g, '.')
+      .replace(/\(\s+/g, '(')
+      .replace(/\s+\)/g, ')')
+      .replace(/\[\s+/g, '[')
+      .replace(/\s+\]/g, ']')
+      .replace(/,([A-Za-zÀ-ÿ])/g, ', $1')
+      .replace(/([!?])([A-Za-zÀ-ÿ])/g, '$1 $2')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim();
+  }
+
+  function buildAnchorSentence(prevDialogue) {
+    const trimmed = (prevDialogue || "").trim();
+    if (!trimmed) return "";
+    if (/[.!?。！？…]$/.test(trimmed)) return trimmed;
+    return CJK_CHAR_REGEX.test(trimmed) ? `${trimmed}。` : `${trimmed}.`;
+  }
+
+  function canUseContextForDialogue(dialogue, now = Date.now()) {
+    // In Dual mode, always translate each cue standalone so Google returns 100% pure single-cue Romaji
+    if (ITL.settings && ITL.settings.translateMode === 'dual') return false;
+    if (!lastContextSource || !dialogue) return false;
+    if (now - lastContextTimestamp > CONTEXT_MAX_AGE_MS) return false;
+    const prevNorm = lastContextSource.trim().toLowerCase();
+    const currNorm = dialogue.trim().toLowerCase();
+    if (!prevNorm || !currNorm || prevNorm === currNorm) return false;
+    if (currNorm.startsWith(prevNorm) || prevNorm.startsWith(currNorm)) return false;
+
+    const words = countWordsApprox(dialogue);
+    return words >= 1 && words <= CONTEXT_MAX_WORDS && dialogue.length <= 45;
+  }
+
+  function recordContextDialogue(dialogue, romaji = "") {
+    if (!dialogue || !dialogue.trim()) return;
+    const clean = dialogue.trim();
+    if (clean.length <= CONTEXT_MAX_ANCHOR_CHARS) {
+      lastContextSource = clean;
+      lastContextRomaji = (romaji || "").trim();
+      lastContextTimestamp = Date.now();
+    } else {
+      resetContext();
+    }
+  }
+
+  function getCachedTranslation(text, targetLang) {
+    if (!text || !text.trim()) return null;
+    const { prefix, dialogue } = separateSpeakerPrefix(text);
+
+    if (canUseContextForDialogue(dialogue)) {
+      const anchor = buildAnchorSentence(lastContextSource);
+      const ctxDialogueKey = `ctx:${targetLang}:${anchor}\n${dialogue}`;
+      if (translationCache.has(ctxDialogueKey)) {
+        const cachedDlg = translationCache.get(ctxDialogueKey);
+        return prefix
+          ? { ...cachedDlg, translation: reattachSpeakerPrefix(prefix, cachedDlg.translation) }
+          : cachedDlg;
+      }
+    }
+
+    const fullCacheKey = `${targetLang}:${text}`;
+    if (translationCache.has(fullCacheKey)) {
+      return translationCache.get(fullCacheKey);
+    }
+
+    if (prefix) {
+      const dlgCacheKey = `${targetLang}:${dialogue}`;
+      if (translationCache.has(dlgCacheKey)) {
+        const cachedDlg = translationCache.get(dlgCacheKey);
+        return { ...cachedDlg, translation: reattachSpeakerPrefix(prefix, cachedDlg.translation) };
+      }
+    }
+
+    return null;
+  }
+
+  function getActiveGlossaryEntries() {
+    if (!ITL.settings || ITL.settings.glossaryEnabled === false) return [];
+    return Array.isArray(ITL.settings.customGlossary) ? ITL.settings.customGlossary : [];
+  }
+
+  function sendTranslationRequest(queryText, targetLang, reqId, timestamp) {
     return new Promise((resolve) => {
       try {
+        const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+        const glossaryEntries = getActiveGlossaryEntries();
+        const preMasked = (glossaryEntries.length > 0 && commonApi && typeof commonApi.applyGlossaryPreTranslate === 'function')
+          ? commonApi.applyGlossaryPreTranslate(queryText, glossaryEntries)
+          : { maskedText: queryText, tokens: [] };
+
         let isResolved = false;
-        const fallbackTimeout = setTimeout(() => { 
-          if (!isResolved) { 
-            console.error(`[ImmerseTL-DEBUG] sendMessage 6000ms timeout - reqId: ${reqId}`); 
-            isResolved = true; 
-            resolve(null); 
-          } 
+        const fallbackTimeout = setTimeout(() => {
+          if (!isResolved) {
+            console.error(`[ImmerseTL-DEBUG] sendMessage 6000ms timeout - reqId: ${reqId}`);
+            isResolved = true;
+            resolve(null);
+          }
         }, 6000);
-        
+
         if (!chrome.runtime || !chrome.runtime.sendMessage) {
+          clearTimeout(fallbackTimeout);
           throw new Error("Extension context invalidated");
         }
 
         chrome.runtime.sendMessage(
-          { action: 'fetchTranslation', text: text, targetLang: targetLang },
+          { action: 'fetchTranslation', text: preMasked.maskedText, targetLang: targetLang },
           (response) => {
             if (isResolved) return;
             isResolved = true;
             clearTimeout(fallbackTimeout);
-            
+
             const finishTs = Date.now();
-            console.log(`[ImmerseTL-DEBUG] Translation request FINISH - reqId: ${reqId}, duration: ${finishTs - timestamp}ms`);
-            
+            debugLog(`[ImmerseTL-DEBUG] Translation request FINISH - reqId: ${reqId}, duration: ${finishTs - timestamp}ms`);
+
             if (chrome.runtime.lastError || !response || !response.success) {
               console.error(`[ImmerseTL-DEBUG] Proxy API Translation Error - reqId: ${reqId}, msg: ${chrome.runtime.lastError?.message || response?.error}`);
               resolve(null);
               return;
             }
 
-            const result = { translation: response.translation, romaji: response.romaji, sourceLang: response.sourceLang };
-            
-            if (translationCache.size >= MAX_CACHE_SIZE) {
-              const firstKey = translationCache.keys().next().value;
-              translationCache.delete(firstKey);
-            }
-            // Note: We only cache SUCCESSFUL responses
-            translationCache.set(cacheKey, result);
-            resolve(result);
+            const rawTrans = response.translation || "";
+            const rawRomaji = response.romaji || "";
+            const finalTrans = (glossaryEntries.length > 0 && commonApi && typeof commonApi.applyGlossaryPostTranslate === 'function')
+              ? commonApi.applyGlossaryPostTranslate(rawTrans, glossaryEntries, preMasked.tokens)
+              : rawTrans;
+            const finalRomaji = (preMasked.tokens.length > 0 && commonApi && typeof commonApi.restoreGlossaryRomaji === 'function')
+              ? commonApi.restoreGlossaryRomaji(rawRomaji, preMasked.tokens)
+              : rawRomaji;
+
+            resolve({
+              translation: finalTrans,
+              romaji: finalRomaji,
+              sourceLang: response.sourceLang || ""
+            });
           }
         );
       } catch (e) {
         if (e.message && e.message.includes("Extension context invalidated")) {
-           console.warn(`[ImmerseTL] Extension context disconnected. Shutting down UI to prevent error flood. Please refresh the page.`);
-           if (ITL.captionSource && typeof ITL.captionSource.cleanup === 'function') {
-             ITL.captionSource.cleanup();
-           }
-           if (ITL.overlay && typeof ITL.overlay.clear === 'function') {
-             ITL.overlay.clear();
-           }
+          console.warn(`[ImmerseTL] Extension context disconnected. Shutting down UI to prevent error flood. Please refresh the page.`);
+          if (ITL.captionSource && typeof ITL.captionSource.cleanup === 'function') {
+            ITL.captionSource.cleanup();
+          }
+          if (ITL.overlay && typeof ITL.overlay.clear === 'function') {
+            ITL.overlay.clear();
+          }
         } else {
-           console.warn(`[ImmerseTL-DEBUG] Error in fetchTranslation - reqId: ${reqId}`, e);
+          console.warn(`[ImmerseTL-DEBUG] Error in fetchTranslation - reqId: ${reqId}`, e);
         }
         resolve(null);
       }
     });
+  }
+
+  async function fetchTranslation(text, targetLang, options = {}) {
+    if (!text || !text.trim()) return null;
+
+    const useContext = options && options.useContext === true;
+    const { prefix, dialogue } = separateSpeakerPrefix(text);
+    const fullCacheKey = `${targetLang}:${text}`;
+    const dlgCacheKey = `${targetLang}:${dialogue}`;
+
+    globalRequestCount++;
+    const reqId = globalRequestCount;
+    const timestamp = Date.now();
+
+    // 1. Guarded Short-Cue Context Path (only when opted in and guards pass)
+    if (useContext && canUseContextForDialogue(dialogue, timestamp)) {
+      const anchor = buildAnchorSentence(lastContextSource);
+      const ctxCacheKey = `ctx:${targetLang}:${anchor}\n${dialogue}`;
+
+      if (translationCache.has(ctxCacheKey)) {
+        debugLog(`[ImmerseTL-DEBUG] CONTEXT CACHE HIT - reqId: ${reqId}`);
+        const cachedDlg = translationCache.get(ctxCacheKey);
+        recordContextDialogue(dialogue, cachedDlg.romaji);
+        return prefix
+          ? { ...cachedDlg, translation: reattachSpeakerPrefix(prefix, cachedDlg.translation) }
+          : cachedDlg;
+      }
+
+      const combinedQuery = `${anchor}\n${dialogue}`;
+      const ctxRaw = await sendTranslationRequest(combinedQuery, targetLang, reqId, timestamp);
+      if (ctxRaw && ctxRaw.translation) {
+        const transLines = ctxRaw.translation.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        if (transLines.length === 2) {
+          let extractedRomaji = "";
+          let romajiValid = true;
+
+          if (ctxRaw.sourceLang === 'ja' && ctxRaw.romaji) {
+            const romajiLines = ctxRaw.romaji.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+            if (romajiLines.length === 2) {
+              extractedRomaji = romajiLines[1];
+            } else if (lastContextRomaji && ctxRaw.romaji.toLowerCase().startsWith(lastContextRomaji.toLowerCase())) {
+              extractedRomaji = ctxRaw.romaji.slice(lastContextRomaji.length).replace(/^[.。、\s]+/, '').trim();
+            } else if (ITL.settings && ITL.settings.translateMode === 'dual') {
+              romajiValid = false; // Fall back to standalone so Dual Romaji never mixes two cues
+            }
+          }
+
+          if (romajiValid) {
+            const cleanDialogueTrans = postProcessTranslation(transLines[1]);
+            const dlgResult = {
+              translation: cleanDialogueTrans,
+              romaji: extractedRomaji,
+              sourceLang: ctxRaw.sourceLang
+            };
+            setCacheEntry(ctxCacheKey, dlgResult);
+            recordContextDialogue(dialogue, extractedRomaji);
+            return prefix
+              ? { ...dlgResult, translation: reattachSpeakerPrefix(prefix, cleanDialogueTrans) }
+              : dlgResult;
+          }
+        }
+        debugLog(`[ImmerseTL-DEBUG] Context line-split mismatch, falling back to standalone - reqId: ${reqId}`);
+      }
+    }
+
+    // 2. Standard Cache Check
+    if (translationCache.has(fullCacheKey)) {
+      debugLog(`[ImmerseTL-DEBUG] CACHE HIT - reqId: ${reqId}, textLen: ${text.length}`);
+      const hit = translationCache.get(fullCacheKey);
+      if (useContext) recordContextDialogue(dialogue, hit.romaji);
+      return hit;
+    }
+    if (prefix && translationCache.has(dlgCacheKey)) {
+      debugLog(`[ImmerseTL-DEBUG] DIALOGUE CACHE HIT - reqId: ${reqId}, textLen: ${dialogue.length}`);
+      const dlgHit = translationCache.get(dlgCacheKey);
+      const fullResult = { ...dlgHit, translation: reattachSpeakerPrefix(prefix, dlgHit.translation) };
+      setCacheEntry(fullCacheKey, fullResult);
+      if (useContext) recordContextDialogue(dialogue, dlgHit.romaji);
+      return fullResult;
+    }
+
+    // 3. Standalone Translation Fetch (on clean dialogue without speaker prefix)
+    debugLog(`[ImmerseTL-DEBUG] CACHE MISS - reqId: ${reqId}, textLen: ${dialogue.length}`);
+    debugLog(`[ImmerseTL-DEBUG] Translation request START - reqId: ${reqId}, target: ${targetLang}, ts: ${timestamp}`);
+
+    const rawRes = await sendTranslationRequest(dialogue, targetLang, reqId, timestamp);
+    if (!rawRes) return null;
+
+    const cleanDialogueTrans = postProcessTranslation(rawRes.translation);
+    const dlgResult = {
+      translation: cleanDialogueTrans,
+      romaji: rawRes.romaji,
+      sourceLang: rawRes.sourceLang
+    };
+
+    setCacheEntry(dlgCacheKey, dlgResult);
+    if (useContext) {
+      recordContextDialogue(dialogue, rawRes.romaji);
+    }
+
+    if (prefix) {
+      const fullResult = {
+        translation: reattachSpeakerPrefix(prefix, cleanDialogueTrans),
+        romaji: rawRes.romaji,
+        sourceLang: rawRes.sourceLang
+      };
+      setCacheEntry(fullCacheKey, fullResult);
+      return fullResult;
+    }
+
+    return dlgResult;
   }
 
   function escapeHtml(str) {
@@ -97,11 +426,21 @@ window.ImmerseTL = window.ImmerseTL || {};
       .replace(/>/g, "&gt;");
   }
 
-  function highlightSafeText(text, glowEnabled = true) {
+  function highlightSafeText(text, glowEnabled, allowEmoji = true) {
     if (!text) return "";
-    
+
+    const isGlowActive = glowEnabled !== undefined
+      ? Boolean(glowEnabled)
+      : (ITL.settings ? ITL.settings.wordGlowEnabled !== false : true);
+    const autoEmoji = allowEmoji && (ITL.settings ? (ITL.settings.autoEmojiEnabled === true) : false);
+
     // 1. Initial Strict HTML Entity Sanitization
     let safe = escapeHtml(text);
+
+    // Fast path: neither semantic word glow nor auto-emoji is enabled
+    if (!isGlowActive && !autoEmoji) {
+      return safe;
+    }
 
     const tags = [];
     function pushTag(html) {
@@ -110,54 +449,59 @@ window.ImmerseTL = window.ImmerseTL || {};
       return placeholder;
     }
 
-    // 2. Quoted Dialogue & Expressions FIRST (before quotes are added by any span class)
-    // Removed single quotes to prevent matching apostrophes like "Chat's"
-    safe = safe.replace(/(["“][^"“”]+["”])/g, (m) => {
-      return pushTag(`<span class="yt-highlight-quote">${m}</span>`);
-    });
+    if (isGlowActive) {
+      // 2. Quoted Dialogue & Expressions FIRST (before quotes are added by any span class)
+      safe = safe.replace(/(["“][^"“”]+["”])/g, (m) => {
+        return pushTag(`<span class="yt-highlight-quote">${m}</span>`);
+      });
 
-    // 3. Brackets, SFX & Stage Directions (e.g. [Applause], (laughter), 【Notice】)
-    safe = safe.replace(/(\[.*?\]|\(.*?\)|【.*?】|（.*?）)/g, (m) => {
-      return pushTag(`<span class="yt-highlight-bracket">${m}</span>`);
-    });
+      // 3. Brackets, SFX & Stage Directions (e.g. [Applause], (laughter), 【Notice】)
+      safe = safe.replace(/(\[.*?\]|\(.*?\)|【.*?】|（.*?）)/g, (m) => {
+        return pushTag(`<span class="yt-highlight-bracket">${m}</span>`);
+      });
 
-    // 4. Musical & Special Aesthetic Symbols (♪, ♬, ♥, ✨, etc.)
-    safe = safe.replace(/([♪♬♥❤⭐✨✦★]+)/g, (m) => {
-      return pushTag(`<span class="yt-highlight-symbol">${m}</span>`);
-    });
+      // 4. Musical & Special Aesthetic Symbols (♪, ♬, ♥, ✨, etc.)
+      safe = safe.replace(/([♪♬♥❤⭐✨✦★]+)/g, (m) => {
+        return pushTag(`<span class="yt-highlight-symbol">${m}</span>`);
+      });
 
-    // 5. Japanese Honorifics & Name Suffixes (-san, -kun, -chan, -sama, -senpai, -sensei)
-    safe = safe.replace(/(-san|-kun|-chan|-sama|-senpai|-sensei|-dono|-tan)\b/gi, (m) => {
-      return pushTag(`<span class="yt-highlight-proper">${m}</span>`);
-    });
+      // 5. Japanese Honorifics & Name Suffixes (-san, -kun, -chan, -sama, -senpai, -sensei)
+      safe = safe.replace(/(-san|-kun|-chan|-sama|-senpai|-sensei|-dono|-tan)\b/gi, (m) => {
+        return pushTag(`<span class="yt-highlight-proper">${m}</span>`);
+      });
 
-    // 6. Numbers, Percentages & Quantities (e.g., 100%, 50px, 2026, 4.5km, 500円)
-    safe = safe.replace(/\b(\d+(?:[\.,]\d+)*(?:\s*(?:%|px|kg|km|m|cm|mm|s|min|h|fps|k|m|b|円|¥|\$|€|£))?)\b/gi, (m) => {
-      return pushTag(`<span class="yt-highlight-number">${m}</span>`);
-    });
+      // 6. Numbers, Percentages & Quantities (e.g., 100%, 50px, 2026, 4.5km, 500円)
+      safe = safe.replace(/\b(\d+(?:[\.,]\d+)*(?:\s*(?:%|px|kg|km|m|cm|mm|s|min|h|fps|k|m|b|円|¥|\$|€|£))?)\b/gi, (m) => {
+        return pushTag(`<span class="yt-highlight-number">${m}</span>`);
+      });
+    }
 
     // 7. Auto Emoji (CapCut Style) & Reaction Expressions
-    const autoEmoji = ITL.settings ? ITL.settings.autoEmojiEnabled : false;
-    
+    // Negative hyphen lookbehind/lookahead prevents splitting compound words like "pay-to-play"
     const emojiDict = [
-      { regex: /\b(wkwk+|haha+|hehe+|lol+|lmao|rofl|xixi+)\b/gi, emoji: '🤣' },
-      { regex: /\b(sugoi|keren|mantap|gila|wow|omg|astaga)\b/gi, emoji: '✨' },
-      { regex: /\b(sedih|nangis|sad|hiks)\b/gi, emoji: '😭' },
-      { regex: /\b(marah|kesel|angry|baka|yamete|stop)\b/gi, emoji: '💢' },
-      { regex: /\b(kawaii|cute|lucu|gemes)\b/gi, emoji: '🥰' },
-      { regex: /\b(terima kasih|makasih|arigatou|thanks|maaf|sorry|gomen)\b/gi, emoji: '🙏' },
-      { regex: /\b(capek|lelah|tired)\b/gi, emoji: '😩' },
-      { regex: /\b(lapar|makan|food|hungry)\b/gi, emoji: '🤤' },
-      { regex: /\b(gg|menang|yatta|hore|win)\b/gi, emoji: '🎉' },
-      { regex: /\b(anjir+|anjay+|bjir+|jir+|njir+)\b/gi, emoji: '💀' },
-      { regex: /\b(bro|bang|cuy|bg|ges)\b/gi, emoji: '🗿' },
-      { regex: /\b(uang|money|duit|pay|bayar|beli)\b/gi, emoji: '💸' },
-      // Fallback for general expressions that don't need a specific emoji but still highlight
-      { regex: /\b(nani|arara|oops)\b/gi, emoji: '' }
+      { regex: /(?<!-)\b(wkwk+|haha+|hehe+|lol+|lmao|rofl|xixi+)\b(?!-)/gi, emoji: '🤣' },
+      { regex: /(?<!-)\b(sugoi|keren|mantap|gila|wow|omg|astaga)\b(?!-)/gi, emoji: '✨' },
+      { regex: /(?<!-)\b(sedih|nangis|sad|hiks)\b(?!-)/gi, emoji: '😭' },
+      { regex: /(?<!-)\b(marah|kesel|angry|baka|yamete|stop)\b(?!-)/gi, emoji: '💢' },
+      { regex: /(?<!-)\b(kawaii|cute|lucu|gemes)\b(?!-)/gi, emoji: '🥰' },
+      { regex: /(?<!-)\b(terima kasih|makasih|arigatou|thanks|maaf|sorry|gomen)\b(?!-)/gi, emoji: '🙏' },
+      { regex: /(?<!-)\b(capek|lelah|tired)\b(?!-)/gi, emoji: '😩' },
+      { regex: /(?<!-)\b(lapar|makan|food|hungry)\b(?!-)/gi, emoji: '🤤' },
+      { regex: /(?<!-)\b(gg|menang|yatta|hore|win)\b(?!-)/gi, emoji: '🎉' },
+      { regex: /(?<!-)\b(anjir+|anjay+|bjir+|jir+|njir+)\b(?!-)/gi, emoji: '💀' },
+      { regex: /(?<!-)\b(bro|bang|cuy|bg|ges)\b(?!-)/gi, emoji: '🗿' },
+      { regex: /(?<!-)\b(uang|money|duit|pay|bayar|beli)\b(?!-)/gi, emoji: '💸' },
+      { regex: /(?<!-)\b(nani|arara|oops)\b(?!-)/gi, emoji: '' }
     ];
 
     emojiDict.forEach(mapping => {
       safe = safe.replace(mapping.regex, (m) => {
+        if (!isGlowActive) {
+          if (autoEmoji && mapping.emoji) {
+            return pushTag(`${m} <span class="yt-auto-emoji">${mapping.emoji}</span>`);
+          }
+          return m;
+        }
         let replacement = `<span class="yt-highlight-word">${m}</span>`;
         if (autoEmoji && mapping.emoji) {
           replacement += ` <span class="yt-auto-emoji">${mapping.emoji}</span>`;
@@ -178,9 +522,15 @@ window.ImmerseTL = window.ImmerseTL || {};
     getCachedTranslation: getCachedTranslation,
     fetchTranslation: fetchTranslation,
     highlightSafeText: highlightSafeText,
+    separateSpeakerPrefix: separateSpeakerPrefix,
+    postProcessTranslation: postProcessTranslation,
+    resetContext: resetContext,
     get cacheSize() { return translationCache.size; },
     get maxCacheSize() { return MAX_CACHE_SIZE; },
-    clearCache: () => translationCache.clear()
+    clearCache: () => {
+      translationCache.clear();
+      resetContext();
+    }
   };
 
   if (typeof module !== 'undefined' && module.exports) {
@@ -188,9 +538,15 @@ window.ImmerseTL = window.ImmerseTL || {};
       getCachedTranslation,
       fetchTranslation,
       highlightSafeText,
+      separateSpeakerPrefix,
+      postProcessTranslation,
+      resetContext,
       get cacheSize() { return translationCache.size; },
       get maxCacheSize() { return MAX_CACHE_SIZE; },
-      clearCache: () => translationCache.clear()
+      clearCache: () => {
+        translationCache.clear();
+        resetContext();
+      }
     };
   }
 })(window.ImmerseTL);

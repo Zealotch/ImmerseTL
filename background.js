@@ -49,9 +49,12 @@ function parseGoogleTranslateResponse(json) {
 
 if (typeof chrome !== 'undefined' && chrome.commands && chrome.commands.onCommand) {
   chrome.commands.onCommand.addListener((command) => {
+    if (command !== 'toggle_subtitle') return;
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      if (tabs[0]) {
-        chrome.tabs.sendMessage(tabs[0].id, { command: command }).catch(() => {});
+      if (tabs && tabs[0] && tabs[0].id) {
+        chrome.tabs.sendMessage(tabs[0].id, { command: command }, () => {
+          if (chrome.runtime && chrome.runtime.lastError) { /* ignore non-YouTube tabs */ }
+        });
       }
     });
   });
