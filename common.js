@@ -85,6 +85,27 @@ const THEME_TOKENS = Object.freeze({
     borderRadius: '2px 8px 8px 2px',
     fontWeight: 600,
     highContrast: true
+  },
+  vnClassic: {
+    label: 'Visual Novel Classic',
+    animation: 'fade',
+    borderRadius: '6px',
+    fontWeight: 500,
+    highContrast: true
+  },
+  scifiTerminal: {
+    label: 'Sci-Fi Terminal',
+    animation: 'expand',
+    borderRadius: '0px',
+    fontWeight: 600,
+    highContrast: true
+  },
+  mangaBubble: {
+    label: 'Manga Speech Bubble',
+    animation: 'comic-pop',
+    borderRadius: '18px',
+    fontWeight: 700,
+    highContrast: true
   }
 });
 
@@ -200,20 +221,30 @@ const PRESETS = Object.freeze({
 const DEFAULT_SETTINGS = Object.freeze({
   isSubtitleOverlayEnabled: true,
   fontSize: 28,
+  shortsFontSize: 18,
   bgOpacity: 60,
   bgBlur: 8,
   fontColor: '#ffffff',
+  textGradient: 'none', // 'none' | 'gold' | 'cyber' | 'sakura' | 'crimson' | 'ice'
+  fontFamily: 'default', // 'default' | 'modern' | 'anime' | 'serif' | 'mono' | 'cjk' | 'custom'
+  customFontName: '',
+  fontWeight: 600,
+  letterSpacing: 0,
+  speakerColorEnabled: true,
   subtitleTheme: 'default',
   uiLang: 'en',
   targetLang: 'id',
   translateMode: 'default',
+  shortsTranslateMode: null, // null = inherit default, or 'default' | 'dual' independent for Shorts
   dualTopTrack: 'auto', // 'auto' | 'romaji' | 'original'
   dualSwapOrder: false,
   dualBlurTranslation: false,
   animationLevel: 'full', // 'full' | 'subtle' | 'off'
   showHistory: false,
+  showHoverToolbar: true,
   isFreeFloating: false,
   isPositionLocked: false,
+  isShortsPositionLocked: false,
   wordGlowEnabled: true,
   ambientGlowEnabled: false,
   autoEmojiEnabled: false,
@@ -229,6 +260,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   customPresets: {},
   dragX: 0,
   dragY: 0,
+  shortsDragX: 0,
+  shortsDragY: 0,
   historyDragX: 0,
   historyDragY: 0,
   // Invisible theme: advanced Text Outline & Shadow
@@ -247,6 +280,58 @@ const DEFAULT_SETTINGS = Object.freeze({
 
 const INVISIBLE_FX_STYLES = Object.freeze(['both', 'outline', 'shadow']);
 const DUAL_TOP_TRACKS = Object.freeze(['auto', 'romaji', 'original']);
+const FONT_FAMILIES = Object.freeze(['default', 'modern', 'anime', 'serif', 'mono', 'cjk', 'custom']);
+const TEXT_GRADIENTS = Object.freeze({
+  none: '',
+  gold: 'linear-gradient(135deg, #fde047 0%, #f59e0b 55%, #fef08a 100%)',
+  cyber: 'linear-gradient(135deg, #22d3ee 0%, #ec4899 100%)',
+  sakura: 'linear-gradient(135deg, #fbcfe8 0%, #f472b6 55%, #fff1f2 100%)',
+  crimson: 'linear-gradient(135deg, #ff6b6b 0%, #ff3333 55%, #fca5a5 100%)',
+  ice: 'linear-gradient(135deg, #e0f2fe 0%, #38bdf8 55%, #818cf8 100%)'
+});
+
+const SPEAKER_PALETTE_DARK = Object.freeze([
+  '#7efcf0', '#ffb833', '#ff8fa3', '#a78bfa', '#34d399',
+  '#38bdf8', '#f472b6', '#fde047', '#fb923c', '#93c5fd'
+]);
+const SPEAKER_PALETTE_LIGHT = Object.freeze([
+  '#991b1b', '#1e40af', '#065f46', '#6b21a8', '#9a3412',
+  '#831843', '#0f766e', '#3730a3', '#b45309', '#3f6212'
+]);
+
+function sanitizeCustomFontName(name) {
+  if (typeof name !== 'string') return '';
+  const cleaned = name.trim().replace(/[^a-zA-Z0-9\s\-_]/g, '').slice(0, 40).trim();
+  return cleaned;
+}
+
+function resolveFontFamilyStack(fontFamily, customFontName = '') {
+  const cjkFallback = "'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', sans-serif";
+  switch (fontFamily) {
+    case 'modern': return `'Inter', 'Segoe UI', 'Roboto', ${cjkFallback}`;
+    case 'anime': return `'Comic Neue', 'M PLUS Rounded 1c', 'Trebuchet MS', ${cjkFallback}`;
+    case 'serif': return `'Georgia', 'Palatino Linotype', 'Yu Mincho', serif`;
+    case 'mono': return `'JetBrains Mono', 'Consolas', 'Courier New', monospace`;
+    case 'cjk': return cjkFallback;
+    case 'custom': {
+      const safe = sanitizeCustomFontName(customFontName);
+      return safe ? `'${safe}', ${cjkFallback}` : `'YouTube Noto', 'Roboto', 'Inter', ${cjkFallback}`;
+    }
+    default: return `'YouTube Noto', 'Roboto', 'Inter', ${cjkFallback}`;
+  }
+}
+
+function getSpeakerColor(speakerName, isLightTheme = false) {
+  const clean = typeof speakerName === 'string' ? speakerName.trim().toLowerCase() : '';
+  if (!clean) return '';
+  let hash = 0;
+  for (let i = 0; i < clean.length; i++) {
+    hash = ((hash << 5) - hash) + clean.charCodeAt(i);
+    hash |= 0;
+  }
+  const palette = isLightTheme ? SPEAKER_PALETTE_LIGHT : SPEAKER_PALETTE_DARK;
+  return palette[Math.abs(hash) % palette.length];
+}
 const GLOSSARY_MAX_ENTRIES = 500;
 const CHANNEL_PROFILE_MAX = 200;
 const CHANNEL_PROFILE_KEYS = Object.freeze([
@@ -294,6 +379,87 @@ function validateChannelProfiles(raw) {
     count++;
   }
   return out;
+}
+
+function encodeUtf8Base64(str) {
+  const bytes = new TextEncoder().encode(String(str));
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function decodeUtf8Base64(b64) {
+  const bin = atob(String(b64).trim());
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+function encodeShareCode(kind, payload) {
+  if (kind === 'preset') {
+    const raw = (payload && typeof payload === 'object') ? payload : {};
+    const srcSettings = (raw.settings && typeof raw.settings === 'object') ? raw.settings : {};
+    const compact = {};
+    for (const [k, v] of Object.entries(srcSettings)) {
+      if (k === 'customPresets' || k === 'customGlossary' || k === 'channelProfiles' || k === 'lastGlobalProfile') continue;
+      if (DEFAULT_SETTINGS[k] !== v) compact[k] = v;
+    }
+    const obj = { n: (typeof raw.name === 'string' && raw.name.trim()) ? raw.name.trim() : 'Shared Preset', i: raw.icon || '✨', s: compact };
+    return 'ITL2-P:' + encodeUtf8Base64(JSON.stringify(obj));
+  }
+  if (kind === 'glossary') {
+    const valid = validateGlossaryEntries(payload);
+    const pairs = valid.map((e) => [e.source, e.target]);
+    return 'ITL2-G:' + encodeUtf8Base64(JSON.stringify(pairs));
+  }
+  return '';
+}
+
+function decodeShareCode(rawCode) {
+  const code = typeof rawCode === 'string' ? rawCode.trim() : '';
+  if (!code) return { ok: false, error: 'EMPTY_CODE' };
+
+  if (code.startsWith('ITL2-P:')) {
+    try {
+      const parsed = JSON.parse(decodeUtf8Base64(code.slice(7)));
+      if (!parsed || typeof parsed !== 'object' || !parsed.s || typeof parsed.s !== 'object') {
+        return { ok: false, error: 'INVALID_PRESET_CODE' };
+      }
+      const validated = validateSettings(parsed.s);
+      const cleanSettings = {};
+      for (const k of Object.keys(parsed.s)) {
+        if (k in validated && k !== 'customPresets' && k !== 'customGlossary' && k !== 'channelProfiles' && k !== 'lastGlobalProfile') {
+          cleanSettings[k] = validated[k];
+        }
+      }
+      return {
+        ok: true,
+        kind: 'preset',
+        name: (typeof parsed.n === 'string' && parsed.n.trim()) ? parsed.n.trim().slice(0, 40) : 'Shared Preset',
+        icon: (typeof parsed.i === 'string' && parsed.i.trim()) ? parsed.i.trim() : '✨',
+        settings: cleanSettings
+      };
+    } catch (e) {
+      return { ok: false, error: 'INVALID_PRESET_CODE' };
+    }
+  }
+
+  if (code.startsWith('ITL2-G:')) {
+    try {
+      const parsed = JSON.parse(decodeUtf8Base64(code.slice(7)));
+      if (!Array.isArray(parsed)) return { ok: false, error: 'INVALID_GLOSSARY_CODE' };
+      const mapped = parsed.map((item) => Array.isArray(item)
+        ? { source: item[0], target: item[1] }
+        : item);
+      const entries = validateGlossaryEntries(mapped);
+      if (entries.length === 0) return { ok: false, error: 'EMPTY_GLOSSARY_CODE' };
+      return { ok: true, kind: 'glossary', entries };
+    } catch (e) {
+      return { ok: false, error: 'INVALID_GLOSSARY_CODE' };
+    }
+  }
+
+  return { ok: false, error: 'UNKNOWN_PREFIX' };
 }
 
 function buildBackupPayload(settings) {
@@ -519,7 +685,9 @@ function buildInvisibleTextFx(settings) {
 const SETTINGS_LIMITS = Object.freeze({
   fontSize: Object.freeze({ min: 10, max: 72 }),
   bgOpacity: Object.freeze({ min: 0, max: 100 }),
-  bgBlur: Object.freeze({ min: 0, max: 50 })
+  bgBlur: Object.freeze({ min: 0, max: 50 }),
+  fontWeight: Object.freeze({ min: 400, max: 900 }),
+  letterSpacing: Object.freeze({ min: -1, max: 6 })
 });
 
 function clamp(value, min, max) {
@@ -533,6 +701,12 @@ function validateSettings(settings) {
     bgOpacity: typeof settings.bgOpacity === 'number' ? clamp(settings.bgOpacity, SETTINGS_LIMITS.bgOpacity.min, SETTINGS_LIMITS.bgOpacity.max) : DEFAULT_SETTINGS.bgOpacity,
     bgBlur: typeof settings.bgBlur === 'number' ? clamp(settings.bgBlur, SETTINGS_LIMITS.bgBlur.min, SETTINGS_LIMITS.bgBlur.max) : DEFAULT_SETTINGS.bgBlur,
     fontColor: typeof settings.fontColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(settings.fontColor) ? settings.fontColor : DEFAULT_SETTINGS.fontColor,
+    textGradient: (typeof settings.textGradient === 'string' && settings.textGradient in TEXT_GRADIENTS) ? settings.textGradient : DEFAULT_SETTINGS.textGradient,
+    fontFamily: FONT_FAMILIES.includes(settings.fontFamily) ? settings.fontFamily : DEFAULT_SETTINGS.fontFamily,
+    customFontName: sanitizeCustomFontName(settings.customFontName),
+    fontWeight: typeof settings.fontWeight === 'number' ? clamp(Math.round(settings.fontWeight / 100) * 100, SETTINGS_LIMITS.fontWeight.min, SETTINGS_LIMITS.fontWeight.max) : DEFAULT_SETTINGS.fontWeight,
+    letterSpacing: typeof settings.letterSpacing === 'number' ? clamp(Math.round(settings.letterSpacing * 2) / 2, SETTINGS_LIMITS.letterSpacing.min, SETTINGS_LIMITS.letterSpacing.max) : DEFAULT_SETTINGS.letterSpacing,
+    speakerColorEnabled: typeof settings.speakerColorEnabled === 'boolean' ? settings.speakerColorEnabled : DEFAULT_SETTINGS.speakerColorEnabled,
     subtitleTheme: typeof settings.subtitleTheme === 'string' ? settings.subtitleTheme : DEFAULT_SETTINGS.subtitleTheme,
     translateMode: typeof settings.translateMode === 'string' ? settings.translateMode : DEFAULT_SETTINGS.translateMode,
     dualTopTrack: DUAL_TOP_TRACKS.includes(settings.dualTopTrack) ? settings.dualTopTrack : DEFAULT_SETTINGS.dualTopTrack,
@@ -540,6 +714,7 @@ function validateSettings(settings) {
     dualBlurTranslation: typeof settings.dualBlurTranslation === 'boolean' ? settings.dualBlurTranslation : DEFAULT_SETTINGS.dualBlurTranslation,
     animationLevel: ['full', 'subtle', 'slide-up', 'expand', 'slice', 'bounce', 'burn', 'ripple', 'flip', 'off'].includes(settings.animationLevel) ? settings.animationLevel : DEFAULT_SETTINGS.animationLevel,
     showHistory: typeof settings.showHistory === 'boolean' ? settings.showHistory : DEFAULT_SETTINGS.showHistory,
+    showHoverToolbar: typeof settings.showHoverToolbar === 'boolean' ? settings.showHoverToolbar : DEFAULT_SETTINGS.showHoverToolbar,
     isFreeFloating: typeof settings.isFreeFloating === 'boolean' ? settings.isFreeFloating : DEFAULT_SETTINGS.isFreeFloating,
     isPositionLocked: typeof settings.isPositionLocked === 'boolean' ? settings.isPositionLocked : DEFAULT_SETTINGS.isPositionLocked,
     wordGlowEnabled: typeof settings.wordGlowEnabled === 'boolean' ? settings.wordGlowEnabled : DEFAULT_SETTINGS.wordGlowEnabled,
@@ -588,6 +763,13 @@ const ImmerseTL_Common = {
   validateChannelProfiles,
   buildBackupPayload,
   parseBackupPayload,
+  FONT_FAMILIES,
+  TEXT_GRADIENTS,
+  sanitizeCustomFontName,
+  resolveFontFamilyStack,
+  getSpeakerColor,
+  encodeShareCode,
+  decodeShareCode,
   validateGlossaryEntries,
   mergeGlossaryEntries,
   applyGlossaryPreTranslate,

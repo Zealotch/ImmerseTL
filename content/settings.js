@@ -20,6 +20,12 @@ window.ImmerseTL = window.ImmerseTL || {};
         bgOpacity: 60,
         bgBlur: 8,
         fontColor: '#ffffff',
+        textGradient: 'none',
+        fontFamily: 'default',
+        customFontName: '',
+        fontWeight: 600,
+        letterSpacing: 0,
+        speakerColorEnabled: true,
         subtitleTheme: 'default',
         uiLang: 'en',
         targetLang: 'id',
@@ -29,6 +35,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         dualBlurTranslation: false,
         animationLevel: 'full',
         showHistory: false,
+        showHoverToolbar: true,
         isFreeFloating: false,
         isPositionLocked: false,
         wordGlowEnabled: true,
@@ -101,16 +108,24 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
 
     updateField('fontSize', patch.fontSize);
+    updateField('shortsFontSize', patch.shortsFontSize);
     updateField('bgOpacity', patch.bgOpacity);
     updateField('bgBlur', patch.bgBlur);
     updateField('fontColor', patch.fontColor, '#ffffff');
+    updateField('textGradient', patch.textGradient, 'none');
+    updateField('fontFamily', patch.fontFamily, 'default');
+    updateField('customFontName', patch.customFontName, '');
+    updateField('fontWeight', patch.fontWeight);
+    updateField('letterSpacing', patch.letterSpacing);
+    updateField('speakerColorEnabled', patch.speakerColorEnabled);
     updateField('subtitleTheme', patch.subtitleTheme, 'default');
     const modeChanged = updateField('translateMode', patch.translateMode, 'default');
+    const shortsModeChanged = updateField('shortsTranslateMode', patch.shortsTranslateMode);
     // Selecting Dual mode automatically disables raw Bypass Google so Romaji + Translation works in 1 click
-    if (modeChanged && ITL.settings.translateMode === 'dual' && patch.useNativeTranslation === undefined) {
+    if ((modeChanged && ITL.settings.translateMode === 'dual' || shortsModeChanged && ITL.settings.shortsTranslateMode === 'dual') && patch.useNativeTranslation === undefined) {
       updateField('useNativeTranslation', false);
     }
-    updateField('dualTopTrack', patch.dualTopTrack, 'auto');
+    const dualTrackChanged = updateField('dualTopTrack', patch.dualTopTrack, 'auto');
     updateField('dualSwapOrder', patch.dualSwapOrder);
     updateField('dualBlurTranslation', patch.dualBlurTranslation);
     updateField('animationLevel', patch.animationLevel, 'full');
@@ -121,7 +136,13 @@ window.ImmerseTL = window.ImmerseTL || {};
       }
     }
     updateField('autoEmojiEnabled', patch.autoEmojiEnabled);
-    updateField('useNativeTranslation', patch.useNativeTranslation);
+    const nativeChanged = updateField('useNativeTranslation', patch.useNativeTranslation);
+    const needsDualRetranslate = (
+      (modeChanged && ITL.settings.translateMode === 'dual') ||
+      (shortsModeChanged && ITL.settings.shortsTranslateMode === 'dual') ||
+      (nativeChanged && ITL.settings.useNativeTranslation === false) ||
+      (dualTrackChanged && (ITL.settings.translateMode === 'dual' || ITL.settings.shortsTranslateMode === 'dual'))
+    );
     updateField('typewriterEffect', patch.typewriterEffect);
     updateField('emotionDetection', patch.emotionDetection);
     updateField('mangaSfxEnabled', patch.mangaSfxEnabled);
@@ -184,13 +205,27 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
 
     if (updateField('dragX', patch.dragX, undefined, false)) {
-      if (ITL.overlay && ITL.overlay.element) {
+      const inShorts = Boolean(ITL.overlay && ITL.overlay.element && ITL.overlay.element.classList && ITL.overlay.element.classList.contains('itl-shorts-mode'));
+      if (!inShorts && ITL.overlay && ITL.overlay.element) {
         ITL.overlay.element.style.setProperty('--drag-x', ITL.settings.dragX + 'px');
       }
     }
     if (updateField('dragY', patch.dragY, undefined, false)) {
-      if (ITL.overlay && ITL.overlay.element) {
+      const inShorts = Boolean(ITL.overlay && ITL.overlay.element && ITL.overlay.element.classList && ITL.overlay.element.classList.contains('itl-shorts-mode'));
+      if (!inShorts && ITL.overlay && ITL.overlay.element) {
         ITL.overlay.element.style.setProperty('--drag-y', ITL.settings.dragY + 'px');
+      }
+    }
+    if (updateField('shortsDragX', patch.shortsDragX, undefined, false)) {
+      const inShorts = Boolean(ITL.overlay && ITL.overlay.element && ITL.overlay.element.classList && ITL.overlay.element.classList.contains('itl-shorts-mode'));
+      if (inShorts && ITL.overlay && ITL.overlay.element) {
+        ITL.overlay.element.style.setProperty('--drag-x', ITL.settings.shortsDragX + 'px');
+      }
+    }
+    if (updateField('shortsDragY', patch.shortsDragY, undefined, false)) {
+      const inShorts = Boolean(ITL.overlay && ITL.overlay.element && ITL.overlay.element.classList && ITL.overlay.element.classList.contains('itl-shorts-mode'));
+      if (inShorts && ITL.overlay && ITL.overlay.element) {
+        ITL.overlay.element.style.setProperty('--drag-y', ITL.settings.shortsDragY + 'px');
       }
     }
     if (updateField('historyDragX', patch.historyDragX, undefined, false)) {
@@ -207,6 +242,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (patch.resetPos) {
       ITL.settings.dragX = 0;
       ITL.settings.dragY = 0;
+      ITL.settings.shortsDragX = 0;
+      ITL.settings.shortsDragY = 0;
       ITL.settings.historyDragX = 0;
       ITL.settings.historyDragY = 0;
       changed = true;
@@ -235,7 +272,17 @@ window.ImmerseTL = window.ImmerseTL || {};
       }
     }
 
+    if (updateField('showHoverToolbar', patch.showHoverToolbar, undefined, false)) {
+      if (ITL.overlay && typeof ITL.overlay.syncMiniToolbar === 'function') {
+        ITL.overlay.syncMiniToolbar();
+      }
+    }
     if (updateField('isPositionLocked', patch.isPositionLocked, undefined, false)) {
+      if (ITL.overlay && typeof ITL.overlay.syncMiniToolbar === 'function') {
+        ITL.overlay.syncMiniToolbar();
+      }
+    }
+    if (updateField('isShortsPositionLocked', patch.isShortsPositionLocked, undefined, false)) {
       if (ITL.overlay && typeof ITL.overlay.syncMiniToolbar === 'function') {
         ITL.overlay.syncMiniToolbar();
       }
@@ -250,10 +297,27 @@ window.ImmerseTL = window.ImmerseTL || {};
       }
     }
 
+    if (needsDualRetranslate) {
+      if (ITL.translationTrigger && typeof ITL.translationTrigger.invalidateCurrentRequest === 'function') {
+        ITL.translationTrigger.invalidateCurrentRequest();
+      }
+      if (ITL.settings.translateMode === 'dual' && ITL.settings.dualTopTrack !== 'original' && ITL.translator && typeof ITL.translator.clearCache === 'function') {
+        ITL.translator.clearCache();
+      }
+    }
+
     if (needsThemeRerender && ITL.overlay && typeof ITL.overlay.applyThemeAndStyles === 'function') {
       // A settings change may rebuild the visual layout, but must never be
       // treated as a fresh caption cue (which would replay the entrance).
       ITL.overlay.applyThemeAndStyles(true, false);
+    }
+
+    if (needsDualRetranslate) {
+      if (ITL.cueStabilizer && typeof ITL.cueStabilizer.retranslateCurrentCue === 'function' && ITL.cueStabilizer.currentText) {
+        ITL.cueStabilizer.retranslateCurrentCue();
+      } else if (ITL.captionSource && typeof ITL.captionSource.syncCurrentCaption === 'function') {
+        ITL.captionSource.syncCurrentCaption();
+      }
     }
 
     return changed;
@@ -365,8 +429,11 @@ window.ImmerseTL = window.ImmerseTL || {};
         ITL.settings = Object.assign({}, ITL.settings, validItems);
 
         if (ITL.overlay && ITL.overlay.element) {
-          ITL.overlay.element.style.setProperty('--drag-x', ITL.settings.dragX + 'px');
-          ITL.overlay.element.style.setProperty('--drag-y', ITL.settings.dragY + 'px');
+          const inShorts = Boolean(ITL.overlay.element.classList && ITL.overlay.element.classList.contains('itl-shorts-mode'));
+          const dx = inShorts ? (ITL.settings.shortsDragX || 0) : (ITL.settings.dragX || 0);
+          const dy = inShorts ? (ITL.settings.shortsDragY || 0) : (ITL.settings.dragY || 0);
+          ITL.overlay.element.style.setProperty('--drag-x', dx + 'px');
+          ITL.overlay.element.style.setProperty('--drag-y', dy + 'px');
         }
 
         if (ITL.overlay && typeof ITL.overlay.applyThemeAndStyles === 'function') {

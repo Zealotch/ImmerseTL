@@ -51,7 +51,7 @@
     "message": "Dual (Romaji + Translation)"
   },
   "lblQuickPresets": {
-    "message": "⚡ Quick Presets (1-Click)"
+    "message": "Quick Presets (1-Click)"
   },
   "grpDefaultPresets": {
     "message": "⚡ Default Presets"
@@ -72,7 +72,7 @@
     "message": "Delete this preset"
   },
   "lblTheme": {
-    "message": "🎨 Subtitle Theme"
+    "message": "Subtitle Theme"
   },
   "themeDefault": {
     "message": "Standard (Frosted Dark Box)"
@@ -144,7 +144,7 @@
     "message": "Click to pick a custom color"
   },
   "lblAnimationLevel": {
-    "message": "✨ Subtitle Animation"
+    "message": "Subtitle Animation"
   },
   "animFull": {
     "message": "⚡ Full (Theme Signature)"
@@ -177,10 +177,10 @@
     "message": "⛔ Off (Instant)"
   },
   "secModePos": {
-    "message": "⚙️ Mode & Positioning"
+    "message": "Mode & Positioning"
   },
   "lblUseNative": {
-    "message": "⚡ Bypass Google (Instant)"
+    "message": "Bypass Google (Instant)"
   },
   "hintUseNative": {
     "message": "Display raw YouTube captions without API translation"
@@ -192,37 +192,37 @@
     "message": "Drag subtitles freely anywhere outside the video player"
   },
   "secHistory": {
-    "message": "📋 Transcript Log"
+    "message": "Transcript Log"
   },
   "lblShowHistory": {
-    "message": "📋 Show Subtitle History"
+    "message": "Show Subtitle History"
   },
   "hintShowHistory": {
     "message": "Searchable transcript with jump-to-time & TXT/SRT/JSON export"
   },
   "secVisualFx": {
-    "message": "✨ Visual Effects & Expression"
+    "message": "Visual Effects & Expression"
   },
   "lblAmbientGlow": {
-    "message": "🌈 Dynamic Video Ambient Glow"
+    "message": "Dynamic Video Ambient Glow"
   },
   "hintAmbientGlow": {
     "message": "Sync subtitle border aura with real-time video scene colors"
   },
   "lblWordGlow": {
-    "message": "✨ Auto Word Glow & Highlight"
+    "message": "Auto Word Glow & Highlight"
   },
   "lblAutoEmoji": {
-    "message": "🎭 Auto Emoji (CapCut Style)"
+    "message": "Auto Emoji (CapCut Style)"
   },
   "lblTypewriter": {
-    "message": "⌨️ RPG Typewriter Effect"
+    "message": "RPG Typewriter Effect"
   },
   "lblEmotion": {
-    "message": "🎭 Auto Expressive Tone"
+    "message": "Auto Expressive Tone"
   },
   "lblMangaSfx": {
-    "message": "💥 Manga-style SFX"
+    "message": "Manga-style SFX"
   },
   "lblUiLang": {
     "message": "Interface Language (UI)"
@@ -351,7 +351,7 @@
     "message": "Unlock subtitle position"
   },
   "lblInvisibleFx": {
-    "message": "🖋️ Text Outline & Shadow"
+    "message": "Text Outline & Shadow"
   },
   "hintInvisibleFx": {
     "message": "Invisible theme only: outline and shadow keep text readable on bright scenes"
@@ -517,5 +517,119 @@
   },
   "msgSubtitlesPaused": {
     "message": "Subtitles Paused · Press Alt + S to resume"
+  },
+  "lblHoverToolbar": {
+    "message": "Mini Hover Toolbar"
+  },
+  "hintHoverToolbar": {
+    "message": "Show floating quick-control pill (Font Size, Single/Dual, Lock) on subtitle hover"
+  },
+  "tipSharePreset": {
+    "message": "Copy shareable preset code"
+  },
+  "tipImportCode": {
+    "message": "Import a Preset or Glossary code (ITL2-P / ITL2-G)"
+  },
+  "btnShareCode": {
+    "message": "Share"
+  },
+  "promptImportCode": {
+    "message": "Paste an ImmerseTL Share Code (ITL2-P:... or ITL2-G:...):"
+  },
+  "msgCodeCopied": {
+    "message": "Share code copied!"
+  },
+  "msgPresetCodeImported": {
+    "message": "Preset imported & applied!"
+  },
+  "msgGlossaryCodeImported": {
+    "message": "Glossary merged from code!"
+  },
+  "msgCodeInvalid": {
+    "message": "Invalid ImmerseTL share code."
+  },
+  "lblTypography": {
+    "message": "Typography & Gradient"
+  },
+  "hintTypography": {
+    "message": "Customize font family, weight, letter spacing, and text gradient"
+  },
+  "lblFontFamily": {
+    "message": "Font Family"
+  },
+  "fontDefault": {
+    "message": "Default (YouTube Sans)"
+  },
+  "fontModern": {
+    "message": "Modern Sans (Inter)"
+  },
+  "fontAnime": {
+    "message": "Anime Rounded"
+  },
+  "fontSerif": {
+    "message": "Classic Serif"
+  },
+  "fontMono": {
+    "message": "Retro Monospace"
+  },
+  "fontCjk": {
+    "message": "CJK Clean (JP/KR/ZH)"
+  },
+  "fontCustom": {
+    "message": "Custom Local Font..."
+  },
+  "phCustomFont": {
+    "message": "e.g. Poppins, Noto Sans JP"
+  },
+  "lblFontWeight": {
+    "message": "Weight"
+  },
+  "lblLetterSpacing": {
+    "message": "Spacing"
+  },
+  "lblTextGradient": {
+    "message": "Text Gradient"
+  },
+  "gradNone": {
+    "message": "None (Solid Color)"
+  },
+  "gradGold": {
+    "message": "Gold RPG"
+  },
+  "gradCyber": {
+    "message": "Cyber Cyan-Pink"
+  },
+  "gradSakura": {
+    "message": "Sakura Sunset"
+  },
+  "gradCrimson": {
+    "message": "ImmerseTL Crimson"
+  },
+  "gradIce": {
+    "message": "Ice Blue"
+  },
+  "lblSpeakerColor": {
+    "message": "Dynamic Speaker Color"
+  },
+  "hintSpeakerColor": {
+    "message": "Assign consistent high-contrast colors per character/speaker name"
+  },
+  "themeVnClassic": {
+    "message": "📖 Visual Novel Classic"
+  },
+  "themeScifiTerminal": {
+    "message": "🛰️ Sci-Fi Terminal"
+  },
+  "themeMangaBubble": {
+    "message": "💬 Manga Speech Bubble"
+  },
+  "localBadge": {
+    "message": "[Local]"
+  },
+  "tipLocalBadge": {
+    "message": "Translated locally via Chrome Built-in Translator"
+  },
+  "targetLangMatchYt": {
+    "message": "Match YouTube CC (Instant)"
   }
 }

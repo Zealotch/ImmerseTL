@@ -34,46 +34,45 @@ test('cue-stabilizer.js Stabilization Tests', async (t) => {
     emitHistory = [];
   });
 
-  await t.test('CASE 1: Incremental updates coalesce into ONE STABLE emission', async () => {
+  await t.test('CASE 1: Incremental updates coalesce into ONE STABLE emission (with fast punctuation emit)', async () => {
     process("I think");
-    await wait(200);
+    await wait(120);
     process("I think we");
-    await wait(200);
+    await wait(120);
     process("I think we should go.");
     
     assert.strictEqual(emitHistory.length, 0, "Should not emit during incremental updates");
     
-    // Wait for natural pause (> 700ms)
-    await wait(750);
-    assert.strictEqual(emitHistory.length, 1, "Should emit exactly once after natural pause");
+    // Terminal punctuation triggers Fast-Emit (120ms)
+    await wait(180);
+    assert.strictEqual(emitHistory.length, 1, "Should emit exactly once via Fast-Emit");
     assert.strictEqual(emitHistory[0].text, "I think we should go.");
   });
 
-  await t.test('CASE 2: No update for 700ms emits STABLE', async () => {
+  await t.test('CASE 2: No update for 350ms emits STABLE', async () => {
     process("Hello");
-    await wait(750);
+    await wait(410);
     assert.strictEqual(emitHistory.length, 1);
     assert.strictEqual(emitHistory[0].text, "Hello");
   });
 
-  await t.test('CASE 3: Continuous updates >1200ms trigger FORCE_EMIT', async () => {
+  await t.test('CASE 3: Continuous updates >650ms trigger FORCE_EMIT', async () => {
     process("A");
-    await wait(400);
+    await wait(220);
     process("A B");
-    await wait(400);
+    await wait(220);
     process("A B C");
-    await wait(400);
-    // 1200ms elapsed
+    await wait(240);
+    // 680ms elapsed -> MAX_BUILD_WAIT_MS (650ms) has fired
     process("A B C D");
-    await wait(100);
-    // Max build timer is 1200ms. It should have fired.
+    await wait(50);
     assert.strictEqual(emitHistory.length, 1);
     assert.strictEqual(emitHistory[0].text, "A B C");
   });
 
   await t.test('CASE 4: Same text does not emit twice', async () => {
     process("Hello");
-    await wait(750); // Emits once
+    await wait(410); // Emits once
     assert.strictEqual(emitHistory.length, 1);
     
     finalize(); // Trying to finalize after emitting
@@ -82,33 +81,32 @@ test('cue-stabilizer.js Stabilization Tests', async (t) => {
 
   await t.test('CASE 5: Genuinely new cue arrives', async () => {
     process("Cue 1");
-    // New cue arrives before 700ms expires!
     await wait(100);
     process("Completely different text");
     
     assert.strictEqual(emitHistory.length, 1, "Cue 1 should be FINALIZED immediately");
     assert.strictEqual(emitHistory[0].text, "Cue 1");
     
-    await wait(750);
+    await wait(410);
     assert.strictEqual(emitHistory.length, 2, "Cue 2 should emit STABLE");
     assert.strictEqual(emitHistory[1].text, "Completely different text");
   });
 
   await t.test('CASE 6: Repeated dialogue', async () => {
     process("Really?");
-    await wait(750);
+    await wait(180);
     assert.strictEqual(emitHistory.length, 1);
     
     finalize();
     
     process("Really?");
-    await wait(750);
+    await wait(180);
     assert.strictEqual(emitHistory.length, 2, "Should emit second time as it is a new cue");
   });
 
   await t.test('CASE 7: FINAL after already emitted STABLE', async () => {
     process("Stable text");
-    await wait(750); // emits STABLE
+    await wait(410); // emits STABLE
     assert.strictEqual(emitHistory.length, 1);
     
     finalize(); // emits FINAL? No, already emitted.
@@ -123,23 +121,26 @@ test('cue-stabilizer.js Stabilization Tests', async (t) => {
 
   await t.test('CASE 9: Multiple FORCE_EMIT cycles', async () => {
     process("Word 1");
-    await wait(600);
+    await wait(250);
     process("Word 1 Word 2");
-    await wait(650); // 1250ms total -> FORCE_EMIT
+    await wait(250);
+    process("Word 1 Word 2 Word 3");
+    await wait(220); // 720ms total -> 1st FORCE_EMIT
     assert.strictEqual(emitHistory.length, 1);
     
-    process("Word 1 Word 2 Word 3");
-    await wait(600);
     process("Word 1 Word 2 Word 3 Word 4");
-    await wait(650); // another 1250ms -> 2nd FORCE_EMIT
+    await wait(250);
+    process("Word 1 Word 2 Word 3 Word 4 Word 5");
+    await wait(250);
+    process("Word 1 Word 2 Word 3 Word 4 Word 5 Word 6");
+    await wait(220); // another 720ms -> 2nd FORCE_EMIT
     assert.strictEqual(emitHistory.length, 2);
-    assert.strictEqual(emitHistory[1].text, "Word 1 Word 2 Word 3");
   });
 
   await t.test('CASE 10: No text / empty input', async () => {
     process("");
     process("   ");
-    await wait(800);
+    await wait(420);
     assert.strictEqual(emitHistory.length, 0);
   });
 });

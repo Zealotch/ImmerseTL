@@ -235,6 +235,59 @@ window.ImmerseTL = window.ImmerseTL || {};
     return Array.isArray(ITL.settings.customGlossary) ? ITL.settings.customGlossary : [];
   }
 
+  const localTranslatorCache = new Map();
+
+  function detectRoughSourceLang(text) {
+    if (!text) return 'en';
+    if (/[\u3040-\u309F\u30A0-\u30FF]/.test(text)) return 'ja';
+    if (/[\uAC00-\uD7AF]/.test(text)) return 'ko';
+    if (/[\u4E00-\u9FFF]/.test(text)) return 'ja';
+    return 'en';
+  }
+
+  async function tryChromeLocalFallback(dialogue, targetLang) {
+    try {
+      const api = (typeof globalThis !== 'undefined' && globalThis.Translator)
+        ? globalThis.Translator
+        : ((typeof self !== 'undefined' && self.Translator) ? self.Translator : null);
+      if (!api || typeof api.availability !== 'function' || typeof api.create !== 'function') {
+        return null;
+      }
+
+      const sourceLanguage = detectRoughSourceLang(dialogue);
+      const targetLanguage = String(targetLang || 'en').split('-')[0];
+      if (!targetLanguage || sourceLanguage === targetLanguage) return null;
+
+      const pairKey = `${sourceLanguage}->${targetLanguage}`;
+      let instance = localTranslatorCache.get(pairKey);
+      if (!instance) {
+        const status = await api.availability({ sourceLanguage, targetLanguage });
+        if (status !== 'available' && status !== 'readily') return null;
+        instance = await api.create({ sourceLanguage, targetLanguage });
+        if (!instance || typeof instance.translate !== 'function') return null;
+        localTranslatorCache.set(pairKey, instance);
+      }
+
+      const translated = await instance.translate(dialogue);
+      if (!translated || typeof translated !== 'string') return null;
+
+      const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+      const glossaryEntries = getActiveGlossaryEntries();
+      const finalTrans = (glossaryEntries.length > 0 && commonApi && typeof commonApi.applyGlossaryPostTranslate === 'function')
+        ? commonApi.applyGlossaryPostTranslate(translated, glossaryEntries, [])
+        : translated;
+
+      return {
+        translation: postProcessTranslation(finalTrans),
+        romaji: '',
+        sourceLang: sourceLanguage,
+        isLocalFallback: true
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
   function sendTranslationRequest(queryText, targetLang, reqId, timestamp) {
     return new Promise((resolve) => {
       try {
@@ -247,7 +300,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         let isResolved = false;
         const fallbackTimeout = setTimeout(() => {
           if (!isResolved) {
-            console.error(`[ImmerseTL-DEBUG] sendMessage 6000ms timeout - reqId: ${reqId}`);
+            debugLog(`[ImmerseTL-DEBUG] sendMessage 6000ms timeout - reqId: ${reqId}`);
             isResolved = true;
             resolve(null);
           }
@@ -269,7 +322,10 @@ window.ImmerseTL = window.ImmerseTL || {};
             debugLog(`[ImmerseTL-DEBUG] Translation request FINISH - reqId: ${reqId}, duration: ${finishTs - timestamp}ms`);
 
             if (chrome.runtime.lastError || !response || !response.success) {
-              console.error(`[ImmerseTL-DEBUG] Proxy API Translation Error - reqId: ${reqId}, msg: ${chrome.runtime.lastError?.message || response?.error}`);
+              const errMsg = chrome.runtime.lastError?.message || response?.error || 'unknown';
+              if (!String(errMsg).toLowerCase().includes('abort')) {
+                debugLog(`[ImmerseTL-DEBUG] Proxy API Translation Error - reqId: ${reqId}, msg: ${errMsg}`);
+              }
               resolve(null);
               return;
             }
@@ -391,7 +447,13 @@ window.ImmerseTL = window.ImmerseTL || {};
     debugLog(`[ImmerseTL-DEBUG] Translation request START - reqId: ${reqId}, target: ${targetLang}, ts: ${timestamp}`);
 
     const rawRes = await sendTranslationRequest(dialogue, targetLang, reqId, timestamp);
-    if (!rawRes) return null;
+    if (!rawRes) {
+      const localRes = await tryChromeLocalFallback(dialogue, targetLang);
+      if (!localRes) return null;
+      return prefix
+        ? { ...localRes, translation: reattachSpeakerPrefix(prefix, localRes.translation) }
+        : localRes;
+    }
 
     const cleanDialogueTrans = postProcessTranslation(rawRes.translation);
     const dlgResult = {

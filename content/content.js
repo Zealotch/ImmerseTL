@@ -51,6 +51,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (ITL.captionSource && typeof ITL.captionSource.checkObserver === 'function') {
       ITL.captionSource.checkObserver();
     }
+    if (ITL.captionSource && typeof ITL.captionSource.syncCurrentCaption === 'function') {
+      ITL.captionSource.syncCurrentCaption();
+    }
     if (ITL.ambientGlow && typeof ITL.ambientGlow.syncState === 'function') {
       ITL.ambientGlow.syncState();
     }
@@ -59,11 +62,20 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
   }
 
+  let initPageTimerId = null;
+
   // SPA Navigation Listener
   document.addEventListener('yt-navigate-finish', () => {
     console.log("[ImmerseTL] SPA Navigation detected, cleaning up & re-initializing...");
+    if (initPageTimerId) {
+      clearTimeout(initPageTimerId);
+      initPageTimerId = null;
+    }
     cleanupPage();
-    setTimeout(initPage, 1200);
+    initPageTimerId = setTimeout(() => {
+      initPageTimerId = null;
+      initPage();
+    }, 1200);
   });
 
   // Clear pending caption/translation timers when user seeks on the YouTube timeline
@@ -80,20 +92,22 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
   }, true);
 
-  // Fullscreen Management for Free-Floating Overlays
+  // Fullscreen Management for both Locked & Free-Floating Overlays
   document.addEventListener('fullscreenchange', () => {
-    // Only reparent if free-floating mode is explicitly enabled
-    const isFree = ITL.settings ? (ITL.settings.isFreeFloating === true) : false;
-    if (!isFree) return; // If locked to player, no need to move out to body
+    if (ITL.overlay && typeof ITL.overlay.updatePositioningMode === 'function') {
+      ITL.overlay.updatePositioningMode();
+    }
+    if (ITL.overlay && typeof ITL.overlay.updateControlsAvoidance === 'function') {
+      ITL.overlay.updateControlsAvoidance();
+    }
 
-    const overlay = document.getElementById('yt-smart-translate-overlay');
+    const isFree = ITL.settings ? (ITL.settings.isFreeFloating === true) : false;
+    if (!isFree) return;
+
     const history = document.getElementById('yt-smart-translate-history');
-    
     if (document.fullscreenElement) {
-      if (overlay) document.fullscreenElement.appendChild(overlay);
       if (history) document.fullscreenElement.appendChild(history);
     } else {
-      if (overlay) document.body.appendChild(overlay);
       if (history) document.body.appendChild(history);
     }
   });

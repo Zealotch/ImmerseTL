@@ -25,8 +25,10 @@
 }
 
 .yt-smart-translate-text {
-  font-family: 'YouTube Noto', 'Roboto', 'Inter', sans-serif;
+  font-family: var(--itl-font-family, 'YouTube Noto', 'Roboto', 'Inter', sans-serif);
   font-size: var(--font-size);
+  font-weight: var(--itl-font-weight, 600);
+  letter-spacing: var(--itl-letter-spacing, 0px);
   line-height: 1.4;
   color: var(--font-color, #ffffff) !important;
   padding: 12px 24px;
@@ -275,6 +277,22 @@
   text-shadow: 1px 1px 2px rgba(0,0,0,0.9);
 }
 
+/* Text Gradient Mode (keeps Auto Emoji full-color) */
+#yt-smart-translate-overlay.itl-text-gradient .yt-single-translation,
+#yt-smart-translate-overlay.itl-text-gradient .yt-dual-translation,
+#yt-smart-translate-overlay.itl-text-gradient .itl-p5-text {
+  background-image: var(--itl-text-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent !important;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
+}
+
+#yt-smart-translate-overlay.itl-text-gradient .yt-auto-emoji {
+  -webkit-text-fill-color: initial !important;
+  background: none !important;
+}
+
 .yt-dual-romaji.yt-dual-swapped-bottom {
   margin-bottom: 0;
   margin-top: 4px;
@@ -305,8 +323,10 @@
 .immerselt-custom-subtitles-enabled #ytp-caption-window-container,
 .immerselt-custom-subtitles-enabled .ytp-caption-window-container,
 .immerselt-custom-subtitles-enabled .caption-window,
+.immerselt-custom-subtitles-enabled .ytp-caption-window-top,
 .immerselt-custom-subtitles-enabled .ytp-caption-window-rollup,
 .immerselt-custom-subtitles-enabled #ytp-caption-window-bottom,
+.immerselt-custom-subtitles-enabled #shorts-player .caption-window,
 .immerselt-custom-subtitles-enabled .ytp-caption-segment,
 .immerselt-custom-subtitles-enabled .caption-visual-line {
   opacity: 0.001 !important;
@@ -1813,4 +1833,213 @@
   bottom: 4px;
   left: 4px;
   transform: rotate(270deg);
+}
+
+/* ============================== */
+/* 3 NEW SIGNATURE THEMES (v2.0)  */
+/* ============================== */
+
+/* 1. Visual Novel Classic */
+.yt-smart-translate-text.theme-vnClassic {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+.itl-vn-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+}
+
+.itl-vn-speaker {
+  padding: 3px 14px;
+  margin-left: 12px;
+  margin-bottom: -1px;
+  background: linear-gradient(135deg, rgba(16, 22, 42, 0.96), rgba(26, 36, 68, 0.96));
+  border: 1px solid rgba(253, 224, 71, 0.55);
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #fde047;
+  z-index: 2;
+}
+
+.itl-vn-box {
+  width: 100%;
+  padding: 12px 26px 12px 22px;
+  background: linear-gradient(180deg, rgba(14, 18, 34, 0.9) 0%, rgba(8, 11, 22, 0.94) 100%);
+  border: 1.5px solid rgba(253, 224, 71, 0.45);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7), inset 0 0 18px rgba(253, 224, 71, 0.06);
+  position: relative;
+}
+
+.itl-vn-text::after {
+  content: ' ▼';
+  font-size: 0.65em;
+  color: #fde047;
+  animation: itl-vn-blink 1s steps(2, start) infinite;
+}
+
+@keyframes itl-vn-blink {
+  to { opacity: 0.15; }
+}
+
+/* 2. Sci-Fi Terminal (Chamfered Corners) */
+.yt-smart-translate-text.theme-scifiTerminal {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+.itl-scifi-box {
+  padding: 12px 26px;
+  background: linear-gradient(135deg, rgba(10, 14, 24, 0.92), rgba(20, 28, 44, 0.88));
+  border-top: 2px solid rgba(251, 191, 36, 0.75);
+  border-bottom: 2px solid rgba(56, 189, 248, 0.65);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.65);
+  letter-spacing: 0.3px;
+}
+
+/* 3. Manga Speech Bubble */
+.yt-smart-translate-text.theme-mangaBubble {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  padding: 0 !important;
+}
+
+.itl-manga-bubble {
+  padding: 12px 24px;
+  background-color: #ffffff;
+  background-image: radial-gradient(rgba(0, 0, 0, 0.08) 1px, transparent 1px);
+  background-size: 8px 8px;
+  border: 2.5px solid #111111;
+  border-radius: 20px;
+  box-shadow: 4px 5px 0px #111111;
+  color: #111111;
+  font-weight: 700;
+}
+
+.itl-manga-speaker {
+  font-size: 0.7em;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 2px;
+  color: #991b1b;
+}
+
+/* ===================================================== */
+/* COMPACT PLAYER (Inline Preview & Miniplayer < 520px)  */
+/* ===================================================== */
+#yt-smart-translate-overlay.itl-compact-player {
+  width: 94%;
+  max-width: 94%;
+  bottom: 6%;
+  transform: translateX(-50%) translateY(0) !important;
+  gap: 2px;
+}
+
+#yt-smart-translate-overlay.itl-compact-player .yt-smart-translate-text {
+  font-size: clamp(11px, calc(var(--font-size) * 0.45), 15px) !important;
+  padding: 4px 10px !important;
+  border-radius: 7px !important;
+  line-height: 1.3 !important;
+}
+
+#yt-smart-translate-overlay.itl-compact-player .yt-dual-romaji {
+  font-size: 0.72em !important;
+}
+
+#yt-smart-translate-overlay.itl-compact-player .itl-mini-toolbar,
+#yt-smart-translate-overlay.itl-compact-player #itl-manga-sfx-layer {
+  display: none !important;
+}
+
+#yt-smart-translate-overlay.itl-compact-player .itl-p5-box,
+#yt-smart-translate-overlay.itl-compact-player .itl-metaphor-box,
+#yt-smart-translate-overlay.itl-compact-player .itl-medieval-box,
+#yt-smart-translate-overlay.itl-compact-player .itl-vn-box,
+#yt-smart-translate-overlay.itl-compact-player .itl-scifi-box,
+#yt-smart-translate-overlay.itl-compact-player .itl-manga-bubble,
+#yt-smart-translate-overlay.itl-compact-player .itl-wuwa-box {
+  padding: 5px 10px !important;
+  border-width: 1.5px !important;
+}
+
+#yt-smart-translate-overlay.itl-compact-player .itl-p5-speaker,
+#yt-smart-translate-overlay.itl-compact-player .itl-metaphor-speaker,
+#yt-smart-translate-overlay.itl-compact-player .itl-medieval-speaker,
+#yt-smart-translate-overlay.itl-compact-player .itl-vn-speaker,
+#yt-smart-translate-overlay.itl-compact-player .itl-scifi-speaker,
+#yt-smart-translate-overlay.itl-compact-player .itl-manga-speaker {
+  font-size: 0.65em !important;
+  padding: 1px 6px !important;
+  margin-bottom: 2px !important;
+}
+
+/* ===================================================== */
+/* YOUTUBE SHORTS MODE (9:16 Vertical Safe-Zone)         */
+/* ===================================================== */
+#yt-smart-translate-overlay.itl-shorts-mode {
+  width: 90%;
+  max-width: 380px;
+  left: 50%;
+  bottom: 16%;
+  gap: 4px;
+}
+
+#yt-smart-translate-overlay.itl-shorts-mode .yt-smart-translate-text {
+  font-size: var(--font-size);
+  padding: 6px 12px !important;
+  border-radius: 9px !important;
+  line-height: 1.35 !important;
+}
+
+#yt-smart-translate-overlay.itl-shorts-mode .yt-dual-romaji {
+  font-size: 0.72em !important;
+}
+
+#yt-smart-translate-overlay.itl-shorts-mode .itl-mini-toolbar {
+  padding: 2px 6px;
+  gap: 3px;
+  transform: scale(0.88);
+}
+
+#yt-smart-translate-overlay.itl-shorts-mode #itl-manga-sfx-layer {
+  display: none !important;
+}
+
+#yt-smart-translate-overlay.itl-shorts-mode .itl-p5-box,
+#yt-smart-translate-overlay.itl-shorts-mode .itl-metaphor-box,
+#yt-smart-translate-overlay.itl-shorts-mode .itl-medieval-box,
+#yt-smart-translate-overlay.itl-shorts-mode .itl-vn-box,
+#yt-smart-translate-overlay.itl-shorts-mode .itl-scifi-box,
+#yt-smart-translate-overlay.itl-shorts-mode .itl-manga-bubble,
+#yt-smart-translate-overlay.itl-shorts-mode .itl-wuwa-box {
+  padding: 7px 12px !important;
+  border-width: 2px !important;
+}
+
+#yt-smart-translate-overlay.itl-shorts-mode .itl-p5-speaker,
+#yt-smart-translate-overlay.itl-shorts-mode .itl-metaphor-speaker,
+#yt-smart-translate-overlay.itl-shorts-mode .itl-medieval-speaker,
+#yt-smart-translate-overlay.itl-shorts-mode .itl-vn-speaker,
+#yt-smart-translate-overlay.itl-shorts-mode .itl-scifi-speaker,
+#yt-smart-translate-overlay.itl-shorts-mode .itl-manga-speaker {
+  font-size: 0.68em !important;
+  padding: 2px 7px !important;
+  margin-bottom: 3px !important;
 }

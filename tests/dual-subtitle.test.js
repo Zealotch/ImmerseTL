@@ -252,7 +252,7 @@ test('Dual Subtitle (Romaji Top + Target Language Bottom) & 1-Click Auto-Bypass 
     const transIdx = html.indexOf('yt-dual-translation yt-dual-swapped-top');
     const refIdx = html.indexOf('yt-dual-romaji yt-dual-swapped-bottom');
     assert.ok(transIdx > -1 && refIdx > -1 && transIdx < refIdx, 'Translation track appears BEFORE reference track when swapped');
-    assert.ok(html.includes('<div class="itl-metaphor-speaker">ぺこら</div>'), 'Metaphor speaker nameplate populated');
+    assert.match(html, /<div class="itl-metaphor-speaker"[^>]*>ぺこら<\/div>/, 'Metaphor speaker nameplate populated');
     assert.strictEqual(html.includes('【ぺこら】'), false, 'Leading speaker stripped from both swapped tracks');
   });
 
@@ -300,5 +300,34 @@ test('Dual Subtitle (Romaji Top + Target Language Bottom) & 1-Click Auto-Bypass 
 
     ITL.applySettingsPatch({ translateMode: 'dual', dualBlurTranslation: false });
     assert.strictEqual(ITL.overlay.element.classList.contains('itl-dual-blur-translation'), false, 'Blur class removed when toggle is OFF');
+  });
+
+  await t.test('CASE 9: switching from Bypass/Single to Dual immediately renders 2 lines without manual targetLang toggle', async () => {
+    ITL.settings.translateMode = 'default';
+    ITL.settings.useNativeTranslation = true;
+    ITL.settings.dualTopTrack = 'original';
+    ITL.settings.dualSwapOrder = false;
+    ITL.settings.subtitleTheme = 'default';
+    ITL.settings.targetLang = 'en';
+
+    mockApiHandler = () => ({
+      success: true,
+      translation: 'Reading the novel review.',
+      romaji: '',
+      sourceLang: 'id'
+    });
+
+    // 1. Caption arrives while Bypass Google (Match YouTube CC) is ON -> 1 raw line
+    await ITL.overlay.updateCustomSubtitle('Membaca ulasan novel.', false, true, false);
+    assert.ok(ITL.overlay.currentTextElement.innerHTML.includes('yt-single-translation'), 'Bypass renders 1 line');
+
+    // 2. User switches Display Mode -> Dual from Popup (without touching Target Language)
+    ITL.applySettingsPatch({ translateMode: 'dual', useNativeTranslation: false });
+    await new Promise(r => setTimeout(r, 30));
+
+    const html = ITL.overlay.currentTextElement.innerHTML;
+    assert.ok(html.includes('yt-dual-romaji'), 'Dual reference track appears immediately');
+    assert.ok(html.includes('Membaca ulasan novel.'), 'Original Indonesian CC rendered on top');
+    assert.ok(html.includes('Reading the novel review.'), 'English translation rendered below');
   });
 });

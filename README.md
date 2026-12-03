@@ -4,17 +4,17 @@
 
 # ⚡ ImmerseTL
 
-**Immersive, Non-AI Custom Subtitle Engine for YouTube & Live Streams**
+**Immersive, Non-AI Custom Subtitle Engine for YouTube (Watch, Live, Shorts, Miniplayer & Preview)**
 
-[![Version](https://img.shields.io/badge/version-1.5.0-ff3333?style=for-the-badge)](https://github.com/Zealotch/ImmerseTL/releases)
+[![Version](https://img.shields.io/badge/version-2.0.0-ff3333?style=for-the-badge)](https://github.com/Zealotch/ImmerseTL/releases)
 [![Chrome MV3](https://img.shields.io/badge/Chrome-Manifest%20V3-1e1e24?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/Zealotch/ImmerseTL/releases)
 [![Zero AI](https://img.shields.io/badge/100%25%20Free-No%20API%20Key-10b981?style=for-the-badge)](#)
 [![UI Languages](https://img.shields.io/badge/UI-EN%20%7C%20ID%20%7C%20JA%20%7C%20KO%20%7C%20ZH-3b82f6?style=for-the-badge)](#)
-[![Unit Tests](https://img.shields.io/badge/tests-216%20passing-22c55e?style=for-the-badge)](#development--testing)
+[![Unit Tests](https://img.shields.io/badge/tests-242%20passing-22c55e?style=for-the-badge)](#development--testing)
 
-*Transform flickering YouTube captions into a smooth, game-inspired subtitle overlay with Dual Subtitles (Romaji + Translation), Custom Glossary, Per-Channel Auto Profiles, Dynamic Video Ambient Glow, and Timestamped History.*
+*Transform YouTube captions across Watch, Fullscreen, Live Streams, Shorts, Miniplayer, and Inline Preview into a smooth, game-inspired subtitle overlay with Dual Subtitles, Typography Studio, Text Gradients, Dynamic Speaker Colors, Chrome Local Translator Fallback, and Shareable Codes.*
 
-[✨ Highlights](#-highlights) • [🎨 Themes](#-12-visual-themes--presets) • [📖 Guides](#-deep-dive-guides) • [🚀 Install](#-installation) • [⌨️ Shortcuts](#%EF%B8%8F-shortcuts--controls)
+[✨ Highlights](#-highlights) • [🎨 Themes](#-15-visual-themes--presets) • [📖 Guides](#-deep-dive-guides) • [🚀 Install](#-installation) • [⌨️ Shortcuts](#%EF%B8%8F-shortcuts--controls)
 
 </div>
 
@@ -24,6 +24,10 @@
 
 | Category | What You Get |
 | :--- | :--- |
+| **📱 Full YouTube Coverage (v2.0)** | Seamless support across **Watch**, **Fullscreen**, **Live Streams**, **YouTube Shorts** (independent font size, Single/Dual mode, drag position & lock), **Miniplayer**, and **Inline Hover Preview** (auto-scaled compact styling). |
+| **✍️ Typography Studio & Gradients (v2.0)** | Custom Font Family (including local custom fonts), Font Weight (`400–900`), Letter Spacing, **5 Text Gradients** (while preserving full-color emojis), and **Dynamic Speaker Color Coding**. |
+| **⚡ Smart Local Fallback (v2.0)** | Fast-emit cue stabilizer (`120ms`/`350ms`), `Match YouTube CC (Instant)` mode, and automatic **Chrome Built-in Translator API** fallback (`[Local]`) when Google Translate hits rate limits. |
+| **🔗 Shareable Preset & Glossary Code (v2.0)** | Copy & import compact UTF-8 Base64 codes (`ITL2-P:...` / `ITL2-G:...`) to share your custom subtitle style or glossary in 1 click. |
 | **🔄 Smart Dual-Subtitles** | 1-click **Romaji + Translation**, customizable reference line (`Auto` / `Romaji` / `Original CC`), **Translation on Top** swap, and **Blur-to-Reveal** listening mode. |
 | **📖 Custom Glossary** | Dual-pass glossary engine (Pre-Translate + Post-Translate) to fix character names & mistranslations (e.g. `漂泊者` / `bleacher` → `Rover`), plus **`+📖` Quick-Add** directly from Subtitle History and JSON Export/Import. |
 | **📺 Per-Channel Auto Profile** | Pin your favorite theme, Dual-Sub mode, and target language to any YouTube channel (`📌 Pin`). Automatically restores your global settings on unpinned channels. |
@@ -35,12 +39,12 @@
 
 ---
 
-## 🎨 12 Visual Themes & Presets
+## 🎨 15 Visual Themes & Presets
 
-ImmerseTL ships with **12 handcrafted subtitle themes** and **7 one-click Quick Presets** (plus unlimited Custom Presets):
+ImmerseTL ships with **15 handcrafted subtitle themes** and **7 one-click Quick Presets** (plus unlimited Custom Presets):
 
 <details>
-<summary><strong>Click to view all 12 built-in themes & Invisible Text FX</strong></summary>
+<summary><strong>Click to view all 15 built-in themes & Invisible Text FX</strong></summary>
 
 | Theme | Aesthetic |
 | :--- | :--- |
@@ -49,6 +53,9 @@ ImmerseTL ships with **12 handcrafted subtitle themes** and **7 one-click Quick 
 | **⚔️ Wuthering Waves** | Clean sharp sci-fi dividers with diamond accents |
 | **👑 Metaphor: ReFantazio** | Asymmetric angled dialogue box with dedicated speaker nameplate |
 | **📜 Fantasy Scroll (Medieval)** | Parchment scroll box with ornate corners & auto dark-ink contrast |
+| **📖 Visual Novel Classic (v2.0)** | Classic JRPG/VN dialogue frame with speaker tab & bottom indicator |
+| **🖥️ Sci-Fi Terminal (v2.0)** | Monospace holographic terminal HUD with subtle scanline glow |
+| **💬 Manga Speech Bubble (v2.0)** | Crisp halftone comic bubble with auto dark-ink contrast |
 | **🎬 Cinema** | High-contrast movie theater style |
 | **🔥 Neon Glow** | Electric cyberpunk glow synced to your chosen font color |
 | **📺 Retro VHS** | Monospace analog TV look with subtle scanlines |

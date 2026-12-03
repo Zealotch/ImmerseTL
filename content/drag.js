@@ -49,7 +49,11 @@ window.ImmerseTL = window.ImmerseTL || {};
           return;
         }
       }
-      if (storageXKey === 'dragX' && ITL.settings && ITL.settings.isPositionLocked) {
+      const isShortsDrag = storageXKey === 'dragX' && Boolean(element.classList && element.classList.contains('itl-shorts-mode'));
+      if (isShortsDrag && ITL.settings && ITL.settings.isShortsPositionLocked) {
+        return;
+      }
+      if (!isShortsDrag && storageXKey === 'dragX' && ITL.settings && ITL.settings.isPositionLocked) {
         return;
       }
       
@@ -84,8 +88,10 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (isFree) {
         containerRect = { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
       } else {
-        const player = (typeof document !== 'undefined') ? (document.querySelector('.html5-video-player') || document.querySelector('#movie_player') || document.body) : null;
-        containerRect = player ? player.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth || 854, height: window.innerHeight || 480 };
+        const parentPlayer = (element.parentElement && element.parentElement !== document.body && typeof element.parentElement.getBoundingClientRect === 'function')
+          ? element.parentElement
+          : ((typeof document !== 'undefined') ? (document.querySelector('.html5-video-player') || document.querySelector('#movie_player') || document.body) : null);
+        containerRect = parentPlayer ? parentPlayer.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth || 854, height: window.innerHeight || 480 };
       }
       
       const bounds = calculateClampBounds(containerRect, {
@@ -113,10 +119,18 @@ window.ImmerseTL = window.ImmerseTL || {};
         
         const finalX = parseFloat(element.style.getPropertyValue('--drag-x')) || 0;
         const finalY = parseFloat(element.style.getPropertyValue('--drag-y')) || 0;
+        const isShortsDrag = storageXKey === 'dragX' && Boolean(element.classList && element.classList.contains('itl-shorts-mode'));
+        const saveXKey = isShortsDrag ? 'shortsDragX' : storageXKey;
+        const saveYKey = isShortsDrag ? 'shortsDragY' : storageYKey;
+
+        if (ITL.settings) {
+          ITL.settings[saveXKey] = finalX;
+          ITL.settings[saveYKey] = finalY;
+        }
         
         let storageData = {};
-        storageData[storageXKey] = finalX;
-        storageData[storageYKey] = finalY;
+        storageData[saveXKey] = finalX;
+        storageData[saveYKey] = finalY;
         if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id && chrome.storage && chrome.storage.local) {
           try {
             chrome.storage.local.set(storageData);

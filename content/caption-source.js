@@ -3,11 +3,46 @@
 window.ImmerseTL = window.ImmerseTL || {};
 
 (function (ITL) {
-  const CAPTION_HIDE_GRACE_MS = 400;
+  const CAPTION_HIDE_GRACE_MS = 500;
   let subtitleObservers = [];
   let isObserverHooked = false;
   let observerIntervalId = null;
   let lastRawCaptionHint = "";
+  let activePlayerElement = null;
+  let lastShortsPath = "";
+  let lastHeartbeatSyncedText = "";
+
+  function isCaptionNodeHidden(targetNode) {
+    if (!targetNode) return true;
+    const compStyle = typeof getComputedStyle === 'function' ? getComputedStyle(targetNode) : null;
+    if (compStyle && (compStyle.display === 'none' || compStyle.visibility === 'hidden' || compStyle.opacity === '0')) {
+      return true;
+    }
+
+    const captionWindow = targetNode.querySelector
+      ? (targetNode.querySelector('.ytp-caption-window, .caption-window') || ((targetNode.classList && (targetNode.classList.contains('ytp-caption-window') || targetNode.classList.contains('caption-window'))) ? targetNode : null))
+      : null;
+    const cwStyle = (captionWindow && typeof getComputedStyle === 'function') ? getComputedStyle(captionWindow) : null;
+    if (cwStyle && (cwStyle.display === 'none' || cwStyle.visibility === 'hidden' || cwStyle.opacity === '0')) {
+      return true;
+    }
+
+    // YouTube Inline Preview uses a 0px-height .ytp-caption-window-container wrapping an absolutely-positioned .caption-window.
+    // Consider it visible if either the container OR its active .caption-window / .ytp-caption-segment has non-zero dimensions.
+    const containerHasSize = targetNode.offsetWidth > 0 && targetNode.offsetHeight > 0;
+    const windowHasSize = Boolean(captionWindow && captionWindow.offsetWidth > 0 && captionWindow.offsetHeight > 0);
+    if (!containerHasSize && !windowHasSize) {
+      const seg = targetNode.querySelector ? targetNode.querySelector('.ytp-caption-segment') : null;
+      const segHasSize = Boolean(seg && seg.offsetWidth > 0 && seg.offsetHeight > 0);
+      if (!segHasSize) return true;
+    }
+    return false;
+  }
+
+  function resolvePlayerForNode(targetNode) {
+    if (!targetNode || typeof targetNode.closest !== 'function') return null;
+    return targetNode.closest('.html5-video-player, #shorts-player, #inline-preview-player, #movie_player');
+  }
 
   function extractCaptionText(targetNode) {
     let segments = Array.from(targetNode.querySelectorAll('.ytp-caption-segment, .caption-visual-line'));
@@ -85,10 +120,34 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
     if (!document.querySelector('video')) return;
 
+    // Reset stale subtitle state when scrolling to a different YouTube Shorts reel
+    try {
+      const curPath = (typeof location !== 'undefined' && typeof location.pathname === 'string') ? location.pathname : '';
+      if (curPath.startsWith('/shorts/')) {
+        if (lastShortsPath && lastShortsPath !== curPath) {
+          activePlayerElement = null;
+          if (ITL.cueStabilizer && typeof ITL.cueStabilizer.cleanup === 'function') ITL.cueStabilizer.cleanup();
+          if (ITL.translationTrigger && typeof ITL.translationTrigger.cancelPendingTranslation === 'function') ITL.translationTrigger.cancelPendingTranslation();
+          if (ITL.translator && typeof ITL.translator.resetContext === 'function') ITL.translator.resetContext();
+          if (ITL.overlay && typeof ITL.overlay.softHide === 'function') ITL.overlay.softHide();
+        }
+        lastShortsPath = curPath;
+      } else {
+        lastShortsPath = '';
+      }
+    } catch (e) {}
+
     // --- Orphaned Observer GC ---
     // YouTube sometimes replaces caption DOM nodes (ads, mid-roll, reconnect).
     // Old MutationObservers remain alive but observe detached (orphaned) nodes —
     // they waste memory and will never fire again. Clean them up here.
+    if (activePlayerElement && !activePlayerElement.isConnected) {
+      activePlayerElement = null;
+      if (ITL.overlay && typeof ITL.overlay.softHide === 'function') {
+        ITL.overlay.softHide();
+      }
+    }
+
     if (subtitleObservers.length > 0) {
       subtitleObservers = subtitleObservers.filter(({ obs, node }) => {
         if (!node.isConnected) {
@@ -105,7 +164,9 @@ window.ImmerseTL = window.ImmerseTL || {};
       }
     }
 
-    const targetNodes = document.querySelectorAll('.ytp-caption-window-container, #ytp-caption-window-container, .caption-window');
+    const rawNodes = Array.from(document.querySelectorAll('.ytp-caption-window-container, #ytp-caption-window-container, .caption-window'));
+    // Deduplicate: skip child .caption-window if an ancestor container is already in the list
+    const targetNodes = rawNodes.filter(node => !rawNodes.some(other => other !== node && other.contains(node)));
     let anyVisible = false;
     
     targetNodes.forEach(targetNode => {
@@ -117,8 +178,13 @@ window.ImmerseTL = window.ImmerseTL || {};
         }
         
         let initialText = extractCaptionText(targetNode);
+        let didProcessInitial = false;
         
-        if (initialText && initialText.trim()) {
+        if (initialText && initialText.trim() && !isCaptionNodeHidden(targetNode)) {
+          didProcessInitial = true;
+          lastHeartbeatSyncedText = initialText;
+          const ownerPlayer = resolvePlayerForNode(targetNode);
+          if (ownerPlayer) activePlayerElement = ownerPlayer;
           if (ITL.cueStabilizer && typeof ITL.cueStabilizer.process === 'function') {
             ITL.cueStabilizer.process(initialText);
           } else if (ITL.overlay && typeof ITL.overlay.updateCustomSubtitle === 'function') {
@@ -126,20 +192,15 @@ window.ImmerseTL = window.ImmerseTL || {};
           }
         }
 
-        let lastExtractedText = initialText || "";
+        let lastExtractedText = didProcessInitial ? initialText : "";
 
         const obs = new MutationObserver(() => {
-          const compStyle = getComputedStyle(targetNode);
-          const isContainerHidden = (targetNode.offsetWidth === 0 || targetNode.offsetHeight === 0 || compStyle.display === 'none' || compStyle.visibility === 'hidden' || compStyle.opacity === '0');
-
-          const captionWindow = targetNode.querySelector('.ytp-caption-window') || (targetNode.classList.contains('ytp-caption-window') ? targetNode : null);
-          const cwStyle = captionWindow ? getComputedStyle(captionWindow) : null;
-          const isWindowHidden = cwStyle && (cwStyle.display === 'none' || cwStyle.visibility === 'hidden' || cwStyle.opacity === '0');
-          
-          const isHidden = isContainerHidden || isWindowHidden;
+          const isHidden = isCaptionNodeHidden(targetNode);
           let fullText = extractCaptionText(targetNode);
 
           if (fullText && fullText.trim() && !isHidden) {
+            const ownerPlayer = resolvePlayerForNode(targetNode);
+            if (ownerPlayer) activePlayerElement = ownerPlayer;
             if (ITL.overlay) {
               if (ITL.overlay.hideGraceTimeoutId) {
                 clearTimeout(ITL.overlay.hideGraceTimeoutId);
@@ -175,6 +236,14 @@ window.ImmerseTL = window.ImmerseTL || {};
                     ITL.overlay.hideGraceTimeoutId = setTimeout(runHideGrace, 500);
                     return;
                   }
+                  // Re-verify no active caption appeared before hiding
+                  const currentTextCheck = extractCaptionText(targetNode);
+                  const stillHidden = isCaptionNodeHidden(targetNode);
+                  if (currentTextCheck && currentTextCheck.trim() && !stillHidden) {
+                    ITL.overlay.hideGraceTimeoutId = null;
+                    return;
+                  }
+
                   lastExtractedText = "";
                   lastRawCaptionHint = "";
                   if (ITL.overlay) ITL.overlay.hideGraceTimeoutId = null;
@@ -187,11 +256,15 @@ window.ImmerseTL = window.ImmerseTL || {};
                       ITL.overlay.element.classList.remove('itl-has-caption');
                     }
                     ITL.overlay.ghostTimeoutId = setTimeout(() => {
-                      if (typeof ITL.overlay.clear === 'function') {
+                      if (typeof ITL.overlay.softHide === 'function') {
+                        ITL.overlay.softHide();
+                      } else if (typeof ITL.overlay.clear === 'function') {
                         ITL.overlay.clear();
                       }
                       ITL.overlay.ghostTimeoutId = null;
                     }, 400);
+                  } else if (ITL.overlay && typeof ITL.overlay.softHide === 'function') {
+                    ITL.overlay.softHide();
                   } else if (ITL.overlay && typeof ITL.overlay.clear === 'function') {
                     ITL.overlay.clear();
                   }
@@ -212,16 +285,23 @@ window.ImmerseTL = window.ImmerseTL || {};
         subtitleObservers.push({ obs, node: targetNode });
       }
       
-      const compStyle = getComputedStyle(targetNode);
-      if (targetNode.offsetWidth > 0 && targetNode.offsetHeight > 0 && compStyle.display !== 'none' && compStyle.visibility !== 'hidden' && compStyle.opacity !== '0') {
-        const captionWindow = targetNode.querySelector('.ytp-caption-window') || (targetNode.classList.contains('ytp-caption-window') ? targetNode : null);
-        const cwStyle = captionWindow ? getComputedStyle(captionWindow) : null;
-        const isHidden = cwStyle && (cwStyle.display === 'none' || cwStyle.visibility === 'hidden' || cwStyle.opacity === '0');
-        
+      if (!isCaptionNodeHidden(targetNode)) {
         let fullText = extractCaptionText(targetNode);
-        
-        if (fullText && fullText.trim() && !isHidden) {
+        if (fullText && fullText.trim()) {
+          const ownerPlayer = resolvePlayerForNode(targetNode);
+          if (ownerPlayer) activePlayerElement = ownerPlayer;
           anyVisible = true;
+          // Self-heal: if overlay is enabled & currently empty while caption is visible, sync once per unseen text
+          const subEnabled = !ITL.settings || ITL.settings.isSubtitleOverlayEnabled !== false;
+          const overlayEmpty = !ITL.overlay || !ITL.overlay.currentTextElement || !ITL.overlay.currentTextElement.innerHTML;
+          if (subEnabled && overlayEmpty && lastHeartbeatSyncedText !== fullText) {
+            lastHeartbeatSyncedText = fullText;
+            if (ITL.cueStabilizer && typeof ITL.cueStabilizer.process === 'function') {
+              ITL.cueStabilizer.process(fullText);
+            } else if (ITL.overlay && typeof ITL.overlay.updateCustomSubtitle === 'function') {
+              ITL.overlay.updateCustomSubtitle(fullText, true, true, false);
+            }
+          }
         }
       }
     });
@@ -242,7 +322,9 @@ window.ImmerseTL = window.ImmerseTL || {};
               }
               // Actually clear the DOM after transition finishes to prevent ghost UI
               ITL.overlay.ghostTimeoutId = setTimeout(() => {
-                if (ITL.overlay && typeof ITL.overlay.clear === 'function') {
+                if (ITL.overlay && typeof ITL.overlay.softHide === 'function') {
+                  ITL.overlay.softHide();
+                } else if (ITL.overlay && typeof ITL.overlay.clear === 'function') {
                   ITL.overlay.clear();
                 }
                 if (ITL.overlay) ITL.overlay.ghostTimeoutId = null;
@@ -296,6 +378,8 @@ window.ImmerseTL = window.ImmerseTL || {};
 
     isObserverHooked = false;
     lastRawCaptionHint = "";
+    lastHeartbeatSyncedText = "";
+    activePlayerElement = null;
     if (ITL.overlay && typeof ITL.overlay.updateVisibility === 'function') {
       ITL.overlay.updateVisibility();
     }
@@ -308,20 +392,15 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function syncCurrentCaption() {
     if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return false;
-    const targetNodes = document.querySelectorAll('.ytp-caption-window-container, #ytp-caption-window-container, .caption-window');
+    const rawNodes = Array.from(document.querySelectorAll('.ytp-caption-window-container, #ytp-caption-window-container, .caption-window'));
+    const targetNodes = rawNodes.filter(node => !rawNodes.some(other => other !== node && other.contains(node)));
     for (const targetNode of targetNodes) {
-      const compStyle = typeof getComputedStyle === 'function' ? getComputedStyle(targetNode) : null;
-      const isContainerHidden = (targetNode.offsetWidth === 0 || targetNode.offsetHeight === 0 ||
-        (compStyle && (compStyle.display === 'none' || compStyle.visibility === 'hidden' || compStyle.opacity === '0')));
-      if (isContainerHidden) continue;
-
-      const captionWindow = targetNode.querySelector ? (targetNode.querySelector('.ytp-caption-window') || (targetNode.classList && targetNode.classList.contains('ytp-caption-window') ? targetNode : null)) : null;
-      const cwStyle = (captionWindow && typeof getComputedStyle === 'function') ? getComputedStyle(captionWindow) : null;
-      const isWindowHidden = cwStyle && (cwStyle.display === 'none' || cwStyle.visibility === 'hidden' || cwStyle.opacity === '0');
-      if (isWindowHidden) continue;
+      if (isCaptionNodeHidden(targetNode)) continue;
 
       const activeText = extractCaptionText(targetNode);
       if (activeText && activeText.trim()) {
+        const ownerPlayer = resolvePlayerForNode(targetNode);
+        if (ownerPlayer) activePlayerElement = ownerPlayer;
         if (ITL.overlay && typeof ITL.overlay.updateCustomSubtitle === 'function') {
           ITL.overlay.updateCustomSubtitle(activeText, true, true, false);
         }
@@ -338,6 +417,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     syncCurrentCaption: syncCurrentCaption,
     get isHooked() { return isObserverHooked; },
     get observers() { return subtitleObservers; },
-    get lastRawCaptionHint() { return lastRawCaptionHint; }
+    get lastRawCaptionHint() { return lastRawCaptionHint; },
+    get activePlayerElement() { return activePlayerElement; }
   };
 })(window.ImmerseTL);

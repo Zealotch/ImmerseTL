@@ -11,7 +11,8 @@ test('common.js Configuration, Presets, and Theme Tokens', async (t) => {
   await t.test('CASE 2: THEME_TOKENS includes all selectable themes including metaphor and medieval', () => {
     const expectedThemes = [
       'default', 'cinema', 'comicHeist', 'wuwa', 'metaphor',
-      'medieval', 'neon', 'retro', 'sakura', 'nature', 'invisible', 'gaming'
+      'medieval', 'neon', 'retro', 'sakura', 'nature', 'invisible', 'gaming',
+      'vnClassic', 'scifiTerminal', 'mangaBubble'
     ];
     for (const theme of expectedThemes) {
       assert.ok(common.THEME_TOKENS[theme], `THEME_TOKENS should include "${theme}"`);

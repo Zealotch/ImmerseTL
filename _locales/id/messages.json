@@ -51,7 +51,7 @@
     "message": "Dual (Romaji + Terjemahan)"
   },
   "lblQuickPresets": {
-    "message": "⚡ Quick Presets (1-Klik)"
+    "message": "Quick Presets (1-Klik)"
   },
   "grpDefaultPresets": {
     "message": "⚡ Preset Bawaan"
@@ -72,7 +72,7 @@
     "message": "Hapus preset ini"
   },
   "lblTheme": {
-    "message": "🎨 Tema Subtitle"
+    "message": "Tema Subtitle"
   },
   "themeDefault": {
     "message": "Standar (Kotak Hitam Transparan)"
@@ -144,7 +144,7 @@
     "message": "Klik untuk pilih warna kustom"
   },
   "lblAnimationLevel": {
-    "message": "✨ Animasi Subtitle"
+    "message": "Animasi Subtitle"
   },
   "animFull": {
     "message": "⚡ Penuh (Khas Tema)"
@@ -177,10 +177,10 @@
     "message": "⛔ Mati (Tanpa Animasi)"
   },
   "secModePos": {
-    "message": "⚙️ Mode & Posisi"
+    "message": "Mode & Posisi"
   },
   "lblUseNative": {
-    "message": "⚡ Bypass Google (Instan)"
+    "message": "Bypass Google (Instan)"
   },
   "hintUseNative": {
     "message": "Tampilkan caption asli tanpa terjemahan API"
@@ -192,37 +192,37 @@
     "message": "Geser subtitle bebas ke luar area video player"
   },
   "secHistory": {
-    "message": "📋 Riwayat Transkrip"
+    "message": "Riwayat Transkrip"
   },
   "lblShowHistory": {
-    "message": "📋 Tampilkan Riwayat Subtitle"
+    "message": "Tampilkan Riwayat Subtitle"
   },
   "hintShowHistory": {
     "message": "Panel transkrip dengan cari kata, lompat waktu & ekspor TXT/SRT/JSON"
   },
   "secVisualFx": {
-    "message": "✨ Efek Visual & Ekspresi"
+    "message": "Efek Visual & Ekspresi"
   },
   "lblAmbientGlow": {
-    "message": "🌈 Cahaya Ambient Video Dinamis"
+    "message": "Cahaya Ambient Video Dinamis"
   },
   "hintAmbientGlow": {
     "message": "Selaraskan pendaran tepi subtitle dengan warna adegan video real-time"
   },
   "lblWordGlow": {
-    "message": "✨ Auto Word Glow & Sorotan Kata"
+    "message": "Auto Word Glow & Sorotan Kata"
   },
   "lblAutoEmoji": {
-    "message": "🎭 Auto Emoji (Gaya CapCut)"
+    "message": "Auto Emoji (Gaya CapCut)"
   },
   "lblTypewriter": {
-    "message": "⌨️ Efek Mengetik RPG (Typewriter)"
+    "message": "Efek Mengetik RPG (Typewriter)"
   },
   "lblEmotion": {
-    "message": "🎭 Teks Berekspresi Otomatis"
+    "message": "Teks Berekspresi Otomatis"
   },
   "lblMangaSfx": {
-    "message": "💥 Efek Suara Manga (SFX)"
+    "message": "Efek Suara Manga (SFX)"
   },
   "lblUiLang": {
     "message": "Bahasa Antarmuka (UI)"
@@ -351,7 +351,7 @@
     "message": "Buka kunci posisi subtitle"
   },
   "lblInvisibleFx": {
-    "message": "🖋️ Outline & Bayangan Teks"
+    "message": "Outline & Bayangan Teks"
   },
   "hintInvisibleFx": {
     "message": "Khusus tema Invisible: outline dan bayangan menjaga teks tetap terbaca di adegan terang"
@@ -517,5 +517,119 @@
   },
   "msgSubtitlesPaused": {
     "message": "Subtitle Dijeda · Tekan Alt + S untuk melanjutkan"
+  },
+  "lblHoverToolbar": {
+    "message": "Toolbar Melayang (Hover)"
+  },
+  "hintHoverToolbar": {
+    "message": "Tampilkan pill kontrol cepat (Ukuran Font, Single/Dual, Kunci) saat hover subtitle"
+  },
+  "tipSharePreset": {
+    "message": "Salin kode preset untuk dibagikan"
+  },
+  "tipImportCode": {
+    "message": "Impor kode Preset atau Kamus (ITL2-P / ITL2-G)"
+  },
+  "btnShareCode": {
+    "message": "Bagikan"
+  },
+  "promptImportCode": {
+    "message": "Tempel Kode Berbagi ImmerseTL (ITL2-P:... atau ITL2-G:...):"
+  },
+  "msgCodeCopied": {
+    "message": "Kode berhasil disalin!"
+  },
+  "msgPresetCodeImported": {
+    "message": "Preset berhasil diimpor!"
+  },
+  "msgGlossaryCodeImported": {
+    "message": "Kamus berhasil digabungkan!"
+  },
+  "msgCodeInvalid": {
+    "message": "Kode berbagi ImmerseTL tidak valid."
+  },
+  "lblTypography": {
+    "message": "Tipografi & Gradasi"
+  },
+  "hintTypography": {
+    "message": "Atur jenis font, ketebalan, spasi huruf, dan warna gradasi teks"
+  },
+  "lblFontFamily": {
+    "message": "Jenis Font"
+  },
+  "fontDefault": {
+    "message": "Default (YouTube Sans)"
+  },
+  "fontModern": {
+    "message": "Modern Sans (Inter)"
+  },
+  "fontAnime": {
+    "message": "Anime Rounded"
+  },
+  "fontSerif": {
+    "message": "Serif Klasik"
+  },
+  "fontMono": {
+    "message": "Retro Monospace"
+  },
+  "fontCjk": {
+    "message": "CJK Bersih (JP/KR/ZH)"
+  },
+  "fontCustom": {
+    "message": "Font Lokal Kustom..."
+  },
+  "phCustomFont": {
+    "message": "misal Poppins, Noto Sans JP"
+  },
+  "lblFontWeight": {
+    "message": "Ketebalan"
+  },
+  "lblLetterSpacing": {
+    "message": "Spasi"
+  },
+  "lblTextGradient": {
+    "message": "Gradasi Teks"
+  },
+  "gradNone": {
+    "message": "Mati (Warna Solid)"
+  },
+  "gradGold": {
+    "message": "Gold RPG"
+  },
+  "gradCyber": {
+    "message": "Cyber Cyan-Pink"
+  },
+  "gradSakura": {
+    "message": "Sakura Sunset"
+  },
+  "gradCrimson": {
+    "message": "ImmerseTL Crimson"
+  },
+  "gradIce": {
+    "message": "Ice Blue"
+  },
+  "lblSpeakerColor": {
+    "message": "Warna Pembicara Otomatis"
+  },
+  "hintSpeakerColor": {
+    "message": "Beri warna konsisten kontras tinggi untuk tiap nama karakter/pembicara"
+  },
+  "themeVnClassic": {
+    "message": "📖 Visual Novel Klasik"
+  },
+  "themeScifiTerminal": {
+    "message": "🛰️ Terminal Sci-Fi"
+  },
+  "themeMangaBubble": {
+    "message": "💬 Gelembung Komik Manga"
+  },
+  "localBadge": {
+    "message": "[Lokal]"
+  },
+  "tipLocalBadge": {
+    "message": "Diterjemahkan secara lokal lewat Chrome Translator"
+  },
+  "targetLangMatchYt": {
+    "message": "Ikuti CC YouTube (Instan)"
   }
 }

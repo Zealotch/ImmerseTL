@@ -53,13 +53,25 @@ window.ImmerseTL = window.ImmerseTL || {};
       .replace(new RegExp(`${trackStart}\\s*(?:【[^】]+】\\s*[:：\\-]?|\\[[^\\]]+\\]\\s*[:：\\-]?|[A-Z][a-zA-Z0-9\\s]{0,20}:\\s+|[^\\s:：\\[\\]【】<]{1,15}：\\s*)\\s*`, 'g'), '$1');
   }
 
+  function resolveSpeakerColorStyle(speakerName, isLightTheme = false) {
+    const speakerOn = !(ITL.settings && ITL.settings.speakerColorEnabled === false);
+    if (!speakerOn || !speakerName) return '';
+    const common = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+    if (common && typeof common.getSpeakerColor === 'function') {
+      const c = common.getSpeakerColor(speakerName, isLightTheme);
+      if (c) return ` style="color: ${c} !important;"`;
+    }
+    return '';
+  }
+
   function formatMedievalDialogue(innerHtml, rawText) {
     let speakerName = '';
     let contentHtml = innerHtml;
     const detected = extractSpeakerName(rawText);
 
     if (detected && detected.length <= 20) {
-      speakerName = `<div class="itl-medieval-speaker">${escapeSpeakerHtml(detected)}</div>`;
+      const colorAttr = resolveSpeakerColorStyle(detected, true);
+      speakerName = `<div class="itl-medieval-speaker"${colorAttr}>${escapeSpeakerHtml(detected)}</div>`;
       contentHtml = stripLeadingSpeakerHtml(contentHtml);
     }
     
@@ -83,15 +95,16 @@ window.ImmerseTL = window.ImmerseTL || {};
     const detected = extractSpeakerName(rawText);
     let speakerClass = 'itl-metaphor-speaker generic-dialogue';
     
+    let colorAttr = '';
     if (detected && detected.length <= 20) {
       speakerName = escapeSpeakerHtml(detected);
+      colorAttr = resolveSpeakerColorStyle(detected, false);
       speakerClass = 'itl-metaphor-speaker';
       contentHtml = stripLeadingSpeakerHtml(contentHtml);
     }
-    
     return `
       <div class="itl-metaphor-wrapper itl-p5-motion">
-        <div class="${speakerClass}">${speakerName}</div>
+        <div class="${speakerClass}"${colorAttr}>${speakerName}</div>
         <div class="itl-metaphor-box">
           <div class="itl-metaphor-bg"></div>
           <div class="itl-metaphor-text">${contentHtml}</div>
@@ -184,6 +197,34 @@ window.ImmerseTL = window.ImmerseTL || {};
     `;
   }
 
+  function formatVnClassicDialogue(innerHtml, rawText) {
+    let speakerHtml = '';
+    let contentHtml = innerHtml;
+    const detected = extractSpeakerName(rawText);
+    if (detected && detected.length <= 20) {
+      const colorAttr = resolveSpeakerColorStyle(detected, false);
+      speakerHtml = `<div class="itl-vn-speaker"${colorAttr}>${escapeSpeakerHtml(detected)}</div>`;
+      contentHtml = stripLeadingSpeakerHtml(contentHtml);
+    }
+    return `<div class="itl-vn-wrapper">${speakerHtml}<div class="itl-vn-box"><div class="itl-vn-text">${contentHtml}</div></div></div>`;
+  }
+
+  function formatScifiTerminalDialogue(innerHtml) {
+    return `<div class="itl-scifi-box"><div class="itl-scifi-text">${innerHtml}</div></div>`;
+  }
+
+  function formatMangaBubbleDialogue(innerHtml, rawText, fontColor = '#111111') {
+    let speakerHtml = '';
+    let contentHtml = innerHtml;
+    const detected = extractSpeakerName(rawText);
+    if (detected && detected.length <= 20) {
+      const colorAttr = resolveSpeakerColorStyle(detected, true);
+      speakerHtml = `<div class="itl-manga-speaker"${colorAttr}>${escapeSpeakerHtml(detected)}</div>`;
+      contentHtml = stripLeadingSpeakerHtml(contentHtml);
+    }
+    return `<div class="itl-manga-bubble" style="color: ${fontColor} !important;">${speakerHtml}<div class="itl-manga-text">${contentHtml}</div></div>`;
+  }
+
   function renderFinalSubtitle(htmlContent, rawText, theme = 'default', options = {}) {
     if (theme === 'comicHeist') {
       return formatP5Dialogue(htmlContent, rawText, options.fontColor);
@@ -193,6 +234,12 @@ window.ImmerseTL = window.ImmerseTL || {};
       return formatMetaphorDialogue(htmlContent, rawText);
     } else if (theme === 'medieval') {
       return formatMedievalDialogue(htmlContent, rawText);
+    } else if (theme === 'vnClassic') {
+      return formatVnClassicDialogue(htmlContent, rawText);
+    } else if (theme === 'scifiTerminal') {
+      return formatScifiTerminalDialogue(htmlContent);
+    } else if (theme === 'mangaBubble') {
+      return formatMangaBubbleDialogue(htmlContent, rawText, options.fontColor);
     }
     return htmlContent;
   }

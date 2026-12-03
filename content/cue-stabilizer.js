@@ -6,8 +6,10 @@ if (typeof window === 'undefined') {
 window.ImmerseTL = window.ImmerseTL || {};
 
 (function (ITL) {
-  const NATURAL_PAUSE_MS = 700;
-  const MAX_BUILD_WAIT_MS = 1200;
+  const NATURAL_PAUSE_MS = 350;
+  const MAX_BUILD_WAIT_MS = 650;
+  const FAST_PUNCTUATION_MS = 120;
+  const TERMINAL_PUNCT_RE = /[.!?。！？…]$/;
 
   let currentCueId = 0;
   let currentVersion = 0;
@@ -68,11 +70,14 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function resetNaturalPauseTimer() {
     if (naturalPauseTimer) clearTimeout(naturalPauseTimer);
+    const delay = TERMINAL_PUNCT_RE.test((currentText || '').trim())
+      ? FAST_PUNCTUATION_MS
+      : NATURAL_PAUSE_MS;
     naturalPauseTimer = setTimeout(() => {
       if (!hasFinalized) {
         emit("STABLE");
       }
-    }, NATURAL_PAUSE_MS);
+    }, delay);
   }
 
   function emit(reason) {

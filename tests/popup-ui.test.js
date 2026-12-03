@@ -23,12 +23,12 @@ test('Popup UI Structure & Stage 1 Improvements', async (t) => {
 
     const badges = featuresMatch[0].match(/class="info-badge"/g) || [];
     const tooltips = featuresMatch[0].match(/class="info-tooltip\b[^"]*"/g) || [];
-    assert.strictEqual(badges.length, 9, 'All 9 feature toggles should have an info-badge (i) trigger');
-    assert.strictEqual(tooltips.length, 9, 'All 9 feature toggles should have a floating info-tooltip');
+    assert.strictEqual(badges.length, 10, 'All 10 feature toggles should have an info-badge (i) trigger');
+    assert.strictEqual(tooltips.length, 10, 'All 10 feature toggles should have a floating info-tooltip');
   });
 
   await t.test('CASE 2B: Bottom controls use .tooltip-up to prevent viewport clipping and CSS hides tooltips until hover/focus', () => {
-    for (const bottomHintKey of ['hintTranslateMode', 'hintAnimationLevel', 'hintEmotion', 'hintMangaSfx']) {
+    for (const bottomHintKey of ['hintTranslateMode', 'hintEmotion', 'hintMangaSfx']) {
       const regex = new RegExp(`class="[^"]*tooltip-up[^"]*"[^>]*data-i18n="${bottomHintKey}"`);
       assert.ok(regex.test(popupHtml), `${bottomHintKey} should use .tooltip-up so it pops upward without clipping`);
     }

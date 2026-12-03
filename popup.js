@@ -55,10 +55,126 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       });
     }
+    if (typeof refreshAllCustomSelects === 'function') {
+      refreshAllCustomSelects();
+    }
+  }
+
+  // --- CUSTOM CRIMSON-GLASS DROPDOWN ENHANCER ---
+  const customSelectControllers = [];
+  function refreshAllCustomSelects() {
+    customSelectControllers.forEach((ctrl) => ctrl.sync());
+  }
+
+  function initCustomSelects() {
+    if (typeof document.querySelectorAll !== 'function') return;
+    const selects = document.querySelectorAll('.select-wrapper > select');
+    if (!selects || selects.length === 0) return;
+
+    const closeAll = (exceptWrap = null) => {
+      customSelectControllers.forEach((ctrl) => {
+        if (ctrl.wrap !== exceptWrap) {
+          ctrl.wrap.classList.remove('open', 'open-up');
+          const grp = ctrl.wrap.closest ? ctrl.wrap.closest('.setting-group') : null;
+          if (grp) grp.classList.remove('has-open-select');
+        }
+      });
+    };
+
+    selects.forEach((select) => {
+      if (!select || select._itlEnhanced || !select.parentElement) return;
+      select._itlEnhanced = true;
+      select.classList.add('itl-native-select-hidden');
+
+      const wrap = document.createElement('div');
+      wrap.className = 'itl-cs-wrap';
+
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'itl-cs-trigger';
+
+      const labelSpan = document.createElement('span');
+      labelSpan.className = 'itl-cs-label';
+      trigger.appendChild(labelSpan);
+
+      const menu = document.createElement('div');
+      menu.className = 'itl-cs-menu';
+
+      const sync = () => {
+        menu.innerHTML = '';
+        const selectedOpt = select.options && select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+        labelSpan.textContent = selectedOpt ? selectedOpt.textContent : '';
+
+        const appendOptionBtn = (opt) => {
+          if (opt.hidden) return;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'itl-cs-option' + (opt.value === select.value ? ' is-selected' : '');
+          btn.textContent = opt.textContent;
+          btn.disabled = Boolean(opt.disabled);
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (select.value !== opt.value) {
+              select.value = opt.value;
+              select.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            wrap.classList.remove('open', 'open-up');
+            sync();
+          });
+          menu.appendChild(btn);
+        };
+
+        Array.from(select.children || []).forEach((node) => {
+          if (node.tagName === 'OPTGROUP') {
+            const grp = document.createElement('div');
+            grp.className = 'itl-cs-group-label';
+            grp.textContent = node.label || '';
+            menu.appendChild(grp);
+            Array.from(node.children || []).forEach((opt) => {
+              if (opt.tagName === 'OPTION') appendOptionBtn(opt);
+            });
+          } else if (node.tagName === 'OPTION') {
+            appendOptionBtn(node);
+          }
+        });
+      };
+
+      trigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = !wrap.classList.contains('open');
+        closeAll(willOpen ? wrap : null);
+        const parentGroup = wrap.closest ? wrap.closest('.setting-group') : null;
+        if (willOpen) {
+          sync();
+          const rect = trigger.getBoundingClientRect();
+          if (rect && rect.bottom > 360) wrap.classList.add('open-up');
+          else wrap.classList.remove('open-up');
+          wrap.classList.add('open');
+          if (parentGroup) parentGroup.classList.add('has-open-select');
+        } else {
+          wrap.classList.remove('open', 'open-up');
+          if (parentGroup) parentGroup.classList.remove('has-open-select');
+        }
+      });
+
+      select.addEventListener('change', sync);
+
+      wrap.appendChild(trigger);
+      wrap.appendChild(menu);
+      select.parentElement.appendChild(wrap);
+      customSelectControllers.push({ wrap, sync });
+      sync();
+    });
+
+    document.addEventListener('click', () => closeAll(null));
+    document.addEventListener('keydown', (e) => {
+      if (e && e.key === 'Escape') closeAll(null);
+    });
   }
 
   // Initial pass in default English before storage loads
   applyUiLanguage('en');
+  initCustomSelects();
 
   const PRESETS = (typeof window !== 'undefined' && window.ImmerseTL_Common) ? window.ImmerseTL_Common.PRESETS : {};
 
@@ -66,6 +182,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const presetDropdown = document.getElementById('presetDropdown');
   const myPresetsGroup = document.getElementById('myPresetsGroup');
   const savePresetBtn = document.getElementById('savePresetBtn');
+  const sharePresetBtn = document.getElementById('sharePresetBtn');
+  const importShareCodeBtn = document.getElementById('importShareCodeBtn');
   const renamePresetBtn = document.getElementById('renamePresetBtn');
   const deletePresetBtn = document.getElementById('deletePresetBtn');
   let customPresets = {};
@@ -97,6 +215,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const colorPreviewDot = document.getElementById('colorPreviewDot');
   const subtitleThemeSelect = document.getElementById('subtitleTheme');
   const animationLevelSelect = document.getElementById('animationLevel');
+  const fontFamilySelect = document.getElementById('fontFamily');
+  const customFontNameInput = document.getElementById('customFontName');
+  const fontWeightSlider = document.getElementById('fontWeight');
+  const fontWeightVal = document.getElementById('fontWeightVal');
+  const letterSpacingSlider = document.getElementById('letterSpacing');
+  const letterSpacingVal = document.getElementById('letterSpacingVal');
+  const textGradientSelect = document.getElementById('textGradient');
+  const speakerColorEnabledCheckbox = document.getElementById('speakerColorEnabled');
   const themePreview = document.getElementById('themePreview');
   const previewBgToggle = document.getElementById('previewBgToggle');
   let isPreviewLightBg = false;
@@ -119,6 +245,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const glossaryAddBtn = document.getElementById('glossaryAddBtn');
   const glossarySearchInput = document.getElementById('glossarySearchInput');
   const glossaryListEl = document.getElementById('glossaryList');
+  const glossaryShareBtn = document.getElementById('glossaryShareBtn');
   const glossaryExportBtn = document.getElementById('glossaryExportBtn');
   const glossaryImportBtn = document.getElementById('glossaryImportBtn');
   const glossaryImportFile = document.getElementById('glossaryImportFile');
@@ -171,6 +298,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   const useNativeTranslationCheckbox = document.getElementById('useNativeTranslation');
   const showHistoryCheckbox = document.getElementById('showHistory');
+  const showHoverToolbarCheckbox = document.getElementById('showHoverToolbar');
   const isFreeFloatingCheckbox = document.getElementById('isFreeFloating');
   const ambientGlowEnabledCheckbox = document.getElementById('ambientGlowEnabled');
   const wordGlowEnabledCheckbox = document.getElementById('wordGlowEnabled');
@@ -258,7 +386,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Reflect live bgOpacity & bgBlur on backdrop-based themes
-    const specialThemes = ['invisible', 'comicHeist', 'wuwa', 'metaphor', 'medieval'];
+    const specialThemes = ['invisible', 'comicHeist', 'wuwa', 'metaphor', 'medieval', 'vnClassic', 'scifiTerminal', 'mangaBubble'];
     if (!specialThemes.includes(themeName || 'default')) {
       const opacityVal = bgOpacity !== undefined ? bgOpacity : (bgOpacitySlider ? Number(bgOpacitySlider.value) : 60);
       const blurVal = bgBlur !== undefined ? bgBlur : (bgBlurSlider ? Number(bgBlurSlider.value) : 8);
@@ -342,9 +470,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const err = chrome.runtime && chrome.runtime.lastError;
                 if (err && tab.active && !hasAutoReloadedStaleTab && err.message && err.message.includes('Receiving end does not exist')) {
                   hasAutoReloadedStaleTab = true;
-                  if (chrome.tabs && typeof chrome.tabs.reload === 'function') {
-                    chrome.tabs.reload(tab.id);
-                  }
+                  showToast('↻ Refresh YouTube tab to reconnect');
                 }
               });
             }
@@ -425,6 +551,18 @@ document.addEventListener('DOMContentLoaded', () => {
     if (dualBlurTranslationCheckbox && s.dualBlurTranslation !== undefined) dualBlurTranslationCheckbox.checked = s.dualBlurTranslation === true;
     refreshDualOptionsUI();
     if (animationLevelSelect && s.animationLevel !== undefined) animationLevelSelect.value = s.animationLevel;
+    if (fontFamilySelect && s.fontFamily !== undefined) fontFamilySelect.value = s.fontFamily;
+    if (customFontNameInput) {
+      customFontNameInput.value = s.customFontName || '';
+      customFontNameInput.style.display = (fontFamilySelect && fontFamilySelect.value === 'custom') ? 'block' : 'none';
+    }
+    if (fontWeightSlider && s.fontWeight !== undefined) { fontWeightSlider.value = s.fontWeight; updateRangeFill(fontWeightSlider); }
+    if (fontWeightVal && s.fontWeight !== undefined) fontWeightVal.textContent = String(s.fontWeight);
+    if (letterSpacingSlider && s.letterSpacing !== undefined) { letterSpacingSlider.value = s.letterSpacing; updateRangeFill(letterSpacingSlider); }
+    if (letterSpacingVal && s.letterSpacing !== undefined) letterSpacingVal.textContent = `${s.letterSpacing}px`;
+    if (textGradientSelect && s.textGradient !== undefined) textGradientSelect.value = s.textGradient;
+    if (speakerColorEnabledCheckbox && s.speakerColorEnabled !== undefined) speakerColorEnabledCheckbox.checked = s.speakerColorEnabled !== false;
+    refreshAllCustomSelects();
 
     // Presets saved from the Invisible theme carry their Outline & Shadow; built-in presets keep the user's current FX
     Object.assign(invisibleFx, pickInvisibleFx(s));
@@ -457,8 +595,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (subtitleThemeSelect) subtitleThemeSelect.value = items.subtitleTheme;
     if (animationLevelSelect) animationLevelSelect.value = items.animationLevel || 'full';
+    if (fontFamilySelect) fontFamilySelect.value = items.fontFamily || 'default';
+    if (customFontNameInput) {
+      customFontNameInput.value = items.customFontName || '';
+      customFontNameInput.style.display = (items.fontFamily === 'custom') ? 'block' : 'none';
+    }
+    if (fontWeightSlider) { fontWeightSlider.value = items.fontWeight || 600; updateRangeFill(fontWeightSlider); }
+    if (fontWeightVal) fontWeightVal.textContent = String(items.fontWeight || 600);
+    if (letterSpacingSlider) { letterSpacingSlider.value = items.letterSpacing || 0; updateRangeFill(letterSpacingSlider); }
+    if (letterSpacingVal) letterSpacingVal.textContent = `${items.letterSpacing || 0}px`;
+    if (textGradientSelect) textGradientSelect.value = items.textGradient || 'none';
+    if (speakerColorEnabledCheckbox) speakerColorEnabledCheckbox.checked = items.speakerColorEnabled !== false;
     const targetLangEl = document.getElementById('target-lang');
-    if (targetLangEl) targetLangEl.value = items.targetLang || 'id';
+    if (targetLangEl) {
+      targetLangEl.value = (items.useNativeTranslation === true)
+        ? 'match-yt'
+        : (items.targetLang || 'id');
+    }
     const translateModeEl = document.getElementById('translate-mode');
     if (translateModeEl) translateModeEl.value = items.translateMode || 'default';
     if (dualTopTrackSelect) dualTopTrackSelect.value = items.dualTopTrack || 'auto';
@@ -477,6 +630,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updatePausedBannerUI(subEnabled);
     if (useNativeTranslationCheckbox) useNativeTranslationCheckbox.checked = items.useNativeTranslation === true;
     if (showHistoryCheckbox) showHistoryCheckbox.checked = items.showHistory === true;
+    if (showHoverToolbarCheckbox) showHoverToolbarCheckbox.checked = items.showHoverToolbar !== false;
     if (isFreeFloatingCheckbox) isFreeFloatingCheckbox.checked = items.isFreeFloating === true;
     if (ambientGlowEnabledCheckbox) ambientGlowEnabledCheckbox.checked = items.ambientGlowEnabled === true;
     if (wordGlowEnabledCheckbox) wordGlowEnabledCheckbox.checked = items.wordGlowEnabled !== false;
@@ -488,6 +642,7 @@ document.addEventListener('DOMContentLoaded', () => {
     invisibleFx = pickInvisibleFx(items);
     updateThemePreview(items.subtitleTheme, items.fontColor, items.bgOpacity, items.bgBlur);
     updatePresetUI(items.activePreset);
+    refreshAllCustomSelects();
   }
 
   // Load initial settings
@@ -614,6 +769,12 @@ document.addEventListener('DOMContentLoaded', () => {
             dualSwapOrder: dualSwapOrderCheckbox ? dualSwapOrderCheckbox.checked : false,
             dualBlurTranslation: dualBlurTranslationCheckbox ? dualBlurTranslationCheckbox.checked : false,
             animationLevel: animationLevelSelect ? animationLevelSelect.value : 'full',
+            fontFamily: fontFamilySelect ? fontFamilySelect.value : 'default',
+            customFontName: customFontNameInput ? customFontNameInput.value.trim() : '',
+            fontWeight: fontWeightSlider ? parseInt(fontWeightSlider.value, 10) : 600,
+            letterSpacing: letterSpacingSlider ? parseInt(letterSpacingSlider.value, 10) : 0,
+            textGradient: textGradientSelect ? textGradientSelect.value : 'none',
+            speakerColorEnabled: speakerColorEnabledCheckbox ? speakerColorEnabledCheckbox.checked : true,
             isSubtitleOverlayEnabled: enableSubtitleCheckbox.checked
           }
         };
@@ -627,6 +788,84 @@ document.addEventListener('DOMContentLoaded', () => {
           applyPreset(key);
         });
       });
+    });
+  }
+
+  if (sharePresetBtn) {
+    sharePresetBtn.addEventListener('click', () => {
+      if (!commonApi || typeof commonApi.encodeShareCode !== 'function') return;
+      const presetKey = presetDropdown ? presetDropdown.value : 'custom';
+      const existing = customPresets[presetKey] || (PRESETS && PRESETS[presetKey]);
+      const payload = existing
+        ? { name: existing.name || presetKey, icon: existing.icon || '✨', settings: existing.settings || {} }
+        : {
+            name: 'Shared Style',
+            icon: '✨',
+            settings: {
+              subtitleTheme: subtitleThemeSelect ? subtitleThemeSelect.value : 'default',
+              fontColor: (fontColorSelect && fontColorSelect.value === 'custom' && customColorPicker) ? customColorPicker.value : (fontColorSelect ? fontColorSelect.value : '#ffffff'),
+              bgOpacity: bgOpacitySlider ? parseInt(bgOpacitySlider.value, 10) : 60,
+              bgBlur: bgBlurSlider ? parseInt(bgBlurSlider.value, 10) : 8,
+              translateMode: translateModeSelect ? translateModeSelect.value : 'default',
+              dualTopTrack: dualTopTrackSelect ? dualTopTrackSelect.value : 'auto',
+              dualSwapOrder: dualSwapOrderCheckbox ? dualSwapOrderCheckbox.checked : false,
+              dualBlurTranslation: dualBlurTranslationCheckbox ? dualBlurTranslationCheckbox.checked : false,
+              animationLevel: animationLevelSelect ? animationLevelSelect.value : 'full',
+              fontFamily: fontFamilySelect ? fontFamilySelect.value : 'default',
+              customFontName: customFontNameInput ? customFontNameInput.value.trim() : '',
+              fontWeight: fontWeightSlider ? parseInt(fontWeightSlider.value, 10) : 600,
+              letterSpacing: letterSpacingSlider ? parseInt(letterSpacingSlider.value, 10) : 0,
+              textGradient: textGradientSelect ? textGradientSelect.value : 'none',
+              speakerColorEnabled: speakerColorEnabledCheckbox ? speakerColorEnabledCheckbox.checked : true
+            }
+          };
+      const code = commonApi.encodeShareCode('preset', payload);
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(code).catch(() => {});
+      }
+      showToast('✓ ' + (tr('msgCodeCopied') || 'Share code copied!'));
+    });
+  }
+
+  if (importShareCodeBtn) {
+    importShareCodeBtn.addEventListener('click', () => {
+      showCustomModal({
+        type: 'prompt',
+        message: tr('promptImportCode') || 'Paste an ImmerseTL Share Code (ITL2-P:... or ITL2-G:...):'
+      }, (rawCode) => {
+        if (!rawCode || !rawCode.trim() || !commonApi || typeof commonApi.decodeShareCode !== 'function') return;
+        const decoded = commonApi.decodeShareCode(rawCode);
+        if (!decoded.ok) {
+          showCustomModal({ type: 'alert', message: tr('msgCodeInvalid') || 'Invalid ImmerseTL share code.' }, () => {});
+          return;
+        }
+        if (decoded.kind === 'preset') {
+          const key = 'custom_' + Date.now();
+          customPresets[key] = { key, name: decoded.name, icon: decoded.icon, settings: decoded.settings };
+          chrome.storage.local.set({ customPresets }, () => {
+            populateCustomPresetsUI();
+            applyPreset(key);
+            showToast('✓ ' + (tr('msgPresetCodeImported') || 'Preset imported & applied!'));
+          });
+        } else if (decoded.kind === 'glossary') {
+          customGlossaryList = (typeof commonApi.mergeGlossaryEntries === 'function')
+            ? commonApi.mergeGlossaryEntries(customGlossaryList, decoded.entries)
+            : decoded.entries;
+          saveGlossaryList();
+          showToast('✓ ' + (tr('msgGlossaryCodeImported') || 'Glossary merged from code!'));
+        }
+      });
+    });
+  }
+
+  if (glossaryShareBtn) {
+    glossaryShareBtn.addEventListener('click', () => {
+      if (!commonApi || typeof commonApi.encodeShareCode !== 'function') return;
+      const code = commonApi.encodeShareCode('glossary', customGlossaryList);
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(code).catch(() => {});
+      }
+      showToast('✓ ' + (tr('msgCodeCopied') || 'Share code copied!'));
     });
   }
 
@@ -794,6 +1033,17 @@ document.addEventListener('DOMContentLoaded', () => {
         payload.translateMode = 'default';
         refreshDualOptionsUI();
       }
+      if (targetLangSelect) {
+        if (checked) {
+          targetLangSelect.value = 'match-yt';
+          refreshAllCustomSelects();
+        } else {
+          chrome.storage.local.get({ targetLang: 'id' }, (res) => {
+            targetLangSelect.value = (res && res.targetLang) ? res.targetLang : 'id';
+            refreshAllCustomSelects();
+          });
+        }
+      }
       chrome.storage.local.set(payload);
       notifyActiveTab(payload);
     });
@@ -813,6 +1063,14 @@ document.addEventListener('DOMContentLoaded', () => {
       const checked = e.target.checked;
       chrome.storage.local.set({ showHistory: checked });
       notifyActiveTab({ showHistory: checked });
+    });
+  }
+
+  if (showHoverToolbarCheckbox) {
+    showHoverToolbarCheckbox.addEventListener('change', (e) => {
+      const checked = e.target.checked;
+      chrome.storage.local.set({ showHoverToolbar: checked });
+      notifyActiveTab({ showHoverToolbar: checked });
     });
   }
 
@@ -868,11 +1126,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (targetLangSelect) {
     targetLangSelect.addEventListener('change', (e) => {
-      // Selecting a target translation language automatically ensures Bypass Google is OFF
-      const payload = { targetLang: e.target.value, useNativeTranslation: false };
-      if (useNativeTranslationCheckbox) useNativeTranslationCheckbox.checked = false;
-      chrome.storage.local.set(payload);
-      notifyActiveTab(payload);
+      const val = e.target.value;
+      if (val === 'match-yt') {
+        const payload = { useNativeTranslation: true, translateMode: 'default' };
+        if (useNativeTranslationCheckbox) useNativeTranslationCheckbox.checked = true;
+        if (translateModeSelect) translateModeSelect.value = 'default';
+        refreshDualOptionsUI();
+        refreshAllCustomSelects();
+        chrome.storage.local.set(payload);
+        notifyActiveTab(payload);
+      } else {
+        // Selecting a target translation language automatically ensures Bypass Google is OFF
+        const payload = { targetLang: val, useNativeTranslation: false };
+        if (useNativeTranslationCheckbox) useNativeTranslationCheckbox.checked = false;
+        chrome.storage.local.set(payload);
+        notifyActiveTab(payload);
+      }
     });
   }
 
@@ -881,9 +1150,22 @@ document.addEventListener('DOMContentLoaded', () => {
       const mode = e.target.value;
       const payload = { translateMode: mode };
       // Selecting Dual (Romaji + Translation) automatically disables Bypass Google in 1 click
+      // and restores Target Language from 'match-yt' back to the stored real language.
       if (mode === 'dual') {
         payload.useNativeTranslation = false;
         if (useNativeTranslationCheckbox) useNativeTranslationCheckbox.checked = false;
+        if (targetLangSelect && targetLangSelect.value === 'match-yt') {
+          chrome.storage.local.get({ targetLang: 'id' }, (res) => {
+            const realLang = (res && res.targetLang && res.targetLang !== 'match-yt') ? res.targetLang : 'id';
+            targetLangSelect.value = realLang;
+            payload.targetLang = realLang;
+            refreshDualOptionsUI();
+            refreshAllCustomSelects();
+            chrome.storage.local.set(payload);
+            notifyActiveTab(payload);
+          });
+          return;
+        }
       }
       refreshDualOptionsUI();
       chrome.storage.local.set(payload);
@@ -1083,6 +1365,100 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // --- TYPOGRAPHY STUDIO, TEXT GRADIENT & SPEAKER COLOR ---
+  if (fontFamilySelect) {
+    fontFamilySelect.addEventListener('change', (e) => {
+      const val = e.target.value;
+      if (customFontNameInput) customFontNameInput.style.display = (val === 'custom') ? 'block' : 'none';
+      markAsCustomPreset();
+      chrome.storage.local.set({ fontFamily: val });
+      notifyActiveTab({ fontFamily: val });
+    });
+  }
+  if (customFontNameInput) {
+    customFontNameInput.addEventListener('change', (e) => {
+      const clean = (commonApi && typeof commonApi.sanitizeCustomFontName === 'function')
+        ? commonApi.sanitizeCustomFontName(e.target.value)
+        : e.target.value.trim();
+      e.target.value = clean;
+      chrome.storage.local.set({ customFontName: clean });
+      notifyActiveTab({ customFontName: clean });
+    });
+  }
+  if (fontWeightSlider) {
+    fontWeightSlider.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      updateRangeFill(fontWeightSlider);
+      if (fontWeightVal) fontWeightVal.textContent = String(val);
+      chrome.storage.local.set({ fontWeight: val });
+      notifyActiveTab({ fontWeight: val });
+    });
+  }
+  if (letterSpacingSlider) {
+    letterSpacingSlider.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      updateRangeFill(letterSpacingSlider);
+      if (letterSpacingVal) letterSpacingVal.textContent = `${val}px`;
+      chrome.storage.local.set({ letterSpacing: val });
+      notifyActiveTab({ letterSpacing: val });
+    });
+  }
+  if (textGradientSelect) {
+    textGradientSelect.addEventListener('change', (e) => {
+      const val = e.target.value;
+      markAsCustomPreset();
+      chrome.storage.local.set({ textGradient: val });
+      notifyActiveTab({ textGradient: val });
+    });
+  }
+  if (speakerColorEnabledCheckbox) {
+    speakerColorEnabledCheckbox.addEventListener('change', (e) => {
+      const checked = e.target.checked;
+      chrome.storage.local.set({ speakerColorEnabled: checked });
+      notifyActiveTab({ speakerColorEnabled: checked });
+    });
+  }
+
+  const collapsedCardsCfg = [
+    ['ifxCollapseBtn', 'invisibleFxGroup'],
+    ['typoCollapseBtn', 'typographyGroup']
+  ];
+
+  function applyCollapsedCardsState(map) {
+    const state = (map && typeof map === 'object') ? map : {};
+    collapsedCardsCfg.forEach(([, groupId]) => {
+      const grp = document.getElementById(groupId);
+      if (grp && grp.classList) {
+        if (state[groupId]) grp.classList.add('is-collapsed');
+        else grp.classList.remove('is-collapsed');
+      }
+    });
+  }
+
+  try {
+    chrome.storage.local.get({ collapsedCards: {} }, (res) => {
+      if (res && res.collapsedCards) applyCollapsedCardsState(res.collapsedCards);
+    });
+  } catch (e) {}
+
+  collapsedCardsCfg.forEach(([btnId, groupId]) => {
+    const btn = document.getElementById(btnId);
+    const grp = document.getElementById(groupId);
+    if (btn && grp && grp.classList) {
+      btn.addEventListener('click', () => {
+        const nextCollapsed = !grp.classList.contains('is-collapsed');
+        if (nextCollapsed) grp.classList.add('is-collapsed');
+        else grp.classList.remove('is-collapsed');
+        try {
+          chrome.storage.local.get({ collapsedCards: {} }, (res) => {
+            const nextMap = Object.assign({}, (res && res.collapsedCards) || {}, { [groupId]: nextCollapsed });
+            chrome.storage.local.set({ collapsedCards: nextMap });
+          });
+        } catch (e) {}
+      });
+    }
+  });
+
   // --- ACTION BUTTONS ---
   if (openShortcutsBtn) {
     openShortcutsBtn.addEventListener('click', () => {
@@ -1092,7 +1468,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (resetPosBtn) {
     resetPosBtn.addEventListener('click', () => {
-      chrome.storage.local.set({ dragX: 0, dragY: 0, historyDragX: 0, historyDragY: 0 }, () => {
+      chrome.storage.local.set({ dragX: 0, dragY: 0, shortsDragX: 0, shortsDragY: 0, historyDragX: 0, historyDragY: 0 }, () => {
         notifyActiveTab({ resetPos: true });
         resetPosBtn.textContent = tr('btnResetPosDone') || 'Position Reset!';
         setTimeout(() => {
@@ -1232,7 +1608,9 @@ document.addEventListener('DOMContentLoaded', () => {
         dualTopTrack: dualTopTrackSelect ? dualTopTrackSelect.value : 'auto',
         dualSwapOrder: dualSwapOrderCheckbox ? dualSwapOrderCheckbox.checked : false,
         dualBlurTranslation: dualBlurTranslationCheckbox ? dualBlurTranslationCheckbox.checked : false,
-        targetLang: targetLangSelect ? targetLangSelect.value : 'id',
+        targetLang: (targetLangSelect && targetLangSelect.value && targetLangSelect.value !== 'match-yt')
+          ? targetLangSelect.value
+          : 'id',
         useNativeTranslation: useNativeTranslationCheckbox ? useNativeTranslationCheckbox.checked : false,
         fontColor: (fontColorSelect && fontColorSelect.value === 'custom' && customColorPicker)
           ? customColorPicker.value

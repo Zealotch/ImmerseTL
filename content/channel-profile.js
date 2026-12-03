@@ -34,6 +34,8 @@ window.ImmerseTL = window.ImmerseTL || {};
       '#owner ytd-channel-name a',
       'ytd-video-owner-renderer a[href^="/@"]',
       'ytd-video-owner-renderer a[href^="/channel/"]',
+      'ytd-reel-video-renderer[is-active] a[href^="/@"]',
+      'ytd-reel-video-renderer[is-active] a[href^="/channel/"]',
       'ytd-reel-player-header-renderer a[href^="/@"]',
       'ytd-channel-name a[href^="/@"]',
       'ytd-channel-name a[href^="/channel/"]'

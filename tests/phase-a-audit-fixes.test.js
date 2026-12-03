@@ -393,7 +393,7 @@ test('Phase A Comprehensive Audit Fixes', async (t) => {
     await ITL.overlay.updateCustomSubtitle('[Anya]: Waku waku!', true, true, false);
     const html = ITL.overlay.currentTextElement.innerHTML;
 
-    assert.ok(html.includes('<div class="itl-medieval-speaker">Anya</div>'), 'Medieval speaker badge extracted');
+    assert.match(html, /<div class="itl-medieval-speaker"[^>]*>Anya<\/div>/, 'Medieval speaker badge extracted');
     assert.ok(!html.includes('[Anya]'), 'Duplicate [Anya] prefix stripped from inner dialogue HTML');
     assert.ok(html.includes('#2c1e16'), 'Default #ffffff auto-contrasts to #2c1e16 dark ink on light parchment');
 

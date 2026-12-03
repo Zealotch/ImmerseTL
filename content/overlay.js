@@ -73,13 +73,35 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
   }
 
+  function isOverlayInShortsMode() {
+    return Boolean(overlayElement && overlayElement.classList && overlayElement.classList.contains('itl-shorts-mode'));
+  }
+
+  function getActiveFontSize(s) {
+    const cfg = s || ITL.settings || {};
+    if (isOverlayInShortsMode()) {
+      return typeof cfg.shortsFontSize === 'number' ? cfg.shortsFontSize : 18;
+    }
+    return typeof cfg.fontSize === 'number' ? cfg.fontSize : 28;
+  }
+
+  function getActiveTranslateMode(s) {
+    const cfg = s || ITL.settings || {};
+    if (isOverlayInShortsMode() && (cfg.shortsTranslateMode === 'default' || cfg.shortsTranslateMode === 'dual')) {
+      return cfg.shortsTranslateMode;
+    }
+    return cfg.translateMode || 'default';
+  }
+
   function syncMiniToolbar() {
     const s = ITL.settings || {};
     const limits = getFontLimits();
-    const rawSize = typeof s.fontSize === 'number' ? s.fontSize : 28;
+    const rawSize = getActiveFontSize(s);
     const fontSize = Math.min(Math.max(rawSize, limits.min), limits.max);
-    const isDual = (s.translateMode === 'dual' && !s.useNativeTranslation);
-    const isLocked = Boolean(s.isPositionLocked);
+    const activeMode = getActiveTranslateMode(s);
+    const isDual = (activeMode === 'dual' && !s.useNativeTranslation);
+    const inShortsMode = isOverlayInShortsMode();
+    const isLocked = inShortsMode ? Boolean(s.isShortsPositionLocked) : Boolean(s.isPositionLocked);
 
     if (overlayElement) {
       if (isLocked) {
@@ -90,6 +112,11 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
 
     if (!miniToolbarEl) return;
+
+    const toolbarEnabled = s.showHoverToolbar !== false;
+    if (miniToolbarEl.style) {
+      miniToolbarEl.style.display = toolbarEnabled ? '' : 'none';
+    }
 
     if (tbFontValEl) {
       tbFontValEl.textContent = `${fontSize}px`;
@@ -171,10 +198,12 @@ window.ImmerseTL = window.ImmerseTL || {};
             if (e && typeof e.preventDefault === 'function') e.preventDefault();
             if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
             const limits = getFontLimits();
-            const cur = (ITL.settings && typeof ITL.settings.fontSize === 'number') ? ITL.settings.fontSize : 28;
+            const inShorts = isOverlayInShortsMode();
+            const cur = getActiveFontSize();
             const next = Math.max(limits.min, cur - FONT_STEP_PX);
             if (next !== cur) {
-              persistToolbarPatch({ fontSize: next, activePreset: 'custom' });
+              const patch = inShorts ? { shortsFontSize: next } : { fontSize: next, activePreset: 'custom' };
+              persistToolbarPatch(patch);
               updateControlsAvoidance();
             }
           });
@@ -192,10 +221,12 @@ window.ImmerseTL = window.ImmerseTL || {};
             if (e && typeof e.preventDefault === 'function') e.preventDefault();
             if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
             const limits = getFontLimits();
-            const cur = (ITL.settings && typeof ITL.settings.fontSize === 'number') ? ITL.settings.fontSize : 28;
+            const inShorts = isOverlayInShortsMode();
+            const cur = getActiveFontSize();
             const next = Math.min(limits.max, cur + FONT_STEP_PX);
             if (next !== cur) {
-              persistToolbarPatch({ fontSize: next, activePreset: 'custom' });
+              const patch = inShorts ? { shortsFontSize: next } : { fontSize: next, activePreset: 'custom' };
+              persistToolbarPatch(patch);
               updateControlsAvoidance();
             }
           });
@@ -211,11 +242,27 @@ window.ImmerseTL = window.ImmerseTL || {};
           tbBtnMode.addEventListener('click', (e) => {
             if (e && typeof e.preventDefault === 'function') e.preventDefault();
             if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-            const curIsDual = Boolean(ITL.settings && ITL.settings.translateMode === 'dual' && !ITL.settings.useNativeTranslation);
+            const inShorts = isOverlayInShortsMode();
+            const curIsDual = Boolean(getActiveTranslateMode() === 'dual' && !(ITL.settings && ITL.settings.useNativeTranslation));
             if (curIsDual) {
-              persistToolbarPatch({ translateMode: 'default', activePreset: 'custom' });
+              persistToolbarPatch(inShorts ? { shortsTranslateMode: 'default' } : { translateMode: 'default', activePreset: 'custom' });
             } else {
-              persistToolbarPatch({ translateMode: 'dual', useNativeTranslation: false, activePreset: 'custom' });
+              const needsFreshRomaji = Boolean(
+                currentText &&
+                (!lastTransData || (ITL.settings && ITL.settings.dualTopTrack !== 'original' && !lastTransData.romaji))
+              );
+              if (needsFreshRomaji) {
+                lastTransData = null;
+                if (ITL.translator && typeof ITL.translator.clearCache === 'function') {
+                  ITL.translator.clearCache();
+                }
+              }
+              persistToolbarPatch(inShorts
+                ? { shortsTranslateMode: 'dual', useNativeTranslation: false }
+                : { translateMode: 'dual', useNativeTranslation: false, activePreset: 'custom' });
+              if (needsFreshRomaji && currentText) {
+                updateCustomSubtitle(currentText, true, false, false);
+              }
             }
             updateControlsAvoidance();
           });
@@ -231,8 +278,14 @@ window.ImmerseTL = window.ImmerseTL || {};
           tbBtnLock.addEventListener('click', (e) => {
             if (e && typeof e.preventDefault === 'function') e.preventDefault();
             if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-            const nextLocked = !(ITL.settings && ITL.settings.isPositionLocked);
-            persistToolbarPatch({ isPositionLocked: nextLocked });
+            const inShortsMode = Boolean(overlayElement && overlayElement.classList && overlayElement.classList.contains('itl-shorts-mode'));
+            if (inShortsMode) {
+              const nextLocked = !(ITL.settings && ITL.settings.isShortsPositionLocked);
+              persistToolbarPatch({ isShortsPositionLocked: nextLocked });
+            } else {
+              const nextLocked = !(ITL.settings && ITL.settings.isPositionLocked);
+              persistToolbarPatch({ isPositionLocked: nextLocked });
+            }
           });
         }
 
@@ -277,9 +330,21 @@ window.ImmerseTL = window.ImmerseTL || {};
     return -Math.ceil(baseOverlayBottom - safeBottom);
   }
 
+  let observedControlsPlayer = null;
+
+  function resolveControlsPlayer() {
+    const container = getTargetContainer();
+    if (container && container !== document.body) return container;
+    return (document.querySelector && (document.querySelector('.html5-video-player') || document.querySelector('#movie_player'))) || null;
+  }
+
   function updateControlsAvoidance() {
     if (!overlayElement || typeof document === 'undefined') return;
-    const player = document.querySelector('.html5-video-player') || document.querySelector('#movie_player');
+    if (overlayElement.classList && overlayElement.classList.contains('itl-shorts-mode')) {
+      overlayElement.style.setProperty('--controls-offset-y', '0px');
+      return;
+    }
+    const player = resolveControlsPlayer();
     if (!player || typeof player.getBoundingClientRect !== 'function' || typeof overlayElement.getBoundingClientRect !== 'function') {
       overlayElement.style.setProperty('--controls-offset-y', '0px');
       return;
@@ -309,10 +374,16 @@ window.ImmerseTL = window.ImmerseTL || {};
   }
 
   function attachControlsObserver() {
-    if (controlsObserver || typeof MutationObserver === 'undefined' || typeof document === 'undefined') return;
-    const player = document.querySelector('.html5-video-player') || document.querySelector('#movie_player');
+    if (typeof MutationObserver === 'undefined' || typeof document === 'undefined') return;
+    const player = resolveControlsPlayer();
     if (!player) return;
-
+    if (controlsObserver && observedControlsPlayer === player) return;
+    if (controlsObserver) {
+      controlsObserver.disconnect();
+      controlsObserver = null;
+      observedControlsPlayer = null;
+    }
+    observedControlsPlayer = player;
     controlsObserver = new MutationObserver(() => {
       updateControlsAvoidance();
     });
@@ -487,13 +558,14 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
 
     const s = ITL.settings || {};
-    const fontSize = s.fontSize || 28;
+    const fontSize = getActiveFontSize(s);
     const bgOpacity = (s.bgOpacity !== undefined ? s.bgOpacity : 60) / 100;
     const bgBlur = s.bgBlur !== undefined ? s.bgBlur : 8;
     const fontColor = s.fontColor || '#ffffff';
     const subtitleTheme = s.subtitleTheme || 'default';
-    const effectiveFontColor = (subtitleTheme === 'medieval' && fontColor.toLowerCase() === '#ffffff')
-      ? '#2c1e16'
+    const isLightParchmentTheme = subtitleTheme === 'medieval' || subtitleTheme === 'mangaBubble';
+    const effectiveFontColor = (isLightParchmentTheme && fontColor.toLowerCase() === '#ffffff')
+      ? (subtitleTheme === 'mangaBubble' ? '#111111' : '#2c1e16')
       : fontColor;
     const animationLevel = s.animationLevel || 'full';
 
@@ -512,6 +584,26 @@ window.ImmerseTL = window.ImmerseTL || {};
         overlayElement.style.setProperty('--itl-invis-stroke-color', fx.strokeColor);
       }
 
+      // Typography Studio & Text Gradient
+      if (common && typeof common.resolveFontFamilyStack === 'function') {
+        overlayElement.style.setProperty('--itl-font-family', common.resolveFontFamilyStack(s.fontFamily || 'default', s.customFontName || ''));
+      }
+      overlayElement.style.setProperty('--itl-font-weight', String(s.fontWeight || 600));
+      overlayElement.style.setProperty('--itl-letter-spacing', `${s.letterSpacing || 0}px`);
+
+      const gradCss = (common && common.TEXT_GRADIENTS && s.textGradient && common.TEXT_GRADIENTS[s.textGradient])
+        ? common.TEXT_GRADIENTS[s.textGradient]
+        : '';
+      if (gradCss) {
+        overlayElement.style.setProperty('--itl-text-gradient', gradCss);
+        overlayElement.classList.add('itl-text-gradient');
+      } else {
+        if (typeof overlayElement.style.removeProperty === 'function') {
+          overlayElement.style.removeProperty('--itl-text-gradient');
+        }
+        overlayElement.classList.remove('itl-text-gradient');
+      }
+
       // Set animation level class on overlay wrapper
       overlayElement.classList.remove('anim-level-full', 'anim-level-subtle', 'anim-level-slide-up', 'anim-level-expand', 'anim-level-slice', 'anim-level-bounce', 'anim-level-burn', 'anim-level-ripple', 'anim-level-flip', 'anim-level-off');
       overlayElement.classList.add('anim-level-' + animationLevel);
@@ -522,7 +614,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         overlayElement.classList.remove('word-glow-active');
       }
 
-      if (s.translateMode === 'dual' && s.dualBlurTranslation === true && !s.useNativeTranslation) {
+      if (getActiveTranslateMode(s) === 'dual' && s.dualBlurTranslation === true && !s.useNativeTranslation) {
         overlayElement.classList.add('itl-dual-blur-translation');
       } else {
         overlayElement.classList.remove('itl-dual-blur-translation');
@@ -554,9 +646,107 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
   }
 
+  function isElementVisible(el) {
+    if (!el || !el.isConnected) return false;
+    if (typeof el.offsetWidth === 'number' && typeof el.offsetHeight === 'number') {
+      return el.offsetWidth > 0 && el.offsetHeight > 0;
+    }
+    return true;
+  }
+
+  function isShortsPage() {
+    try {
+      return typeof location !== 'undefined' && typeof location.pathname === 'string' && location.pathname.startsWith('/shorts/');
+    } catch (e) {
+      return false;
+    }
+  }
+
   function getTargetContainer() {
     const isFree = ITL.settings ? (ITL.settings.isFreeFloating === true) : false;
-    return isFree ? document.body : (document.querySelector('.html5-video-player') || document.querySelector('#movie_player') || document.body);
+    const fsEl = (typeof document !== 'undefined' && document.fullscreenElement) ? document.fullscreenElement : null;
+
+    // 0. Fullscreen top-layer guarantee: Chrome ONLY renders descendants of document.fullscreenElement
+    if (fsEl && fsEl.isConnected !== false) {
+      if (isFree) return fsEl;
+      if (typeof fsEl.matches === 'function' && fsEl.matches('.html5-video-player, #movie_player, #shorts-player')) {
+        return fsEl;
+      }
+      if (typeof fsEl.querySelector === 'function') {
+        const fsPlayer = fsEl.querySelector('#movie_player, #shorts-player, .html5-video-player');
+        if (isElementVisible(fsPlayer)) return fsPlayer;
+      }
+      return fsEl;
+    }
+
+    if (isFree) return document.body;
+
+    // 1. Exact player element that owns the currently active caption stream (Watch, Shorts, Inline Preview, or Miniplayer)
+    const captionOwner = ITL.captionSource && ITL.captionSource.activePlayerElement;
+    if (isElementVisible(captionOwner)) return captionOwner;
+
+    // 2. YouTube Shorts active reel player (iterate all matches to skip hidden inactive reels)
+    if (isShortsPage() && document.querySelectorAll) {
+      const shortsCandidates = document.querySelectorAll('ytd-reel-video-renderer[is-active] #shorts-player, ytd-reel-video-renderer[is-active] .html5-video-player, #shorts-player');
+      for (const el of shortsCandidates) {
+        if (isElementVisible(el)) return el;
+      }
+    }
+
+    // 3. Fallback player detection
+    const isWatchPage = (typeof location !== 'undefined' && typeof location.pathname === 'string' && location.pathname.startsWith('/watch'));
+    if (!isWatchPage) {
+      const inlinePreview = document.getElementById ? document.getElementById('inline-preview-player') : null;
+      if (isElementVisible(inlinePreview)) return inlinePreview;
+    }
+
+    const miniplayer = document.querySelector ? document.querySelector('.html5-video-player.ytp-miniplayer-active, .ytp-miniplayer-active') : null;
+    if (isElementVisible(miniplayer)) return miniplayer;
+
+    const moviePlayer = document.querySelector ? document.querySelector('#movie_player') : null;
+    if (isElementVisible(moviePlayer)) return moviePlayer;
+
+    const anyPlayer = document.querySelector ? document.querySelector('.html5-video-player') : null;
+    return anyPlayer || document.body;
+  }
+
+  let compactResizeObserver = null;
+  let observedCompactContainer = null;
+
+  function syncCompactPlayerState(container) {
+    if (!overlayElement || !overlayElement.classList) return;
+    const isFree = ITL.settings ? (ITL.settings.isFreeFloating === true) : false;
+    const isShorts = !isFree && (isShortsPage() || (container && container.id === 'shorts-player'));
+    if (isShorts) overlayElement.classList.add('itl-shorts-mode');
+    else overlayElement.classList.remove('itl-shorts-mode');
+
+    const width = (container && typeof container.offsetWidth === 'number') ? container.offsetWidth : 0;
+    const isCompact = !isFree && !isShorts && container && container !== document.body && width > 0 && width < 520;
+    if (isCompact) overlayElement.classList.add('itl-compact-player');
+    else overlayElement.classList.remove('itl-compact-player');
+
+    if (ITL.settings && overlayElement.style && typeof overlayElement.style.setProperty === 'function') {
+      const dx = isShorts ? (ITL.settings.shortsDragX || 0) : (ITL.settings.dragX || 0);
+      const dy = isShorts ? (ITL.settings.shortsDragY || 0) : (ITL.settings.dragY || 0);
+      overlayElement.style.setProperty('--drag-x', dx + 'px');
+      overlayElement.style.setProperty('--drag-y', dy + 'px');
+      overlayElement.style.setProperty('--font-size', getActiveFontSize() + 'px');
+    }
+    syncMiniToolbar();
+  }
+
+  function observeCompactContainer(container) {
+    if (typeof ResizeObserver !== 'function' || !container || container === document.body) return;
+    if (observedCompactContainer === container) return;
+    if (compactResizeObserver) {
+      compactResizeObserver.disconnect();
+      compactResizeObserver = null;
+    }
+    observedCompactContainer = container;
+    compactResizeObserver = new ResizeObserver(() => {
+      syncCompactPlayerState(container);
+    });
+    compactResizeObserver.observe(container);
   }
 
   function updatePositioningMode() {
@@ -567,6 +757,9 @@ window.ImmerseTL = window.ImmerseTL || {};
       }
       const isFree = ITL.settings ? (ITL.settings.isFreeFloating === true) : false;
       overlayElement.style.position = isFree ? 'fixed' : 'absolute';
+      syncCompactPlayerState(container);
+      observeCompactContainer(container);
+      attachControlsObserver();
     }
   }
 
@@ -640,8 +833,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
 
     if (ITL.settings && overlayElement && overlayElement.style && typeof overlayElement.style.setProperty === 'function') {
-      overlayElement.style.setProperty('--drag-x', (ITL.settings.dragX || 0) + 'px');
-      overlayElement.style.setProperty('--drag-y', (ITL.settings.dragY || 0) + 'px');
+      const inShorts = isShortsPage();
+      overlayElement.style.setProperty('--drag-x', ((inShorts ? ITL.settings.shortsDragX : ITL.settings.dragX) || 0) + 'px');
+      overlayElement.style.setProperty('--drag-y', ((inShorts ? ITL.settings.shortsDragY : ITL.settings.dragY) || 0) + 'px');
     }
     syncMiniToolbar();
 
@@ -661,6 +855,18 @@ window.ImmerseTL = window.ImmerseTL || {};
   }
 
   function markCaptionVisible() {
+    if (clearTimeoutId) {
+      clearTimeout(clearTimeoutId);
+      clearTimeoutId = null;
+    }
+    if (ITL.overlay && ITL.overlay.hideGraceTimeoutId) {
+      clearTimeout(ITL.overlay.hideGraceTimeoutId);
+      ITL.overlay.hideGraceTimeoutId = null;
+    }
+    if (ITL.overlay && ITL.overlay.ghostTimeoutId) {
+      clearTimeout(ITL.overlay.ghostTimeoutId);
+      ITL.overlay.ghostTimeoutId = null;
+    }
     if (overlayElement && overlayElement.classList) {
       overlayElement.classList.add('itl-has-caption');
     }
@@ -669,6 +875,11 @@ window.ImmerseTL = window.ImmerseTL || {};
   async function updateCustomSubtitle(text, forceRerender = false, animate = true, bypassSchedule = false) {
     if (!overlayElement || isDetached(overlayElement)) createOverlay();
     if (!overlayElement) return;
+
+    const activeContainer = getTargetContainer();
+    if (activeContainer && overlayElement.parentElement !== activeContainer) {
+      updatePositioningMode();
+    }
     
     const isEnabled = ITL.settings ? ITL.settings.isSubtitleOverlayEnabled : true;
     if (!isEnabled) {
@@ -718,13 +929,14 @@ window.ImmerseTL = window.ImmerseTL || {};
       displayText = ITL.captionProcessor.chunkCaptionText(text);
     }
     
-    const translateMode = ITL.settings ? ITL.settings.translateMode : 'default';
+    const translateMode = getActiveTranslateMode();
     const rawFontColor = (ITL.settings && ITL.settings.fontColor) ? ITL.settings.fontColor : '#ffffff';
     const highlightFn = (ITL.translator && ITL.translator.highlightSafeText) ? ITL.translator.highlightSafeText : (t => t);
 
     const theme = ITL.settings ? ITL.settings.subtitleTheme : 'default';
-    const fontColor = (theme === 'medieval' && rawFontColor.toLowerCase() === '#ffffff')
-      ? '#2c1e16'
+    const isLightTheme = theme === 'medieval' || theme === 'mangaBubble';
+    const fontColor = (isLightTheme && rawFontColor.toLowerCase() === '#ffffff')
+      ? (theme === 'mangaBubble' ? '#111111' : '#2c1e16')
       : rawFontColor;
     const wordGlow = ITL.settings ? (ITL.settings.wordGlowEnabled !== false) : true;
 
@@ -788,6 +1000,10 @@ window.ImmerseTL = window.ImmerseTL || {};
 
       let finalHtml = "";
       const safeTrans = highlightFn(transData.translation, wordGlow, true);
+      const localBadgeHtml = (transData && transData.isLocalFallback)
+        ? `<span class="itl-fallback-badge" style="display:inline-block; margin-left:6px; font-size:0.7em; opacity:0.65; vertical-align:middle;" title="${(typeof window !== 'undefined' && window.ImmerseTL_Locales && activeUiLang) ? window.ImmerseTL_Locales.t('tipLocalBadge', activeUiLang) : 'Translated locally via Chrome'}">${(typeof window !== 'undefined' && window.ImmerseTL_Locales && activeUiLang) ? window.ImmerseTL_Locales.t('localBadge', activeUiLang) : '[Local]'}</span>`
+        : '';
+      const safeTransWithBadge = localBadgeHtml ? `${safeTrans} ${localBadgeHtml}` : safeTrans;
       if (translateMode === 'dual') {
         const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
         const resolved = (commonApi && typeof commonApi.resolveDualReferenceTrack === 'function')
@@ -805,13 +1021,13 @@ window.ImmerseTL = window.ImmerseTL || {};
 
         if (resolved && resolved.text) {
           const safeRef = highlightFn(resolved.text, wordGlow, false);
-          finalHtml = renderModeInitial('dual', safeRef, safeTrans);
+          finalHtml = renderModeInitial('dual', safeRef, safeTransWithBadge);
         } else {
           // Source & target are identical (e.g. EN -> EN): render 1 clean line instead of twin duplicates
-          finalHtml = renderModeInitial('default', safeRaw, safeTrans);
+          finalHtml = renderModeInitial('default', safeRaw, safeTransWithBadge);
         }
       } else {
-        finalHtml = renderModeInitial('default', safeRaw, safeTrans);
+        finalHtml = renderModeInitial('default', safeRaw, safeTransWithBadge);
       }
       
       if (ITL.themeRenderer && typeof ITL.themeRenderer.renderFinalSubtitle === 'function') {
@@ -919,6 +1135,24 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
   }
 
+  function softHideOverlay() {
+    if (currentTextElement && currentTextElement._typewriterInterval) {
+      clearInterval(currentTextElement._typewriterInterval);
+      currentTextElement._typewriterInterval = null;
+    }
+    currentText = "";
+    lastCueText = "";
+    lastCueTime = 0;
+    lastTransData = null;
+    if (currentTextElement) {
+      currentTextElement.style.opacity = '0';
+      currentTextElement.innerHTML = '';
+    }
+    if (overlayElement && overlayElement.classList) {
+      overlayElement.classList.remove('itl-has-caption');
+    }
+  }
+
   function clearOverlay() {
     if (clearTimeoutId) {
       clearTimeout(clearTimeoutId);
@@ -939,6 +1173,12 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (controlsObserver) {
       controlsObserver.disconnect();
       controlsObserver = null;
+      observedControlsPlayer = null;
+    }
+    if (compactResizeObserver) {
+      compactResizeObserver.disconnect();
+      compactResizeObserver = null;
+      observedCompactContainer = null;
     }
     currentText = "";
     lastCueText = "";
@@ -969,6 +1209,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     updateCustomSubtitle: updateCustomSubtitle,
     updateControlsAvoidance: updateControlsAvoidance,
     calculateControlsOffset: calculateControlsOffset,
+    softHide: softHideOverlay,
     clear: clearOverlay,
     get element() { return overlayElement; },
     get currentTextElement() { return currentTextElement; },
