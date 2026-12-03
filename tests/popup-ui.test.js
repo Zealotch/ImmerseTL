@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const popupHtml = fs.readFileSync(path.join(__dirname, '../popup.html'), 'utf8');
+const popupCss = fs.readFileSync(path.join(__dirname, '../popup.css'), 'utf8');
 
 test('Popup UI Structure & Stage 1 Improvements', async (t) => {
   await t.test('CASE 1: Header contains main #enableSubtitle toggle alongside PRO badge', () => {
@@ -32,8 +33,8 @@ test('Popup UI Structure & Stage 1 Improvements', async (t) => {
       const regex = new RegExp(`class="[^"]*tooltip-up[^"]*"[^>]*data-i18n="${bottomHintKey}"`);
       assert.ok(regex.test(popupHtml), `${bottomHintKey} should use .tooltip-up so it pops upward without clipping`);
     }
-    assert.ok(popupHtml.includes('.info-badge:hover + .info-tooltip'), 'CSS should reveal .info-tooltip on .info-badge:hover');
-    assert.ok(popupHtml.includes('.info-badge:focus-visible + .info-tooltip'), 'CSS should reveal .info-tooltip on keyboard focus-visible');
+    assert.ok(popupCss.includes('.info-badge:hover + .info-tooltip'), 'CSS should reveal .info-tooltip on .info-badge:hover');
+    assert.ok(popupCss.includes('.info-badge:focus-visible + .info-tooltip'), 'CSS should reveal .info-tooltip on keyboard focus-visible');
   });
 
   await t.test('CASE 3: Tools tab includes #resetAllBtn and .popup-footer', () => {

@@ -274,7 +274,8 @@ test('Dual Subtitle (Romaji Top + Target Language Bottom) & 1-Click Auto-Bypass 
     assert.strictEqual(validCustom.dualSwapOrder, true);
 
     const popupHtml = fs.readFileSync(path.join(__dirname, '../popup.html'), 'utf8');
-    assert.match(popupHtml, /#dualOptionsGroup\s*\{\s*display:\s*none;/, '#dualOptionsGroup hidden by default');
+    const popupCss = fs.readFileSync(path.join(__dirname, '../popup.css'), 'utf8');
+    assert.match(popupCss, /#dualOptionsGroup\s*\{\s*display:\s*none;/, '#dualOptionsGroup hidden by default');
     assert.ok(popupHtml.includes('id="dualTopTrack"'), '#dualTopTrack select exists');
     assert.ok(popupHtml.includes('id="dualSwapOrder"'), '#dualSwapOrder toggle exists');
     assert.ok(popupHtml.includes('id="dualBlurTranslation"'), '#dualBlurTranslation toggle exists');

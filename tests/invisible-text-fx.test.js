@@ -145,8 +145,9 @@ test('Invisible theme Text Outline & Shadow — CSS & popup markup', async (t) =
 
   await t.test('CASE 7: popup.html has a hidden-by-default Invisible-only card with all advanced controls', () => {
     const html = read('popup.html');
-    assert.match(html, /#invisibleFxGroup\s*\{\s*display:\s*none;/);
-    assert.match(html, /#invisibleFxGroup\.visible\s*\{\s*display:\s*flex;/);
+    const css = read('popup.css');
+    assert.match(css, /#invisibleFxGroup\s*\{\s*display:\s*none;/);
+    assert.match(css, /#invisibleFxGroup\.visible\s*\{\s*display:\s*flex;/);
     const ids = [
       'invisibleFxEnabled', 'invisibleFxStyle', 'invisibleOutlineWidth', 'invisibleOutlineOpacity', 'invisibleOutlineColor',
       'invisibleShadowBlur', 'invisibleShadowOffsetX', 'invisibleShadowOffsetY', 'invisibleShadowStrength',
