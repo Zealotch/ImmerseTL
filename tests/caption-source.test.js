@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 test('caption-source.js Extraction Helper', async (t) => {
-  const browser = await puppeteer.launch({ headless: true });
+  const browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox'] });
   t.after(async () => {
     await browser.close();
   });
