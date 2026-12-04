@@ -631,5 +631,125 @@
   },
   "targetLangMatchYt": {
     "message": "Match YouTube CC (Instant)"
+  },
+  "lblUiAccent": {
+    "message": "UI Accent Color"
+  },
+  "hintUiAccent": {
+    "message": "Customize the extension popup accent color (Crimson Red is default)"
+  },
+  "accentRed": {
+    "message": "Crimson Red (Default)"
+  },
+  "accentBlue": {
+    "message": "Ocean Blue"
+  },
+  "accentPink": {
+    "message": "Sakura Pink"
+  },
+  "accentYellow": {
+    "message": "Amber Gold"
+  },
+  "accentEmerald": {
+    "message": "Emerald Mint"
+  },
+  "accentViolet": {
+    "message": "Cyber Violet"
+  },
+  "accentCyan": {
+    "message": "Arctic Cyan"
+  },
+  "accentMono": {
+    "message": "Monochrome Silver"
+  },
+  "themeJrpgPixel": {
+    "message": "👾 JRPG 16-Bit"
+  },
+  "themeVtuberPop": {
+    "message": "✨ Holo-Pop (VTuber)"
+  },
+  "themeEditorial": {
+    "message": "🎞️ Editorial (A24 Minimal)"
+  },
+  "themeLofiChalk": {
+    "message": "🎓 Lo-Fi Chalkboard"
+  },
+  "tipReplayAnim": {
+    "message": "Replay subtitle animation"
+  },
+  "btnReplayAnim": {
+    "message": "Play"
+  },
+  "animBlurFocus": {
+    "message": "🎬 Cinema Blur-Focus"
+  },
+  "animWordPop": {
+    "message": "💬 Word-by-Word Pop"
+  },
+  "animElasticWave": {
+    "message": "🌊 Elastic Pop"
+  },
+  "lblLayoutShape": {
+    "message": "Layout & Shape"
+  },
+  "hintLayoutShape": {
+    "message": "Adjust subtitle text alignment, max container width, and box corner radius"
+  },
+  "lblSubAlign": {
+    "message": "Alignment"
+  },
+  "alignLeft": {
+    "message": "Align Left"
+  },
+  "alignCenter": {
+    "message": "Align Center"
+  },
+  "alignRight": {
+    "message": "Align Right"
+  },
+  "lblSubMaxWidth": {
+    "message": "Max Width"
+  },
+  "lblSubRadius": {
+    "message": "Corner Radius"
+  },
+  "radiusTheme": {
+    "message": "Match Theme (Default)"
+  },
+  "radiusSharp": {
+    "message": "Sharp (0px)"
+  },
+  "radiusRounded": {
+    "message": "Rounded (14px)"
+  },
+  "radiusPill": {
+    "message": "Pill (Capsule)"
+  },
+  "lblDualRefScale": {
+    "message": "Reference Scale"
+  },
+  "lblDualRefColor": {
+    "message": "Reference Color"
+  },
+  "dualColorAuto": {
+    "message": "Match Theme (Auto)"
+  },
+  "dualColorGray": {
+    "message": "Soft Gray"
+  },
+  "dualColorGold": {
+    "message": "Warm Gold"
+  },
+  "dualColorCyan": {
+    "message": "Sky Cyan"
+  },
+  "dualColorPink": {
+    "message": "Sakura Pink"
+  },
+  "lblFeaturePreview": {
+    "message": "Hover any feature to preview"
+  },
+  "tipReplayFeature": {
+    "message": "Replay feature demo"
   }
 }

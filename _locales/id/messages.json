@@ -631,5 +631,125 @@
   },
   "targetLangMatchYt": {
     "message": "Ikuti CC YouTube (Instan)"
+  },
+  "lblUiAccent": {
+    "message": "Warna Aksen UI"
+  },
+  "hintUiAccent": {
+    "message": "Ubah warna aksen popup ekstensi (Merah Crimson sebagai bawaan)"
+  },
+  "accentRed": {
+    "message": "Crimson Red (Bawaan)"
+  },
+  "accentBlue": {
+    "message": "Ocean Blue (Biru)"
+  },
+  "accentPink": {
+    "message": "Sakura Pink (Merah Muda)"
+  },
+  "accentYellow": {
+    "message": "Amber Gold (Kuning)"
+  },
+  "accentEmerald": {
+    "message": "Emerald Mint (Hijau)"
+  },
+  "accentViolet": {
+    "message": "Cyber Violet (Ungu)"
+  },
+  "accentCyan": {
+    "message": "Arctic Cyan (Biru Muda)"
+  },
+  "accentMono": {
+    "message": "Monochrome Silver (Monokrom)"
+  },
+  "themeJrpgPixel": {
+    "message": "👾 JRPG 16-Bit"
+  },
+  "themeVtuberPop": {
+    "message": "✨ Holo-Pop (VTuber)"
+  },
+  "themeEditorial": {
+    "message": "🎞️ Editorial (Minimalis A24)"
+  },
+  "themeLofiChalk": {
+    "message": "🎓 Papan Tulis Lo-Fi"
+  },
+  "tipReplayAnim": {
+    "message": "Putar ulang animasi subtitle"
+  },
+  "btnReplayAnim": {
+    "message": "Putar"
+  },
+  "animBlurFocus": {
+    "message": "🎬 Fokus Blur Sinematik"
+  },
+  "animWordPop": {
+    "message": "💬 Pop Per Kata"
+  },
+  "animElasticWave": {
+    "message": "🌊 Pop Elastis"
+  },
+  "lblLayoutShape": {
+    "message": "Tata Letak & Bentuk"
+  },
+  "hintLayoutShape": {
+    "message": "Atur perataan teks subtitle, lebar maksimal, dan sudut kotak"
+  },
+  "lblSubAlign": {
+    "message": "Perataan"
+  },
+  "alignLeft": {
+    "message": "Rata Kiri"
+  },
+  "alignCenter": {
+    "message": "Rata Tengah"
+  },
+  "alignRight": {
+    "message": "Rata Kanan"
+  },
+  "lblSubMaxWidth": {
+    "message": "Lebar Maks"
+  },
+  "lblSubRadius": {
+    "message": "Sudut Kotak"
+  },
+  "radiusTheme": {
+    "message": "Ikuti Tema (Bawaan)"
+  },
+  "radiusSharp": {
+    "message": "Tajam (0px)"
+  },
+  "radiusRounded": {
+    "message": "Membulat (14px)"
+  },
+  "radiusPill": {
+    "message": "Kapsul (Pill)"
+  },
+  "lblDualRefScale": {
+    "message": "Skala Referensi"
+  },
+  "lblDualRefColor": {
+    "message": "Warna Referensi"
+  },
+  "dualColorAuto": {
+    "message": "Ikuti Tema (Otomatis)"
+  },
+  "dualColorGray": {
+    "message": "Abu Lembut"
+  },
+  "dualColorGold": {
+    "message": "Kuning Emas"
+  },
+  "dualColorCyan": {
+    "message": "Biru Cyan"
+  },
+  "dualColorPink": {
+    "message": "Pink Sakura"
+  },
+  "lblFeaturePreview": {
+    "message": "Arahkan ke fitur untuk melihat demo"
+  },
+  "tipReplayFeature": {
+    "message": "Putar ulang demo fitur"
   }
 }

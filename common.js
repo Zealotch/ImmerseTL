@@ -106,6 +106,34 @@ const THEME_TOKENS = Object.freeze({
     borderRadius: '18px',
     fontWeight: 700,
     highContrast: true
+  },
+  jrpgPixel: {
+    label: 'JRPG 16-Bit',
+    animation: 'fade',
+    borderRadius: '4px',
+    fontWeight: 600,
+    highContrast: true
+  },
+  vtuberPop: {
+    label: 'Holo-Pop (VTuber)',
+    animation: 'elastic-wave',
+    borderRadius: '22px',
+    fontWeight: 600,
+    highContrast: true
+  },
+  editorial: {
+    label: 'Editorial (A24 Minimal)',
+    animation: 'blur-focus',
+    borderRadius: '2px',
+    fontWeight: 500,
+    highContrast: true
+  },
+  lofiChalk: {
+    label: 'Lo-Fi Chalkboard',
+    animation: 'fade',
+    borderRadius: '8px',
+    fontWeight: 600,
+    highContrast: true
   }
 });
 
@@ -232,13 +260,19 @@ const DEFAULT_SETTINGS = Object.freeze({
   letterSpacing: 0,
   speakerColorEnabled: true,
   subtitleTheme: 'default',
+  subtitleAlign: 'center', // 'left' | 'center' | 'right'
+  subtitleMaxWidth: 80, // 50..95 (%)
+  subtitleRadius: 'theme', // 'theme' | 'sharp' | 'rounded' | 'pill'
   uiLang: 'en',
+  uiAccent: 'red',
   targetLang: 'id',
   translateMode: 'default',
   shortsTranslateMode: null, // null = inherit default, or 'default' | 'dual' independent for Shorts
   dualTopTrack: 'auto', // 'auto' | 'romaji' | 'original'
   dualSwapOrder: false,
   dualBlurTranslation: false,
+  dualRefScale: 82, // 65..100 (%)
+  dualRefColor: 'auto', // 'auto' | 'soft-gray' | 'warm-gold' | 'sky-cyan' | 'sakura-pink'
   animationLevel: 'full', // 'full' | 'subtle' | 'off'
   showHistory: false,
   showHoverToolbar: true,
@@ -279,7 +313,17 @@ const DEFAULT_SETTINGS = Object.freeze({
 });
 
 const INVISIBLE_FX_STYLES = Object.freeze(['both', 'outline', 'shadow']);
+const UI_ACCENTS = Object.freeze(['red', 'blue', 'pink', 'yellow', 'emerald', 'violet', 'cyan', 'mono']);
+const SUBTITLE_ALIGNS = Object.freeze(['left', 'center', 'right']);
+const SUBTITLE_RADII = Object.freeze(['theme', 'sharp', 'rounded', 'pill']);
 const DUAL_TOP_TRACKS = Object.freeze(['auto', 'romaji', 'original']);
+const DUAL_REF_COLORS = Object.freeze({
+  auto: '',
+  'soft-gray': '#cbd5e1',
+  'warm-gold': '#fde047',
+  'sky-cyan': '#7dd3fc',
+  'sakura-pink': '#f9a8d4'
+});
 const FONT_FAMILIES = Object.freeze(['default', 'modern', 'anime', 'serif', 'mono', 'cjk', 'custom']);
 const TEXT_GRADIENTS = Object.freeze({
   none: '',
@@ -340,11 +384,16 @@ const CHANNEL_PROFILE_KEYS = Object.freeze([
   'dualTopTrack',
   'dualSwapOrder',
   'dualBlurTranslation',
+  'dualRefScale',
+  'dualRefColor',
   'targetLang',
   'useNativeTranslation',
   'fontColor',
   'bgOpacity',
   'bgBlur',
+  'subtitleAlign',
+  'subtitleMaxWidth',
+  'subtitleRadius',
   'glossaryEnabled'
 ]);
 
@@ -687,7 +736,9 @@ const SETTINGS_LIMITS = Object.freeze({
   bgOpacity: Object.freeze({ min: 0, max: 100 }),
   bgBlur: Object.freeze({ min: 0, max: 50 }),
   fontWeight: Object.freeze({ min: 400, max: 900 }),
-  letterSpacing: Object.freeze({ min: -1, max: 6 })
+  letterSpacing: Object.freeze({ min: -1, max: 6 }),
+  subtitleMaxWidth: Object.freeze({ min: 50, max: 95 }),
+  dualRefScale: Object.freeze({ min: 65, max: 100 })
 });
 
 function clamp(value, min, max) {
@@ -708,11 +759,22 @@ function validateSettings(settings) {
     letterSpacing: typeof settings.letterSpacing === 'number' ? clamp(Math.round(settings.letterSpacing * 2) / 2, SETTINGS_LIMITS.letterSpacing.min, SETTINGS_LIMITS.letterSpacing.max) : DEFAULT_SETTINGS.letterSpacing,
     speakerColorEnabled: typeof settings.speakerColorEnabled === 'boolean' ? settings.speakerColorEnabled : DEFAULT_SETTINGS.speakerColorEnabled,
     subtitleTheme: typeof settings.subtitleTheme === 'string' ? settings.subtitleTheme : DEFAULT_SETTINGS.subtitleTheme,
+    subtitleAlign: SUBTITLE_ALIGNS.includes(settings.subtitleAlign) ? settings.subtitleAlign : DEFAULT_SETTINGS.subtitleAlign,
+    subtitleMaxWidth: typeof settings.subtitleMaxWidth === 'number' && Number.isFinite(settings.subtitleMaxWidth)
+      ? clamp(Math.round(settings.subtitleMaxWidth), SETTINGS_LIMITS.subtitleMaxWidth.min, SETTINGS_LIMITS.subtitleMaxWidth.max)
+      : DEFAULT_SETTINGS.subtitleMaxWidth,
+    subtitleRadius: SUBTITLE_RADII.includes(settings.subtitleRadius) ? settings.subtitleRadius : DEFAULT_SETTINGS.subtitleRadius,
     translateMode: typeof settings.translateMode === 'string' ? settings.translateMode : DEFAULT_SETTINGS.translateMode,
     dualTopTrack: DUAL_TOP_TRACKS.includes(settings.dualTopTrack) ? settings.dualTopTrack : DEFAULT_SETTINGS.dualTopTrack,
     dualSwapOrder: typeof settings.dualSwapOrder === 'boolean' ? settings.dualSwapOrder : DEFAULT_SETTINGS.dualSwapOrder,
     dualBlurTranslation: typeof settings.dualBlurTranslation === 'boolean' ? settings.dualBlurTranslation : DEFAULT_SETTINGS.dualBlurTranslation,
-    animationLevel: ['full', 'subtle', 'slide-up', 'expand', 'slice', 'bounce', 'burn', 'ripple', 'flip', 'off'].includes(settings.animationLevel) ? settings.animationLevel : DEFAULT_SETTINGS.animationLevel,
+    dualRefScale: typeof settings.dualRefScale === 'number' && Number.isFinite(settings.dualRefScale)
+      ? clamp(Math.round(settings.dualRefScale), SETTINGS_LIMITS.dualRefScale.min, SETTINGS_LIMITS.dualRefScale.max)
+      : DEFAULT_SETTINGS.dualRefScale,
+    dualRefColor: (typeof settings.dualRefColor === 'string' && settings.dualRefColor in DUAL_REF_COLORS)
+      ? settings.dualRefColor
+      : DEFAULT_SETTINGS.dualRefColor,
+    animationLevel: ['full', 'subtle', 'slide-up', 'expand', 'slice', 'bounce', 'burn', 'ripple', 'flip', 'blur-focus', 'word-pop', 'elastic-wave', 'off'].includes(settings.animationLevel) ? settings.animationLevel : DEFAULT_SETTINGS.animationLevel,
     showHistory: typeof settings.showHistory === 'boolean' ? settings.showHistory : DEFAULT_SETTINGS.showHistory,
     showHoverToolbar: typeof settings.showHoverToolbar === 'boolean' ? settings.showHoverToolbar : DEFAULT_SETTINGS.showHoverToolbar,
     isFreeFloating: typeof settings.isFreeFloating === 'boolean' ? settings.isFreeFloating : DEFAULT_SETTINGS.isFreeFloating,
@@ -729,6 +791,7 @@ function validateSettings(settings) {
     channelProfiles: (settings.channelProfiles && typeof settings.channelProfiles === 'object') ? validateChannelProfiles(settings.channelProfiles) : DEFAULT_SETTINGS.channelProfiles,
     lastGlobalProfile: (settings.lastGlobalProfile && typeof settings.lastGlobalProfile === 'object' && !Array.isArray(settings.lastGlobalProfile)) ? pickChannelProfileSettings(settings.lastGlobalProfile) : null,
     uiLang: ['en', 'id', 'ja', 'ko', 'zh-CN'].includes(settings.uiLang) ? settings.uiLang : DEFAULT_SETTINGS.uiLang,
+    uiAccent: UI_ACCENTS.includes(settings.uiAccent) ? settings.uiAccent : DEFAULT_SETTINGS.uiAccent,
     targetLang: typeof settings.targetLang === 'string' ? settings.targetLang : DEFAULT_SETTINGS.targetLang,
     activePreset: typeof settings.activePreset === 'string' ? settings.activePreset : DEFAULT_SETTINGS.activePreset,
     customPresets: typeof settings.customPresets === 'object' && settings.customPresets !== null ? settings.customPresets : DEFAULT_SETTINGS.customPresets,
@@ -755,7 +818,11 @@ const ImmerseTL_Common = {
   INVISIBLE_FX_LIMITS,
   INVISIBLE_FX_KEYS,
   INVISIBLE_FX_STYLES,
+  UI_ACCENTS,
+  SUBTITLE_ALIGNS,
+  SUBTITLE_RADII,
   DUAL_TOP_TRACKS,
+  DUAL_REF_COLORS,
   GLOSSARY_MAX_ENTRIES,
   CHANNEL_PROFILE_KEYS,
   CHANNEL_PROFILE_MAX,

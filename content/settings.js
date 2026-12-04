@@ -27,12 +27,17 @@ window.ImmerseTL = window.ImmerseTL || {};
         letterSpacing: 0,
         speakerColorEnabled: true,
         subtitleTheme: 'default',
+        subtitleAlign: 'center',
+        subtitleMaxWidth: 80,
+        subtitleRadius: 'theme',
         uiLang: 'en',
         targetLang: 'id',
         translateMode: 'default',
         dualTopTrack: 'auto',
         dualSwapOrder: false,
         dualBlurTranslation: false,
+        dualRefScale: 82,
+        dualRefColor: 'auto',
         animationLevel: 'full',
         showHistory: false,
         showHoverToolbar: true,
@@ -119,6 +124,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     updateField('letterSpacing', patch.letterSpacing);
     updateField('speakerColorEnabled', patch.speakerColorEnabled);
     updateField('subtitleTheme', patch.subtitleTheme, 'default');
+    updateField('subtitleAlign', patch.subtitleAlign, 'center');
+    updateField('subtitleMaxWidth', patch.subtitleMaxWidth);
+    updateField('subtitleRadius', patch.subtitleRadius, 'theme');
     const modeChanged = updateField('translateMode', patch.translateMode, 'default');
     const shortsModeChanged = updateField('shortsTranslateMode', patch.shortsTranslateMode);
     // Selecting Dual mode automatically disables raw Bypass Google so Romaji + Translation works in 1 click
@@ -128,6 +136,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     const dualTrackChanged = updateField('dualTopTrack', patch.dualTopTrack, 'auto');
     updateField('dualSwapOrder', patch.dualSwapOrder);
     updateField('dualBlurTranslation', patch.dualBlurTranslation);
+    updateField('dualRefScale', patch.dualRefScale);
+    updateField('dualRefColor', patch.dualRefColor, 'auto');
     updateField('animationLevel', patch.animationLevel, 'full');
     updateField('wordGlowEnabled', patch.wordGlowEnabled);
     if (updateField('ambientGlowEnabled', patch.ambientGlowEnabled, undefined, false)) {

@@ -434,7 +434,11 @@ window.ImmerseTL = window.ImmerseTL || {};
     const motionTarget = currentTextElement.querySelector('.itl-p5-motion') || currentTextElement;
     
     // Remove all possible animation classes first
-    motionTarget.classList.remove('anim-cue-in', 'anim-cue-in-subtle', 'anim-slide-up', 'anim-expand', 'anim-slice', 'anim-bounce', 'anim-burn', 'anim-ripple', 'anim-flip');
+    motionTarget.classList.remove(
+      'anim-cue-in', 'anim-cue-in-subtle', 'anim-slide-up', 'anim-expand',
+      'anim-slice', 'anim-bounce', 'anim-burn', 'anim-ripple', 'anim-flip',
+      'anim-blur-focus', 'anim-word-pop', 'anim-elastic-wave'
+    );
     
     // Force a reflow to ensure the animation can restart
     void motionTarget.offsetWidth;
@@ -460,9 +464,52 @@ window.ImmerseTL = window.ImmerseTL || {};
       motionTarget.classList.add('anim-ripple');
     } else if (animType === 'flip') {
       motionTarget.classList.add('anim-flip');
+    } else if (animType === 'blur-focus') {
+      motionTarget.classList.add('anim-blur-focus');
+    } else if (animType === 'elastic-wave') {
+      motionTarget.classList.add('anim-elastic-wave');
+    } else if (animType === 'word-pop') {
+      // Anti-conflict guard: if Typewriter is ON or text is > 35 words, fall back to smooth fade
+      const plainWords = (currentTextElement.textContent || '').trim().split(/\s+/).filter(Boolean);
+      if (ITL.settings?.typewriterEffect || plainWords.length === 0 || plainWords.length > 35) {
+        motionTarget.classList.add('anim-cue-in');
+      } else {
+        applyWordPopStagger(currentTextElement);
+        motionTarget.classList.add('anim-word-pop');
+      }
     } else {
       // default 'full'
       motionTarget.classList.add('anim-cue-in');
+    }
+  }
+
+  function applyWordPopStagger(rootEl) {
+    if (!rootEl || typeof document === 'undefined' || !document.createTreeWalker) return;
+    const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, null);
+    const textNodes = [];
+    let node;
+    while ((node = walker.nextNode())) {
+      if (node.nodeValue && node.nodeValue.trim().length > 0) {
+        textNodes.push(node);
+      }
+    }
+    let wordIdx = 0;
+    for (const tNode of textNodes) {
+      const parts = tNode.nodeValue.split(/(\s+)/);
+      const frag = document.createDocumentFragment();
+      for (const part of parts) {
+        if (!part) continue;
+        if (/^\s+$/.test(part)) {
+          frag.appendChild(document.createTextNode(part));
+        } else {
+          const span = document.createElement('span');
+          span.className = 'itl-word-pop';
+          span.style.setProperty('--word-idx', String(wordIdx++));
+          span.textContent = part;
+          frag.appendChild(span);
+        }
+      }
+      if (tNode.parentNode) tNode.parentNode.replaceChild(frag, tNode);
     }
   }
 
@@ -604,8 +651,48 @@ window.ImmerseTL = window.ImmerseTL || {};
         overlayElement.classList.remove('itl-text-gradient');
       }
 
+      // Layout & Box Geometry (Alignment, Max Width, Corner Radius)
+      const subAlign = (s.subtitleAlign === 'left' || s.subtitleAlign === 'right') ? s.subtitleAlign : 'center';
+      const subMaxWidth = (typeof s.subtitleMaxWidth === 'number' && Number.isFinite(s.subtitleMaxWidth))
+        ? Math.max(50, Math.min(95, Math.round(s.subtitleMaxWidth)))
+        : 80;
+      const subRadius = (s.subtitleRadius === 'sharp' || s.subtitleRadius === 'rounded' || s.subtitleRadius === 'pill')
+        ? s.subtitleRadius
+        : 'theme';
+
+      overlayElement.style.setProperty('--itl-sub-max-width', `${subMaxWidth}%`);
+      overlayElement.classList.remove('itl-align-left', 'itl-align-center', 'itl-align-right');
+      overlayElement.classList.add('itl-align-' + subAlign);
+      overlayElement.classList.remove('itl-radius-sharp', 'itl-radius-rounded', 'itl-radius-pill');
+      if (subRadius !== 'theme') {
+        overlayElement.classList.add('itl-radius-' + subRadius);
+      }
+
+      // Dual-Subtitle Visual Hierarchy (Reference Scale & Color)
+      const refScalePct = (typeof s.dualRefScale === 'number' && Number.isFinite(s.dualRefScale))
+        ? Math.max(65, Math.min(100, Math.round(s.dualRefScale)))
+        : 82;
+      overlayElement.style.setProperty('--itl-dual-ref-scale', String(refScalePct / 100));
+      const refColorHex = (common && common.DUAL_REF_COLORS && s.dualRefColor && common.DUAL_REF_COLORS[s.dualRefColor])
+        ? common.DUAL_REF_COLORS[s.dualRefColor]
+        : '';
+      if (refColorHex) {
+        overlayElement.style.setProperty('--itl-dual-ref-color', refColorHex);
+        overlayElement.classList.add('itl-dual-ref-custom-color');
+      } else {
+        if (typeof overlayElement.style.removeProperty === 'function') {
+          overlayElement.style.removeProperty('--itl-dual-ref-color');
+        }
+        overlayElement.classList.remove('itl-dual-ref-custom-color');
+      }
+
       // Set animation level class on overlay wrapper
-      overlayElement.classList.remove('anim-level-full', 'anim-level-subtle', 'anim-level-slide-up', 'anim-level-expand', 'anim-level-slice', 'anim-level-bounce', 'anim-level-burn', 'anim-level-ripple', 'anim-level-flip', 'anim-level-off');
+      overlayElement.classList.remove(
+        'anim-level-full', 'anim-level-subtle', 'anim-level-slide-up', 'anim-level-expand',
+        'anim-level-slice', 'anim-level-bounce', 'anim-level-burn', 'anim-level-ripple',
+        'anim-level-flip', 'anim-level-blur-focus', 'anim-level-word-pop',
+        'anim-level-elastic-wave', 'anim-level-off'
+      );
       overlayElement.classList.add('anim-level-' + animationLevel);
 
       if (s.wordGlowEnabled !== false) {

@@ -1,5 +1,17 @@
 // popup.js - ImmerseTL Advanced Settings Controller & Quick Presets
 
+// Anti-flash: apply cached UI accent color synchronously before DOMContentLoaded paint
+try {
+  const cachedAccent = typeof localStorage !== 'undefined' ? localStorage.getItem('itl_ui_accent') : null;
+  if (cachedAccent && typeof document !== 'undefined' && document.documentElement) {
+    if (document.documentElement.dataset) {
+      document.documentElement.dataset.accent = cachedAccent;
+    } else if (typeof document.documentElement.setAttribute === 'function') {
+      document.documentElement.setAttribute('data-accent', cachedAccent);
+    }
+  }
+} catch (e) {}
+
 document.addEventListener('DOMContentLoaded', () => {
   let currentUiLang = 'en';
 
@@ -206,7 +218,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const max = Number(slider.max || 100);
     const val = Number(slider.value || 0);
     const pct = max > min ? Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100)) : 0;
-    slider.style.background = `linear-gradient(to right, #ff3333 0%, #ff3333 ${pct}%, rgba(255, 255, 255, 0.08) ${pct}%, rgba(255, 255, 255, 0.08) 100%)`;
+    slider.style.background = `linear-gradient(to right, var(--accent, #ff3333) 0%, var(--accent, #ff3333) ${pct}%, rgba(255, 255, 255, 0.08) ${pct}%, rgba(255, 255, 255, 0.08) 100%)`;
   }
 
   // Colors & Themes
@@ -223,18 +235,29 @@ document.addEventListener('DOMContentLoaded', () => {
   const letterSpacingVal = document.getElementById('letterSpacingVal');
   const textGradientSelect = document.getElementById('textGradient');
   const speakerColorEnabledCheckbox = document.getElementById('speakerColorEnabled');
+  const subtitleAlignGroup = document.getElementById('subtitleAlignGroup');
+  const subtitleMaxWidthSlider = document.getElementById('subtitleMaxWidth');
+  const subtitleMaxWidthVal = document.getElementById('subtitleMaxWidthVal');
+  const subtitleRadiusSelect = document.getElementById('subtitleRadius');
+  let currentSubtitleAlign = 'center';
   const themePreview = document.getElementById('themePreview');
   const previewBgToggle = document.getElementById('previewBgToggle');
+  const replayPreviewAnimBtn = document.getElementById('replayPreviewAnimBtn');
   let isPreviewLightBg = false;
 
   // Modes & Toggles
   const uiLangSelect = document.getElementById('ui-lang');
+  const uiAccentSelect = document.getElementById('ui-accent');
+  const uiAccentSwatches = document.getElementById('uiAccentSwatches');
   const targetLangSelect = document.getElementById('target-lang');
   const translateModeSelect = document.getElementById('translate-mode');
   const dualOptionsGroup = document.getElementById('dualOptionsGroup');
   const dualTopTrackSelect = document.getElementById('dualTopTrack');
   const dualSwapOrderCheckbox = document.getElementById('dualSwapOrder');
   const dualBlurTranslationCheckbox = document.getElementById('dualBlurTranslation');
+  const dualRefScaleSlider = document.getElementById('dualRefScale');
+  const dualRefScaleVal = document.getElementById('dualRefScaleVal');
+  const dualRefColorSelect = document.getElementById('dualRefColor');
   const glossaryEnabledCheckbox = document.getElementById('glossaryEnabled');
   const openGlossaryBtn = document.getElementById('openGlossaryBtn');
   const glossaryCountBadge = document.getElementById('glossaryCountBadge');
@@ -381,12 +404,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if (themeName && themeName !== 'default') {
       themePreview.classList.add('preview-' + themeName);
     }
-    if (isPreviewLightBg) {
+    if (isPreviewLightBg && themeName === 'invisible') {
       themePreview.classList.add('preview-light-bg');
+    }
+    if (previewBgToggle) {
+      previewBgToggle.style.display = (themeName === 'invisible') ? 'inline-flex' : 'none';
     }
 
     // Reflect live bgOpacity & bgBlur on backdrop-based themes
-    const specialThemes = ['invisible', 'comicHeist', 'wuwa', 'metaphor', 'medieval', 'vnClassic', 'scifiTerminal', 'mangaBubble'];
+    const specialThemes = ['invisible', 'comicHeist', 'wuwa', 'metaphor', 'medieval', 'vnClassic', 'scifiTerminal', 'mangaBubble', 'jrpgPixel', 'vtuberPop', 'editorial', 'lofiChalk'];
     if (!specialThemes.includes(themeName || 'default')) {
       const opacityVal = bgOpacity !== undefined ? bgOpacity : (bgOpacitySlider ? Number(bgOpacitySlider.value) : 60);
       const blurVal = bgBlur !== undefined ? bgBlur : (bgBlurSlider ? Number(bgBlurSlider.value) : 8);
@@ -400,13 +426,32 @@ document.addEventListener('DOMContentLoaded', () => {
       themePreview.style.webkitBackdropFilter = '';
     }
 
+    // Reflect Corner Radius override in Theme Preview
+    const radVal = subtitleRadiusSelect ? subtitleRadiusSelect.value : 'theme';
+    if (radVal === 'sharp') themePreview.style.borderRadius = '0px';
+    else if (radVal === 'rounded') themePreview.style.borderRadius = '14px';
+    else if (radVal === 'pill') themePreview.style.borderRadius = '999px';
+    else themePreview.style.borderRadius = '';
+
     const previewText = themePreview.querySelector('.theme-preview-text');
     if (previewText) {
       previewText.style.color = color || (customColorPicker ? customColorPicker.value : '#ffffff');
+      previewText.style.textAlign = currentSubtitleAlign || 'center';
+      previewText.style.display = 'block';
+      previewText.style.width = '100%';
       const isDualPreview = Boolean(translateModeSelect && translateModeSelect.value === 'dual');
-      previewText.innerHTML = isDualPreview
-        ? '<span class="preview-dual-romaji">Jimaku sanpuru</span>Sample subtitle text 字幕サンプル'
-        : 'Sample subtitle text 字幕サンプル';
+      if (isDualPreview) {
+        const refScale = dualRefScaleSlider ? Number(dualRefScaleSlider.value) : 82;
+        const refColorKey = dualRefColorSelect ? dualRefColorSelect.value : 'auto';
+        const refColorHex = (commonApi && commonApi.DUAL_REF_COLORS && commonApi.DUAL_REF_COLORS[refColorKey]) || '';
+        const refStyle = `font-size:${Math.round(refScale)}%;${refColorHex ? `color:${refColorHex};` : ''}`;
+        const swapped = Boolean(dualSwapOrderCheckbox && dualSwapOrderCheckbox.checked);
+        const refSpan = `<span class="preview-dual-romaji" style="${refStyle}">Jimaku sanpuru</span>`;
+        const mainText = 'Sample subtitle text 字幕サンプル';
+        previewText.innerHTML = swapped ? `${mainText}<br>${refSpan}` : `${refSpan}${mainText}`;
+      } else {
+        previewText.innerHTML = 'Sample subtitle text 字幕サンプル';
+      }
       if (themeName === 'invisible' && commonApi) {
         const fx = commonApi.buildInvisibleTextFx(currentInvisibleFx());
         previewText.style.textShadow = fx.textShadow;
@@ -419,6 +464,47 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
     refreshInvisibleFxUI();
+  }
+
+  function replayPreviewAnimation() {
+    const animPreviewText = document.getElementById('animPreviewText');
+    if (!animPreviewText) return;
+    const anim = animationLevelSelect ? animationLevelSelect.value : 'full';
+    const animClasses = [
+      'prev-anim-fade', 'prev-anim-slide-up', 'prev-anim-expand', 'prev-anim-slice',
+      'prev-anim-bounce', 'prev-anim-burn', 'prev-anim-ripple', 'prev-anim-flip',
+      'prev-anim-blur-focus', 'prev-anim-elastic'
+    ];
+    animPreviewText.classList.remove(...animClasses);
+    animPreviewText.textContent = 'Sample subtitle animation 字幕';
+    void animPreviewText.offsetWidth;
+    if (anim === 'off') return;
+    if (anim === 'word-pop') {
+      const words = animPreviewText.textContent.split(/\s+/);
+      animPreviewText.innerHTML = words
+        .map((w, i) => `<span class="anim-preview-word" style="--word-idx:${i}">${w}</span>`)
+        .join(' ');
+      return;
+    }
+    const classMap = {
+      'slide-up': 'prev-anim-slide-up',
+      'expand': 'prev-anim-expand',
+      'slice': 'prev-anim-slice',
+      'bounce': 'prev-anim-bounce',
+      'burn': 'prev-anim-burn',
+      'ripple': 'prev-anim-ripple',
+      'flip': 'prev-anim-flip',
+      'blur-focus': 'prev-anim-blur-focus',
+      'elastic-wave': 'prev-anim-elastic'
+    };
+    animPreviewText.classList.add(classMap[anim] || 'prev-anim-fade');
+  }
+
+  if (replayPreviewAnimBtn) {
+    replayPreviewAnimBtn.addEventListener('click', replayPreviewAnimation);
+  }
+  if (animationLevelSelect) {
+    animationLevelSelect.addEventListener('change', replayPreviewAnimation);
   }
 
   if (previewBgToggle) {
@@ -549,6 +635,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (dualTopTrackSelect && s.dualTopTrack !== undefined) dualTopTrackSelect.value = s.dualTopTrack;
     if (dualSwapOrderCheckbox && s.dualSwapOrder !== undefined) dualSwapOrderCheckbox.checked = s.dualSwapOrder === true;
     if (dualBlurTranslationCheckbox && s.dualBlurTranslation !== undefined) dualBlurTranslationCheckbox.checked = s.dualBlurTranslation === true;
+    if (dualRefScaleSlider && s.dualRefScale !== undefined) {
+      dualRefScaleSlider.value = s.dualRefScale;
+      updateRangeFill(dualRefScaleSlider);
+      if (dualRefScaleVal) dualRefScaleVal.textContent = `${s.dualRefScale}%`;
+    }
+    if (dualRefColorSelect && s.dualRefColor !== undefined) dualRefColorSelect.value = s.dualRefColor;
     refreshDualOptionsUI();
     if (animationLevelSelect && s.animationLevel !== undefined) animationLevelSelect.value = s.animationLevel;
     if (fontFamilySelect && s.fontFamily !== undefined) fontFamilySelect.value = s.fontFamily;
@@ -562,6 +654,13 @@ document.addEventListener('DOMContentLoaded', () => {
     if (letterSpacingVal && s.letterSpacing !== undefined) letterSpacingVal.textContent = `${s.letterSpacing}px`;
     if (textGradientSelect && s.textGradient !== undefined) textGradientSelect.value = s.textGradient;
     if (speakerColorEnabledCheckbox && s.speakerColorEnabled !== undefined) speakerColorEnabledCheckbox.checked = s.speakerColorEnabled !== false;
+    if (s.subtitleAlign !== undefined) setSubtitleAlignUI(s.subtitleAlign);
+    if (subtitleMaxWidthSlider && s.subtitleMaxWidth !== undefined) {
+      subtitleMaxWidthSlider.value = s.subtitleMaxWidth;
+      updateRangeFill(subtitleMaxWidthSlider);
+      if (subtitleMaxWidthVal) subtitleMaxWidthVal.textContent = `${s.subtitleMaxWidth}%`;
+    }
+    if (subtitleRadiusSelect && s.subtitleRadius !== undefined) subtitleRadiusSelect.value = s.subtitleRadius;
     refreshAllCustomSelects();
 
     // Presets saved from the Invisible theme carry their Outline & Shadow; built-in presets keep the user's current FX
@@ -578,11 +677,57 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function normalizeUiAccent(accent) {
+    const allowed = (typeof window !== 'undefined' && window.ImmerseTL_Common && Array.isArray(window.ImmerseTL_Common.UI_ACCENTS))
+      ? window.ImmerseTL_Common.UI_ACCENTS
+      : ['red', 'blue', 'pink', 'yellow', 'emerald', 'violet', 'cyan', 'mono'];
+    return allowed.includes(accent) ? accent : 'red';
+  }
+
+  function applyUiAccent(accent) {
+    const validAccent = normalizeUiAccent(accent);
+    if (typeof document !== 'undefined' && document.documentElement) {
+      if (document.documentElement.dataset) {
+        document.documentElement.dataset.accent = validAccent;
+      } else if (typeof document.documentElement.setAttribute === 'function') {
+        document.documentElement.setAttribute('data-accent', validAccent);
+      }
+    }
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('itl_ui_accent', validAccent);
+      }
+    } catch (e) {}
+    if (uiAccentSelect && uiAccentSelect.value !== validAccent) {
+      uiAccentSelect.value = validAccent;
+    }
+    if (uiAccentSwatches && typeof uiAccentSwatches.querySelectorAll === 'function') {
+      uiAccentSwatches.querySelectorAll('.accent-swatch').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.accentVal === validAccent);
+      });
+    }
+    if (typeof refreshAllCustomSelects === 'function') {
+      refreshAllCustomSelects();
+    }
+    return validAccent;
+  }
+
+  function setSubtitleAlignUI(align) {
+    currentSubtitleAlign = (align === 'left' || align === 'right') ? align : 'center';
+    if (subtitleAlignGroup && typeof subtitleAlignGroup.querySelectorAll === 'function') {
+      subtitleAlignGroup.querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.alignVal === currentSubtitleAlign);
+      });
+    }
+  }
+
   // Helper: Sync all popup UI controls from a settings object
   function syncPopupControls(items) {
     const activeUiLang = items.uiLang || 'en';
     applyUiLanguage(activeUiLang);
     if (uiLangSelect) uiLangSelect.value = activeUiLang;
+
+    applyUiAccent(items.uiAccent || 'red');
 
     if (fontSizeSlider) { fontSizeSlider.value = items.fontSize; updateRangeFill(fontSizeSlider); }
     if (fontSizeInput) fontSizeInput.value = items.fontSize;
@@ -606,6 +751,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (letterSpacingVal) letterSpacingVal.textContent = `${items.letterSpacing || 0}px`;
     if (textGradientSelect) textGradientSelect.value = items.textGradient || 'none';
     if (speakerColorEnabledCheckbox) speakerColorEnabledCheckbox.checked = items.speakerColorEnabled !== false;
+    setSubtitleAlignUI(items.subtitleAlign || 'center');
+    const maxW = items.subtitleMaxWidth !== undefined ? items.subtitleMaxWidth : 80;
+    if (subtitleMaxWidthSlider) { subtitleMaxWidthSlider.value = maxW; updateRangeFill(subtitleMaxWidthSlider); }
+    if (subtitleMaxWidthVal) subtitleMaxWidthVal.textContent = `${maxW}%`;
+    if (subtitleRadiusSelect) subtitleRadiusSelect.value = items.subtitleRadius || 'theme';
     const targetLangEl = document.getElementById('target-lang');
     if (targetLangEl) {
       targetLangEl.value = (items.useNativeTranslation === true)
@@ -617,6 +767,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (dualTopTrackSelect) dualTopTrackSelect.value = items.dualTopTrack || 'auto';
     if (dualSwapOrderCheckbox) dualSwapOrderCheckbox.checked = items.dualSwapOrder === true;
     if (dualBlurTranslationCheckbox) dualBlurTranslationCheckbox.checked = items.dualBlurTranslation === true;
+    const refScale = items.dualRefScale !== undefined ? items.dualRefScale : 82;
+    if (dualRefScaleSlider) { dualRefScaleSlider.value = refScale; updateRangeFill(dualRefScaleSlider); }
+    if (dualRefScaleVal) dualRefScaleVal.textContent = `${refScale}%`;
+    if (dualRefColorSelect) dualRefColorSelect.value = items.dualRefColor || 'auto';
     if (glossaryEnabledCheckbox) glossaryEnabledCheckbox.checked = items.glossaryEnabled !== false;
     customGlossaryList = Array.isArray(items.customGlossary) ? items.customGlossary.slice() : [];
     channelProfilesMap = (items.channelProfiles && typeof items.channelProfiles === 'object') ? Object.assign({}, items.channelProfiles) : {};
@@ -768,6 +922,8 @@ document.addEventListener('DOMContentLoaded', () => {
             dualTopTrack: dualTopTrackSelect ? dualTopTrackSelect.value : 'auto',
             dualSwapOrder: dualSwapOrderCheckbox ? dualSwapOrderCheckbox.checked : false,
             dualBlurTranslation: dualBlurTranslationCheckbox ? dualBlurTranslationCheckbox.checked : false,
+            dualRefScale: dualRefScaleSlider ? parseInt(dualRefScaleSlider.value, 10) : 82,
+            dualRefColor: dualRefColorSelect ? dualRefColorSelect.value : 'auto',
             animationLevel: animationLevelSelect ? animationLevelSelect.value : 'full',
             fontFamily: fontFamilySelect ? fontFamilySelect.value : 'default',
             customFontName: customFontNameInput ? customFontNameInput.value.trim() : '',
@@ -775,6 +931,9 @@ document.addEventListener('DOMContentLoaded', () => {
             letterSpacing: letterSpacingSlider ? parseInt(letterSpacingSlider.value, 10) : 0,
             textGradient: textGradientSelect ? textGradientSelect.value : 'none',
             speakerColorEnabled: speakerColorEnabledCheckbox ? speakerColorEnabledCheckbox.checked : true,
+            subtitleAlign: currentSubtitleAlign,
+            subtitleMaxWidth: subtitleMaxWidthSlider ? parseInt(subtitleMaxWidthSlider.value, 10) : 80,
+            subtitleRadius: subtitleRadiusSelect ? subtitleRadiusSelect.value : 'theme',
             isSubtitleOverlayEnabled: enableSubtitleCheckbox.checked
           }
         };
@@ -810,13 +969,18 @@ document.addEventListener('DOMContentLoaded', () => {
               dualTopTrack: dualTopTrackSelect ? dualTopTrackSelect.value : 'auto',
               dualSwapOrder: dualSwapOrderCheckbox ? dualSwapOrderCheckbox.checked : false,
               dualBlurTranslation: dualBlurTranslationCheckbox ? dualBlurTranslationCheckbox.checked : false,
+              dualRefScale: dualRefScaleSlider ? parseInt(dualRefScaleSlider.value, 10) : 82,
+              dualRefColor: dualRefColorSelect ? dualRefColorSelect.value : 'auto',
               animationLevel: animationLevelSelect ? animationLevelSelect.value : 'full',
               fontFamily: fontFamilySelect ? fontFamilySelect.value : 'default',
               customFontName: customFontNameInput ? customFontNameInput.value.trim() : '',
               fontWeight: fontWeightSlider ? parseInt(fontWeightSlider.value, 10) : 600,
               letterSpacing: letterSpacingSlider ? parseInt(letterSpacingSlider.value, 10) : 0,
               textGradient: textGradientSelect ? textGradientSelect.value : 'none',
-              speakerColorEnabled: speakerColorEnabledCheckbox ? speakerColorEnabledCheckbox.checked : true
+              speakerColorEnabled: speakerColorEnabledCheckbox ? speakerColorEnabledCheckbox.checked : true,
+              subtitleAlign: currentSubtitleAlign,
+              subtitleMaxWidth: subtitleMaxWidthSlider ? parseInt(subtitleMaxWidthSlider.value, 10) : 80,
+              subtitleRadius: subtitleRadiusSelect ? subtitleRadiusSelect.value : 'theme'
             }
           };
       const code = commonApi.encodeShareCode('preset', payload);
@@ -1124,6 +1288,22 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  if (uiAccentSelect) {
+    uiAccentSelect.addEventListener('change', (e) => {
+      const nextAccent = applyUiAccent(e.target.value);
+      chrome.storage.local.set({ uiAccent: nextAccent });
+    });
+  }
+
+  if (uiAccentSwatches) {
+    uiAccentSwatches.addEventListener('click', (e) => {
+      const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.accent-swatch[data-accent-val]') : null;
+      if (!btn) return;
+      const nextAccent = applyUiAccent(btn.dataset.accentVal);
+      chrome.storage.local.set({ uiAccent: nextAccent });
+    });
+  }
+
   if (targetLangSelect) {
     targetLangSelect.addEventListener('change', (e) => {
       const val = e.target.value;
@@ -1197,6 +1377,28 @@ document.addEventListener('DOMContentLoaded', () => {
       markAsCustomPreset();
       chrome.storage.local.set({ dualBlurTranslation: checked });
       notifyActiveTab({ dualBlurTranslation: checked });
+    });
+  }
+
+  if (dualRefScaleSlider) {
+    dualRefScaleSlider.addEventListener('input', (e) => {
+      const val = parseInt(e.target.value, 10);
+      updateRangeFill(dualRefScaleSlider);
+      if (dualRefScaleVal) dualRefScaleVal.textContent = `${val}%`;
+      updateThemePreview(subtitleThemeSelect ? subtitleThemeSelect.value : 'default');
+      markAsCustomPreset();
+      chrome.storage.local.set({ dualRefScale: val });
+      notifyActiveTab({ dualRefScale: val });
+    });
+  }
+
+  if (dualRefColorSelect) {
+    dualRefColorSelect.addEventListener('change', (e) => {
+      const val = e.target.value;
+      updateThemePreview(subtitleThemeSelect ? subtitleThemeSelect.value : 'default');
+      markAsCustomPreset();
+      chrome.storage.local.set({ dualRefColor: val });
+      notifyActiveTab({ dualRefColor: val });
     });
   }
 
@@ -1419,9 +1621,43 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // --- LAYOUT & BOX GEOMETRY CONTROLS ---
+  if (subtitleAlignGroup) {
+    subtitleAlignGroup.addEventListener('click', (e) => {
+      const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.seg-btn[data-align-val]') : null;
+      if (!btn) return;
+      const val = btn.dataset.alignVal;
+      setSubtitleAlignUI(val);
+      updateThemePreview(subtitleThemeSelect ? subtitleThemeSelect.value : 'default');
+      markAsCustomPreset();
+      chrome.storage.local.set({ subtitleAlign: currentSubtitleAlign });
+      notifyActiveTab({ subtitleAlign: currentSubtitleAlign });
+    });
+  }
+  if (subtitleMaxWidthSlider) {
+    subtitleMaxWidthSlider.addEventListener('input', (e) => {
+      const val = parseInt(e.target.value, 10);
+      updateRangeFill(subtitleMaxWidthSlider);
+      if (subtitleMaxWidthVal) subtitleMaxWidthVal.textContent = `${val}%`;
+      markAsCustomPreset();
+      chrome.storage.local.set({ subtitleMaxWidth: val });
+      notifyActiveTab({ subtitleMaxWidth: val });
+    });
+  }
+  if (subtitleRadiusSelect) {
+    subtitleRadiusSelect.addEventListener('change', (e) => {
+      const val = e.target.value;
+      updateThemePreview(subtitleThemeSelect ? subtitleThemeSelect.value : 'default');
+      markAsCustomPreset();
+      chrome.storage.local.set({ subtitleRadius: val });
+      notifyActiveTab({ subtitleRadius: val });
+    });
+  }
+
   const collapsedCardsCfg = [
     ['ifxCollapseBtn', 'invisibleFxGroup'],
-    ['typoCollapseBtn', 'typographyGroup']
+    ['typoCollapseBtn', 'typographyGroup'],
+    ['layoutCollapseBtn', 'layoutShapeGroup']
   ];
 
   function applyCollapsedCardsState(map) {
@@ -1608,6 +1844,11 @@ document.addEventListener('DOMContentLoaded', () => {
         dualTopTrack: dualTopTrackSelect ? dualTopTrackSelect.value : 'auto',
         dualSwapOrder: dualSwapOrderCheckbox ? dualSwapOrderCheckbox.checked : false,
         dualBlurTranslation: dualBlurTranslationCheckbox ? dualBlurTranslationCheckbox.checked : false,
+        dualRefScale: dualRefScaleSlider ? parseInt(dualRefScaleSlider.value, 10) : 82,
+        dualRefColor: dualRefColorSelect ? dualRefColorSelect.value : 'auto',
+        subtitleAlign: currentSubtitleAlign,
+        subtitleMaxWidth: subtitleMaxWidthSlider ? parseInt(subtitleMaxWidthSlider.value, 10) : 80,
+        subtitleRadius: subtitleRadiusSelect ? subtitleRadiusSelect.value : 'theme',
         targetLang: (targetLangSelect && targetLangSelect.value && targetLangSelect.value !== 'match-yt')
           ? targetLangSelect.value
           : 'id',
@@ -1763,6 +2004,112 @@ document.addEventListener('DOMContentLoaded', () => {
       const targetTab = btn.getAttribute('data-tab');
       if (targetTab) switchTab(targetTab);
     });
+  });
+
+  // --- LIVE INTERACTIVE FEATURE PREVIEW STAGE (TAB 3) ---
+  const featurePreviewBadge = document.getElementById('featurePreviewBadge');
+  const featurePreviewCanvas = document.getElementById('featurePreviewCanvas');
+  let activeFeaturePreviewId = 'combo';
+  let featureTypewriterTimer = null;
+
+  function stopFeaturePreviewTimers() {
+    if (featureTypewriterTimer) {
+      clearInterval(featureTypewriterTimer);
+      featureTypewriterTimer = null;
+    }
+  }
+
+  function renderFeaturePreview(featureId) {
+    if (!featurePreviewCanvas) return;
+    stopFeaturePreviewTimers();
+    activeFeaturePreviewId = featureId || 'combo';
+
+    const labelMap = {
+      useNativeTranslation: tr('lblUseNative') || 'Bypass Google (Instant)',
+      isFreeFloating: tr('lblFreeFloating') || 'Free-Floating Mode',
+      showHoverToolbar: tr('lblHoverToolbar') || 'Mini Hover Toolbar',
+      showHistory: tr('lblShowHistory') || 'Show Subtitle History',
+      ambientGlowEnabled: tr('lblAmbientGlow') || 'Dynamic Video Ambient Glow',
+      wordGlowEnabled: tr('lblWordGlow') || 'Auto Word Glow & Highlight',
+      autoEmojiEnabled: tr('lblAutoEmoji') || 'Auto Emoji (CapCut Style)',
+      typewriterEffect: tr('lblTypewriter') || 'RPG Typewriter Effect',
+      emotionDetection: tr('lblEmotion') || 'Auto Expressive Tone',
+      mangaSfxEnabled: tr('lblMangaSfx') || 'Manga-style SFX'
+    };
+
+    if (featurePreviewBadge) {
+      featurePreviewBadge.textContent = labelMap[activeFeaturePreviewId] || tr('lblFeaturePreview') || 'Hover any feature to preview';
+    }
+
+    switch (activeFeaturePreviewId) {
+      case 'useNativeTranslation':
+        featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill"><span class="fp-instant-tag">⚡ 0ms</span>Original YouTube CC (Instant)</div>';
+        break;
+      case 'isFreeFloating':
+        featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill fp-floating-pill">✥ Drag anywhere on screen</div>';
+        break;
+      case 'showHoverToolbar':
+        featurePreviewCanvas.innerHTML = '<div class="fp-mini-toolbar"><span>A-</span><span>A+</span><span>|</span><b>Dual</b><span>|</span><span>🔒</span></div><div class="fp-sub-pill">Hover subtitle for quick controls</div>';
+        break;
+      case 'showHistory':
+        featurePreviewCanvas.innerHTML = '<div class="fp-history-box"><div class="fp-history-row"><span class="fp-history-ts">01:12</span><span>Hello everyone!</span></div><div class="fp-history-row"><span class="fp-history-ts">01:18</span><span>Click timestamp to jump</span></div></div>';
+        break;
+      case 'ambientGlowEnabled':
+        featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill fp-ambient-pill">Aura syncs with video colors</div>';
+        break;
+      case 'wordGlowEnabled':
+        featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill">Cleared at <span class="fp-glow-word">"100%"</span> speed!</div>';
+        break;
+      case 'autoEmojiEnabled':
+        featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill">Haha that was amazing!<span class="fp-emoji-pop">😂✨</span></div>';
+        break;
+      case 'typewriterEffect': {
+        featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill"><span id="fpTypeText"></span><span class="fp-caret">▌</span></div>';
+        const target = featurePreviewCanvas.querySelector('#fpTypeText');
+        const fullText = 'Welcome to the RPG world...';
+        let idx = 0;
+        featureTypewriterTimer = setInterval(() => {
+          idx += 1;
+          if (target) target.textContent = fullText.slice(0, idx);
+          if (idx >= fullText.length) stopFeaturePreviewTimers();
+        }, 42);
+        break;
+      }
+      case 'emotionDetection':
+        featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill fp-emotion-sing">♪ La la la~ Singing tone! ♪</div>';
+        break;
+      case 'mangaSfxEnabled':
+        featurePreviewCanvas.innerHTML = '<span class="fp-manga-sfx">ゴゴゴ!</span><div class="fp-sub-pill">[Thunder] Dramatic entrance!</div>';
+        break;
+      default: {
+        const glowCls = (ambientGlowEnabledCheckbox && ambientGlowEnabledCheckbox.checked) ? ' fp-ambient-pill' : '';
+        const wordPart = (wordGlowEnabledCheckbox && wordGlowEnabledCheckbox.checked)
+          ? '<span class="fp-glow-word">"ImmerseTL"</span>'
+          : 'ImmerseTL';
+        const emojiPart = (autoEmojiEnabledCheckbox && autoEmojiEnabledCheckbox.checked)
+          ? '<span class="fp-emoji-pop">✨</span>'
+          : '';
+        featurePreviewCanvas.innerHTML = `<div class="fp-sub-pill${glowCls}">Live ${wordPart} preview${emojiPart}</div>`;
+        break;
+      }
+    }
+  }
+
+  const featureIdsForPreview = [
+    'useNativeTranslation', 'isFreeFloating', 'showHoverToolbar', 'showHistory',
+    'ambientGlowEnabled', 'wordGlowEnabled', 'autoEmojiEnabled', 'typewriterEffect',
+    'emotionDetection', 'mangaSfxEnabled'
+  ];
+
+  featureIdsForPreview.forEach((fid) => {
+    const inputEl = document.getElementById(fid);
+    if (!inputEl) return;
+    const cardEl = typeof inputEl.closest === 'function' ? inputEl.closest('.setting-group') : null;
+    if (cardEl && typeof cardEl.addEventListener === 'function') {
+      cardEl.addEventListener('mouseenter', () => renderFeaturePreview(fid));
+      cardEl.addEventListener('focusin', () => renderFeaturePreview(fid));
+    }
+    inputEl.addEventListener('change', () => renderFeaturePreview(fid));
   });
 
   // Restore last active tab if remembered
