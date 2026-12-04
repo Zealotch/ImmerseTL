@@ -14,13 +14,27 @@
 
 A lightweight Chrome extension that replaces YouTube's default caption box with a customizable subtitle overlay. Built for watching VTuber streams, anime clips, RPG playthroughs, podcasts, and Shorts — with dual-language lines, custom glossaries, game-style themes, and instant translation.
 
-[What's New in v2.0](#-whats-new-in-v20) • [Features](#-core-features) • [15 Themes](#-15-built-in-themes) • [Guides](#-how-to-use) • [Install](#-installation) • [FAQ](#-faq)
+[What's New](#-whats-new-in-v22) • [Features](#-core-features) • [19 Themes](#-19-built-in-themes) • [Guides](#-how-to-use) • [Install](#-installation) • [FAQ](#-faq)
 
 </div>
 
 ---
 
-## What's New in v2.0
+## What's New in v2.2
+
+- **Subtitle Textures:** Subtle box overlays — Grain, Scanline, Paper, or Grid.
+- **4 New Animations:** Drop-in, Zoom-fade, Type-snap, and Glow-reveal (16 animations total).
+- **Solid | ✨ Gradient switcher:** One unified control for Subtitle Text Color with 5 exclusive gradients.
+- **Font size per player mode:** Normal, Theater, Fullscreen, and Shorts remember their own size (Fullscreen defaults to +25%).
+- **Independent Fullscreen position:** Dragged position in Fullscreen is saved separately; **Reset Position** now resets it too.
+- **Fixes:** Text Gradient on the Invisible theme no longer turns dark with Outline & Shadow on.
+- **Under the hood:** Popup code split into `popup/` modules.
+
+### v2.1 — Style Pack
+- **4 New Themes:** JRPG 16-Bit, Holo-Pop (VTuber), Editorial (A24 Minimal), and Lo-Fi Chalkboard (19 themes total).
+- **UI Accent Colors**, **Layout & Shape** controls, **Dual hierarchy**, 3 kinetic animations, and a **Live Feature Preview**.
+
+### v2.0
 
 - **Works on every YouTube player:** Regular Watch videos, Fullscreen, Live Streams, **YouTube Shorts**, **Miniplayer**, and **Home/Search Inline Previews**.
 - **Separate Shorts controls:** Your font size (`px`), Single/Dual mode, drag position, and position lock in Shorts are saved separately from regular/Fullscreen videos.
@@ -48,10 +62,10 @@ A lightweight Chrome extension that replaces YouTube's default caption box with 
 
 ---
 
-## 15 Built-in Themes
+## 19 Built-in Themes
 
 <details>
-<summary><strong>Click to see all 15 themes & presets</strong></summary>
+<summary><strong>Click to see all 19 themes & presets</strong></summary>
 
 | Theme | Style |
 | :--- | :--- |
@@ -70,6 +84,10 @@ A lightweight Chrome extension that replaces YouTube's default caption box with 
 | **Gaming HUD** | Tactical blue-accented frame |
 | **Sakura** | Soft translucent pink frame |
 | **Nature** | Calm dark-green frosted panel |
+| **JRPG 16-Bit** *(v2.1)* | Pixel-style retro RPG dialogue box |
+| **Holo-Pop (VTuber)** *(v2.1)* | Bright holographic pop frame with Dark/Light preview |
+| **Editorial (A24 Minimal)** *(v2.1)* | Clean, minimal cinematic text |
+| **Lo-Fi Chalkboard** *(v2.1)* | Chalk-on-board classroom look |
 
 Also includes **7 one-click Quick Presets** plus unlimited **Custom Presets** you can save and share.
 
