@@ -294,6 +294,10 @@
           <option value="blur-focus" data-i18n="animBlurFocus">🎬 Cinema Blur-Focus</option>
           <option value="word-pop" data-i18n="animWordPop">💬 Word-by-Word Pop</option>
           <option value="elastic-wave" data-i18n="animElasticWave">🌊 Elastic Pop</option>
+          <option value="drop-in" data-i18n="animDropIn">⬇️ Soft Drop-In</option>
+          <option value="zoom-fade" data-i18n="animZoomFade">🔍 Cinema Zoom-In</option>
+          <option value="type-snap" data-i18n="animTypeSnap">⚡ Kinetic Snap</option>
+          <option value="glow-reveal" data-i18n="animGlowReveal">✨ Soft Glow Reveal</option>
           <option value="subtle" data-i18n="animSubtle">🍃 Subtle (Soft Fade)</option>
           <option value="off" data-i18n="animOff">⛔ Off (Instant)</option>
         </select>
@@ -338,10 +342,14 @@
       </div>
 
       <div>
-        <div class="setting-header" style="margin-bottom: 4px;">
+        <div class="setting-header" style="margin-bottom: 5px;">
           <label for="fontColor" data-i18n="lblFontColor">Subtitle Text Color</label>
+          <div class="seg-btn-group color-mode-switch" id="colorModeSwitch" role="group" aria-label="Color mode">
+            <button type="button" class="seg-btn seg-text-btn active" data-color-mode="solid">Solid</button>
+            <button type="button" class="seg-btn seg-text-btn" data-color-mode="gradient">✨ Gradient</button>
+          </div>
         </div>
-        <div class="color-select-row">
+        <div class="color-select-row" id="solidColorRow">
           <div class="select-wrapper">
             <select id="fontColor">
               <option value="#ffffff" data-i18n="colorWhite">🤍 Standard White</option>
@@ -358,6 +366,18 @@
           <div class="color-picker-wrap" data-i18n-title="tipColorPicker" title="Click to pick a custom color">
             <div id="colorPreviewDot" class="color-preview-dot"></div>
             <input type="color" id="customColorPicker" class="color-picker-input" value="#ffffff">
+          </div>
+        </div>
+        <div class="color-select-row" id="gradientColorRow" style="display: none;">
+          <div class="select-wrapper">
+            <select id="textGradient">
+              <option value="none" data-i18n="gradNone" hidden>None (Solid Color)</option>
+              <option value="gold" data-i18n="gradGold">🏆 Gold RPG</option>
+              <option value="cyber" data-i18n="gradCyber">⚡ Cyber Cyan-Pink</option>
+              <option value="sakura" data-i18n="gradSakura">🌸 Sakura Sunset</option>
+              <option value="crimson" data-i18n="gradCrimson">❤️‍🔥 Red Crimson</option>
+              <option value="ice" data-i18n="gradIce">❄️ Ice Blue</option>
+            </select>
           </div>
         </div>
       </div>
@@ -487,19 +507,7 @@
         <span class="ifx-ctrl"><input type="range" id="letterSpacing" min="-1" max="6" step="0.5" value="0"><span class="ifx-val" id="letterSpacingVal">0px</span></span>
       </div>
 
-      <div class="ifx-row">
-        <label for="textGradient" data-i18n="lblTextGradient">Text Gradient</label>
-        <div class="select-wrapper" style="flex: 0 0 165px;">
-          <select id="textGradient">
-            <option value="none" data-i18n="gradNone">None (Solid Color)</option>
-            <option value="gold" data-i18n="gradGold">Gold RPG</option>
-            <option value="cyber" data-i18n="gradCyber">Cyber Cyan-Pink</option>
-            <option value="sakura" data-i18n="gradSakura">Sakura Sunset</option>
-            <option value="crimson" data-i18n="gradCrimson">ImmerseTL Crimson</option>
-            <option value="ice" data-i18n="gradIce">Ice Blue</option>
-          </select>
-        </div>
-      </div>
+      <!-- textGradient moved to Subtitle Text Color (Solid | Gradient switcher) -->
 
       <div class="dual-opt-divider">
         <div class="label-info-row">
@@ -556,6 +564,19 @@
               <option value="sharp" data-i18n="radiusSharp">Sharp (0px)</option>
               <option value="rounded" data-i18n="radiusRounded">Rounded (14px)</option>
               <option value="pill" data-i18n="radiusPill">Pill (Capsule)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="ifx-row">
+          <label for="subtitleTexture" data-i18n="lblSubTexture">Box Texture</label>
+          <div class="select-wrapper" style="flex: 0 0 165px;">
+            <select id="subtitleTexture">
+              <option value="none" data-i18n="texNone">None (Clean)</option>
+              <option value="grain" data-i18n="texGrain">Film Grain</option>
+              <option value="scanline" data-i18n="texScanline">Subtle Scanline</option>
+              <option value="paper" data-i18n="texPaper">Warm Paper</option>
+              <option value="grid" data-i18n="texGrid">HUD Grid</option>
             </select>
           </div>
         </div>
@@ -820,7 +841,7 @@
       </button>
     </div>
 
-    <div class="popup-footer">ImmerseTL v2.1.0</div>
+    <div class="popup-footer">ImmerseTL v2.2.0</div>
   </div>
 
   <!-- Full-View Custom Glossary Drawer -->
@@ -864,6 +885,8 @@
 
   <script src="common.js"></script>
   <script src="locales.js"></script>
+  <script src="popup/popup-core.js"></script>
+  <script src="popup/popup-preview.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@
 
 **Custom YouTube Subtitle Overlay — 100% Free, No API Keys, Works Everywhere on YouTube**
 
-[![Version](https://img.shields.io/badge/version-2.1.0-ff3333?style=for-the-badge)](https://github.com/Zealotch/ImmerseTL/releases)
+[![Version](https://img.shields.io/badge/version-2.2.0-ff3333?style=for-the-badge)](https://github.com/Zealotch/ImmerseTL/releases)
 [![Chrome MV3](https://img.shields.io/badge/Chrome-Manifest%20V3-1e1e24?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/Zealotch/ImmerseTL/releases)
 [![No API Key](https://img.shields.io/badge/100%25%20Free-No%20API%20Key-10b981?style=for-the-badge)](#)
 [![Languages](https://img.shields.io/badge/UI-EN%20%7C%20ID%20%7C%20JA%20%7C%20KO%20%7C%20ZH-3b82f6?style=for-the-badge)](#)
@@ -136,7 +136,7 @@ ImmerseTL runs a 2-pass glossary (before and after translation) so character nam
 
 Install directly in Chrome, Edge, or Brave in under a minute:
 
-1. Download **`ImmerseTL-v2.1.0.zip`** from the [**Releases**](https://github.com/Zealotch/ImmerseTL/releases) page.
+1. Download **`ImmerseTL-v2.2.0.zip`** from the [**Releases**](https://github.com/Zealotch/ImmerseTL/releases) page.
 2. Unzip it into a permanent folder (for example `Documents/ImmerseTL`).
 3. Open `chrome://extensions/` in your browser.
 4. Turn on **Developer mode** (top-right switch).

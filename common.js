@@ -249,6 +249,8 @@ const PRESETS = Object.freeze({
 const DEFAULT_SETTINGS = Object.freeze({
   isSubtitleOverlayEnabled: true,
   fontSize: 28,
+  theaterFontSize: null, // null = inherit fontSize, or number (10..72) auto-saved for Theater Mode
+  fullscreenFontSize: null, // null = auto-scale +25% of fontSize, or number (10..72) auto-saved for Fullscreen
   shortsFontSize: 18,
   bgOpacity: 60,
   bgBlur: 8,
@@ -263,6 +265,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   subtitleAlign: 'center', // 'left' | 'center' | 'right'
   subtitleMaxWidth: 80, // 50..95 (%)
   subtitleRadius: 'theme', // 'theme' | 'sharp' | 'rounded' | 'pill'
+  subtitleTexture: 'none', // 'none' | 'grain' | 'scanline' | 'paper' | 'grid'
   uiLang: 'en',
   uiAccent: 'red',
   targetLang: 'id',
@@ -294,6 +297,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   customPresets: {},
   dragX: 0,
   dragY: 0,
+  fullscreenDragX: 0,
+  fullscreenDragY: 0,
   shortsDragX: 0,
   shortsDragY: 0,
   historyDragX: 0,
@@ -316,6 +321,7 @@ const INVISIBLE_FX_STYLES = Object.freeze(['both', 'outline', 'shadow']);
 const UI_ACCENTS = Object.freeze(['red', 'blue', 'pink', 'yellow', 'emerald', 'violet', 'cyan', 'mono']);
 const SUBTITLE_ALIGNS = Object.freeze(['left', 'center', 'right']);
 const SUBTITLE_RADII = Object.freeze(['theme', 'sharp', 'rounded', 'pill']);
+const SUBTITLE_TEXTURES = Object.freeze(['none', 'grain', 'scanline', 'paper', 'grid']);
 const DUAL_TOP_TRACKS = Object.freeze(['auto', 'romaji', 'original']);
 const DUAL_REF_COLORS = Object.freeze({
   auto: '',
@@ -394,6 +400,7 @@ const CHANNEL_PROFILE_KEYS = Object.freeze([
   'subtitleAlign',
   'subtitleMaxWidth',
   'subtitleRadius',
+  'subtitleTexture',
   'glossaryEnabled'
 ]);
 
@@ -749,6 +756,12 @@ function validateSettings(settings) {
   return {
     isSubtitleOverlayEnabled: typeof settings.isSubtitleOverlayEnabled === 'boolean' ? settings.isSubtitleOverlayEnabled : DEFAULT_SETTINGS.isSubtitleOverlayEnabled,
     fontSize: typeof settings.fontSize === 'number' ? clamp(settings.fontSize, SETTINGS_LIMITS.fontSize.min, SETTINGS_LIMITS.fontSize.max) : DEFAULT_SETTINGS.fontSize,
+    theaterFontSize: (typeof settings.theaterFontSize === 'number' && Number.isFinite(settings.theaterFontSize))
+      ? clamp(Math.round(settings.theaterFontSize), SETTINGS_LIMITS.fontSize.min, SETTINGS_LIMITS.fontSize.max)
+      : null,
+    fullscreenFontSize: (typeof settings.fullscreenFontSize === 'number' && Number.isFinite(settings.fullscreenFontSize))
+      ? clamp(Math.round(settings.fullscreenFontSize), SETTINGS_LIMITS.fontSize.min, SETTINGS_LIMITS.fontSize.max)
+      : null,
     bgOpacity: typeof settings.bgOpacity === 'number' ? clamp(settings.bgOpacity, SETTINGS_LIMITS.bgOpacity.min, SETTINGS_LIMITS.bgOpacity.max) : DEFAULT_SETTINGS.bgOpacity,
     bgBlur: typeof settings.bgBlur === 'number' ? clamp(settings.bgBlur, SETTINGS_LIMITS.bgBlur.min, SETTINGS_LIMITS.bgBlur.max) : DEFAULT_SETTINGS.bgBlur,
     fontColor: typeof settings.fontColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(settings.fontColor) ? settings.fontColor : DEFAULT_SETTINGS.fontColor,
@@ -764,6 +777,7 @@ function validateSettings(settings) {
       ? clamp(Math.round(settings.subtitleMaxWidth), SETTINGS_LIMITS.subtitleMaxWidth.min, SETTINGS_LIMITS.subtitleMaxWidth.max)
       : DEFAULT_SETTINGS.subtitleMaxWidth,
     subtitleRadius: SUBTITLE_RADII.includes(settings.subtitleRadius) ? settings.subtitleRadius : DEFAULT_SETTINGS.subtitleRadius,
+    subtitleTexture: SUBTITLE_TEXTURES.includes(settings.subtitleTexture) ? settings.subtitleTexture : DEFAULT_SETTINGS.subtitleTexture,
     translateMode: typeof settings.translateMode === 'string' ? settings.translateMode : DEFAULT_SETTINGS.translateMode,
     dualTopTrack: DUAL_TOP_TRACKS.includes(settings.dualTopTrack) ? settings.dualTopTrack : DEFAULT_SETTINGS.dualTopTrack,
     dualSwapOrder: typeof settings.dualSwapOrder === 'boolean' ? settings.dualSwapOrder : DEFAULT_SETTINGS.dualSwapOrder,
@@ -774,7 +788,7 @@ function validateSettings(settings) {
     dualRefColor: (typeof settings.dualRefColor === 'string' && settings.dualRefColor in DUAL_REF_COLORS)
       ? settings.dualRefColor
       : DEFAULT_SETTINGS.dualRefColor,
-    animationLevel: ['full', 'subtle', 'slide-up', 'expand', 'slice', 'bounce', 'burn', 'ripple', 'flip', 'blur-focus', 'word-pop', 'elastic-wave', 'off'].includes(settings.animationLevel) ? settings.animationLevel : DEFAULT_SETTINGS.animationLevel,
+    animationLevel: ['full', 'subtle', 'slide-up', 'expand', 'slice', 'bounce', 'burn', 'ripple', 'flip', 'blur-focus', 'word-pop', 'elastic-wave', 'drop-in', 'zoom-fade', 'type-snap', 'glow-reveal', 'off'].includes(settings.animationLevel) ? settings.animationLevel : DEFAULT_SETTINGS.animationLevel,
     showHistory: typeof settings.showHistory === 'boolean' ? settings.showHistory : DEFAULT_SETTINGS.showHistory,
     showHoverToolbar: typeof settings.showHoverToolbar === 'boolean' ? settings.showHoverToolbar : DEFAULT_SETTINGS.showHoverToolbar,
     isFreeFloating: typeof settings.isFreeFloating === 'boolean' ? settings.isFreeFloating : DEFAULT_SETTINGS.isFreeFloating,
@@ -797,6 +811,8 @@ function validateSettings(settings) {
     customPresets: typeof settings.customPresets === 'object' && settings.customPresets !== null ? settings.customPresets : DEFAULT_SETTINGS.customPresets,
     dragX: typeof settings.dragX === 'number' ? settings.dragX : DEFAULT_SETTINGS.dragX,
     dragY: typeof settings.dragY === 'number' ? settings.dragY : DEFAULT_SETTINGS.dragY,
+    fullscreenDragX: typeof settings.fullscreenDragX === 'number' ? settings.fullscreenDragX : DEFAULT_SETTINGS.fullscreenDragX,
+    fullscreenDragY: typeof settings.fullscreenDragY === 'number' ? settings.fullscreenDragY : DEFAULT_SETTINGS.fullscreenDragY,
     historyDragX: typeof settings.historyDragX === 'number' ? settings.historyDragX : DEFAULT_SETTINGS.historyDragX,
     historyDragY: typeof settings.historyDragY === 'number' ? settings.historyDragY : DEFAULT_SETTINGS.historyDragY,
     invisibleFxEnabled: typeof settings.invisibleFxEnabled === 'boolean' ? settings.invisibleFxEnabled : DEFAULT_SETTINGS.invisibleFxEnabled,
@@ -821,6 +837,7 @@ const ImmerseTL_Common = {
   UI_ACCENTS,
   SUBTITLE_ALIGNS,
   SUBTITLE_RADII,
+  SUBTITLE_TEXTURES,
   DUAL_TOP_TRACKS,
   DUAL_REF_COLORS,
   GLOSSARY_MAX_ENTRIES,

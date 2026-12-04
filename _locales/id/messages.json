@@ -594,19 +594,19 @@
     "message": "Mati (Warna Solid)"
   },
   "gradGold": {
-    "message": "Gold RPG"
+    "message": "🏆 Gold RPG"
   },
   "gradCyber": {
-    "message": "Cyber Cyan-Pink"
+    "message": "⚡ Cyber Cyan-Pink"
   },
   "gradSakura": {
-    "message": "Sakura Sunset"
+    "message": "🌸 Sakura Sunset"
   },
   "gradCrimson": {
-    "message": "ImmerseTL Crimson"
+    "message": "❤️‍🔥 Red Crimson"
   },
   "gradIce": {
-    "message": "Ice Blue"
+    "message": "❄️ Ice Blue"
   },
   "lblSpeakerColor": {
     "message": "Warna Pembicara Otomatis"
@@ -751,5 +751,35 @@
   },
   "tipReplayFeature": {
     "message": "Putar ulang demo fitur"
+  },
+  "lblSubTexture": {
+    "message": "Tekstur Kotak"
+  },
+  "texNone": {
+    "message": "Polos (Bersih)"
+  },
+  "texGrain": {
+    "message": "Film Grain"
+  },
+  "texScanline": {
+    "message": "Garis Scanline Tipis"
+  },
+  "texPaper": {
+    "message": "Kertas Hangat"
+  },
+  "texGrid": {
+    "message": "Kisi HUD"
+  },
+  "animDropIn": {
+    "message": "⬇️ Turun Halus (Drop-In)"
+  },
+  "animZoomFade": {
+    "message": "🔍 Zoom Sinematik"
+  },
+  "animTypeSnap": {
+    "message": "⚡ Kilat Kinetik (Snap)"
+  },
+  "animGlowReveal": {
+    "message": "✨ Pendar Cahaya Halus"
   }
 }

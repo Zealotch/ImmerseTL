@@ -15,8 +15,8 @@ describe('Style Pack v2.1 - Stage 4 (Live Interactive Feature Preview Stage)', (
     }
   });
 
-  it('wires interactive preview demos for all 10 Features-tab toggles in popup.js', () => {
-    const js = fs.readFileSync(path.join(ROOT_DIR, 'popup.js'), 'utf8');
+  it('wires interactive preview demos for all 10 Features-tab toggles in popup/popup-preview.js', () => {
+    const js = fs.readFileSync(path.join(ROOT_DIR, 'popup', 'popup-preview.js'), 'utf8');
     const all10 = [
       'useNativeTranslation', 'isFreeFloating', 'showHoverToolbar', 'showHistory',
       'ambientGlowEnabled', 'wordGlowEnabled', 'autoEmojiEnabled', 'typewriterEffect',

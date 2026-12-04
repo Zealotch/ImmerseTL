@@ -1,16 +1,22 @@
 // popup.js - ImmerseTL Advanced Settings Controller & Quick Presets
 
+// Node/Test compatibility: auto-load modular popup helpers when required directly
+if (typeof require === 'function') {
+  try {
+    const rootRef = (typeof window !== 'undefined') ? window : globalThis;
+    if (!rootRef.ImmerseTL_Popup || !rootRef.ImmerseTL_Popup.core) require('./popup/popup-core.js');
+    if (!rootRef.ImmerseTL_Popup || !rootRef.ImmerseTL_Popup.preview) require('./popup/popup-preview.js');
+  } catch (e) {}
+}
+
+const popupModules = ((typeof window !== 'undefined' && window.ImmerseTL_Popup) || (typeof globalThis !== 'undefined' && globalThis.ImmerseTL_Popup) || {});
+const popupCore = popupModules.core || {};
+const popupPreview = popupModules.preview || {};
+
 // Anti-flash: apply cached UI accent color synchronously before DOMContentLoaded paint
-try {
-  const cachedAccent = typeof localStorage !== 'undefined' ? localStorage.getItem('itl_ui_accent') : null;
-  if (cachedAccent && typeof document !== 'undefined' && document.documentElement) {
-    if (document.documentElement.dataset) {
-      document.documentElement.dataset.accent = cachedAccent;
-    } else if (typeof document.documentElement.setAttribute === 'function') {
-      document.documentElement.setAttribute('data-accent', cachedAccent);
-    }
-  }
-} catch (e) {}
+if (typeof popupCore.applyCachedUiAccent === 'function') {
+  popupCore.applyCachedUiAccent();
+}
 
 document.addEventListener('DOMContentLoaded', () => {
   let currentUiLang = 'en';
@@ -72,116 +78,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // --- CUSTOM CRIMSON-GLASS DROPDOWN ENHANCER ---
-  const customSelectControllers = [];
+  // --- CUSTOM CRIMSON-GLASS DROPDOWN ENHANCER (delegated to popup-core.js) ---
+  const customSelectMgr = typeof popupCore.createCustomSelectManager === 'function'
+    ? popupCore.createCustomSelectManager()
+    : { init: () => {}, refreshAll: () => {} };
   function refreshAllCustomSelects() {
-    customSelectControllers.forEach((ctrl) => ctrl.sync());
+    customSelectMgr.refreshAll();
   }
-
   function initCustomSelects() {
-    if (typeof document.querySelectorAll !== 'function') return;
-    const selects = document.querySelectorAll('.select-wrapper > select');
-    if (!selects || selects.length === 0) return;
-
-    const closeAll = (exceptWrap = null) => {
-      customSelectControllers.forEach((ctrl) => {
-        if (ctrl.wrap !== exceptWrap) {
-          ctrl.wrap.classList.remove('open', 'open-up');
-          const grp = ctrl.wrap.closest ? ctrl.wrap.closest('.setting-group') : null;
-          if (grp) grp.classList.remove('has-open-select');
-        }
-      });
-    };
-
-    selects.forEach((select) => {
-      if (!select || select._itlEnhanced || !select.parentElement) return;
-      select._itlEnhanced = true;
-      select.classList.add('itl-native-select-hidden');
-
-      const wrap = document.createElement('div');
-      wrap.className = 'itl-cs-wrap';
-
-      const trigger = document.createElement('button');
-      trigger.type = 'button';
-      trigger.className = 'itl-cs-trigger';
-
-      const labelSpan = document.createElement('span');
-      labelSpan.className = 'itl-cs-label';
-      trigger.appendChild(labelSpan);
-
-      const menu = document.createElement('div');
-      menu.className = 'itl-cs-menu';
-
-      const sync = () => {
-        menu.innerHTML = '';
-        const selectedOpt = select.options && select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
-        labelSpan.textContent = selectedOpt ? selectedOpt.textContent : '';
-
-        const appendOptionBtn = (opt) => {
-          if (opt.hidden) return;
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'itl-cs-option' + (opt.value === select.value ? ' is-selected' : '');
-          btn.textContent = opt.textContent;
-          btn.disabled = Boolean(opt.disabled);
-          btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (select.value !== opt.value) {
-              select.value = opt.value;
-              select.dispatchEvent(new Event('change', { bubbles: true }));
-            }
-            wrap.classList.remove('open', 'open-up');
-            sync();
-          });
-          menu.appendChild(btn);
-        };
-
-        Array.from(select.children || []).forEach((node) => {
-          if (node.tagName === 'OPTGROUP') {
-            const grp = document.createElement('div');
-            grp.className = 'itl-cs-group-label';
-            grp.textContent = node.label || '';
-            menu.appendChild(grp);
-            Array.from(node.children || []).forEach((opt) => {
-              if (opt.tagName === 'OPTION') appendOptionBtn(opt);
-            });
-          } else if (node.tagName === 'OPTION') {
-            appendOptionBtn(node);
-          }
-        });
-      };
-
-      trigger.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const willOpen = !wrap.classList.contains('open');
-        closeAll(willOpen ? wrap : null);
-        const parentGroup = wrap.closest ? wrap.closest('.setting-group') : null;
-        if (willOpen) {
-          sync();
-          const rect = trigger.getBoundingClientRect();
-          if (rect && rect.bottom > 360) wrap.classList.add('open-up');
-          else wrap.classList.remove('open-up');
-          wrap.classList.add('open');
-          if (parentGroup) parentGroup.classList.add('has-open-select');
-        } else {
-          wrap.classList.remove('open', 'open-up');
-          if (parentGroup) parentGroup.classList.remove('has-open-select');
-        }
-      });
-
-      select.addEventListener('change', sync);
-
-      wrap.appendChild(trigger);
-      wrap.appendChild(menu);
-      select.parentElement.appendChild(wrap);
-      customSelectControllers.push({ wrap, sync });
-      sync();
-    });
-
-    document.addEventListener('click', () => closeAll(null));
-    document.addEventListener('keydown', (e) => {
-      if (e && e.key === 'Escape') closeAll(null);
-    });
+    customSelectMgr.init();
   }
 
   // Initial pass in default English before storage loads
@@ -213,18 +118,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const bgBlurInput = document.getElementById('bgBlurInput');
 
   function updateRangeFill(slider) {
-    if (!slider || !slider.style) return;
-    const min = Number(slider.min || 0);
-    const max = Number(slider.max || 100);
-    const val = Number(slider.value || 0);
-    const pct = max > min ? Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100)) : 0;
-    slider.style.background = `linear-gradient(to right, var(--accent, #ff3333) 0%, var(--accent, #ff3333) ${pct}%, rgba(255, 255, 255, 0.08) ${pct}%, rgba(255, 255, 255, 0.08) 100%)`;
+    if (typeof popupCore.updateRangeFill === 'function') popupCore.updateRangeFill(slider);
   }
 
   // Colors & Themes
   const fontColorSelect = document.getElementById('fontColor');
   const customColorPicker = document.getElementById('customColorPicker');
   const colorPreviewDot = document.getElementById('colorPreviewDot');
+  const colorModeSwitch = document.getElementById('colorModeSwitch');
+  const solidColorRow = document.getElementById('solidColorRow');
+  const gradientColorRow = document.getElementById('gradientColorRow');
   const subtitleThemeSelect = document.getElementById('subtitleTheme');
   const animationLevelSelect = document.getElementById('animationLevel');
   const fontFamilySelect = document.getElementById('fontFamily');
@@ -239,6 +142,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const subtitleMaxWidthSlider = document.getElementById('subtitleMaxWidth');
   const subtitleMaxWidthVal = document.getElementById('subtitleMaxWidthVal');
   const subtitleRadiusSelect = document.getElementById('subtitleRadius');
+  const subtitleTextureSelect = document.getElementById('subtitleTexture');
   let currentSubtitleAlign = 'center';
   const themePreview = document.getElementById('themePreview');
   const previewBgToggle = document.getElementById('previewBgToggle');
@@ -404,11 +308,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (themeName && themeName !== 'default') {
       themePreview.classList.add('preview-' + themeName);
     }
-    if (isPreviewLightBg && themeName === 'invisible') {
+    if (isPreviewLightBg && themeName === 'vtuberPop') {
       themePreview.classList.add('preview-light-bg');
     }
     if (previewBgToggle) {
-      previewBgToggle.style.display = (themeName === 'invisible') ? 'inline-flex' : 'none';
+      previewBgToggle.style.display = (themeName === 'vtuberPop') ? 'inline-flex' : 'none';
     }
 
     // Reflect live bgOpacity & bgBlur on backdrop-based themes
@@ -426,12 +330,17 @@ document.addEventListener('DOMContentLoaded', () => {
       themePreview.style.webkitBackdropFilter = '';
     }
 
-    // Reflect Corner Radius override in Theme Preview
+    // Reflect Corner Radius & Box Texture override in Theme Preview
     const radVal = subtitleRadiusSelect ? subtitleRadiusSelect.value : 'theme';
     if (radVal === 'sharp') themePreview.style.borderRadius = '0px';
     else if (radVal === 'rounded') themePreview.style.borderRadius = '14px';
     else if (radVal === 'pill') themePreview.style.borderRadius = '999px';
     else themePreview.style.borderRadius = '';
+
+    const texVal = subtitleTextureSelect ? subtitleTextureSelect.value : 'none';
+    if (texVal && texVal !== 'none') {
+      themePreview.classList.add('preview-tex-' + texVal);
+    }
 
     const previewText = themePreview.querySelector('.theme-preview-text');
     if (previewText) {
@@ -452,52 +361,41 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         previewText.innerHTML = 'Sample subtitle text 字幕サンプル';
       }
-      if (themeName === 'invisible' && commonApi) {
-        const fx = commonApi.buildInvisibleTextFx(currentInvisibleFx());
-        previewText.style.textShadow = fx.textShadow;
-        previewText.style.webkitTextStroke = `${fx.strokeWidth} ${fx.strokeColor}`;
-        previewText.style.paintOrder = 'stroke fill';
+      const activeGradKey = textGradientSelect ? textGradientSelect.value : 'none';
+      const activeGradCss = (commonApi && commonApi.TEXT_GRADIENTS && activeGradKey && commonApi.TEXT_GRADIENTS[activeGradKey]) || '';
+      if (activeGradCss) {
+        previewText.style.backgroundImage = activeGradCss;
+        previewText.style.webkitBackgroundClip = 'text';
+        previewText.style.backgroundClip = 'text';
+        previewText.style.webkitTextFillColor = 'transparent';
+        previewText.style.textShadow = 'none';
+        previewText.style.webkitTextStroke = '0px transparent';
+        previewText.style.filter = 'drop-shadow(0 1px 0 rgba(0,0,0,0.95)) drop-shadow(0 -1px 0 rgba(0,0,0,0.95)) drop-shadow(1px 0 0 rgba(0,0,0,0.95)) drop-shadow(-1px 0 0 rgba(0,0,0,0.95)) drop-shadow(0 2px 4px rgba(0,0,0,0.85))';
       } else {
-        previewText.style.textShadow = '';
-        previewText.style.webkitTextStroke = '';
-        previewText.style.paintOrder = '';
+        previewText.style.backgroundImage = '';
+        previewText.style.webkitBackgroundClip = '';
+        previewText.style.backgroundClip = '';
+        previewText.style.webkitTextFillColor = '';
+        previewText.style.filter = '';
+        if (themeName === 'invisible' && commonApi) {
+          const fx = commonApi.buildInvisibleTextFx(currentInvisibleFx());
+          previewText.style.textShadow = fx.textShadow;
+          previewText.style.webkitTextStroke = `${fx.strokeWidth} ${fx.strokeColor}`;
+          previewText.style.paintOrder = 'stroke fill';
+        } else {
+          previewText.style.textShadow = '';
+          previewText.style.webkitTextStroke = '';
+          previewText.style.paintOrder = '';
+        }
       }
     }
     refreshInvisibleFxUI();
   }
 
   function replayPreviewAnimation() {
-    const animPreviewText = document.getElementById('animPreviewText');
-    if (!animPreviewText) return;
-    const anim = animationLevelSelect ? animationLevelSelect.value : 'full';
-    const animClasses = [
-      'prev-anim-fade', 'prev-anim-slide-up', 'prev-anim-expand', 'prev-anim-slice',
-      'prev-anim-bounce', 'prev-anim-burn', 'prev-anim-ripple', 'prev-anim-flip',
-      'prev-anim-blur-focus', 'prev-anim-elastic'
-    ];
-    animPreviewText.classList.remove(...animClasses);
-    animPreviewText.textContent = 'Sample subtitle animation 字幕';
-    void animPreviewText.offsetWidth;
-    if (anim === 'off') return;
-    if (anim === 'word-pop') {
-      const words = animPreviewText.textContent.split(/\s+/);
-      animPreviewText.innerHTML = words
-        .map((w, i) => `<span class="anim-preview-word" style="--word-idx:${i}">${w}</span>`)
-        .join(' ');
-      return;
+    if (typeof popupPreview.replayAnimationPreview === 'function') {
+      popupPreview.replayAnimationPreview(animationLevelSelect);
     }
-    const classMap = {
-      'slide-up': 'prev-anim-slide-up',
-      'expand': 'prev-anim-expand',
-      'slice': 'prev-anim-slice',
-      'bounce': 'prev-anim-bounce',
-      'burn': 'prev-anim-burn',
-      'ripple': 'prev-anim-ripple',
-      'flip': 'prev-anim-flip',
-      'blur-focus': 'prev-anim-blur-focus',
-      'elastic-wave': 'prev-anim-elastic'
-    };
-    animPreviewText.classList.add(classMap[anim] || 'prev-anim-fade');
   }
 
   if (replayPreviewAnimBtn) {
@@ -515,13 +413,39 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Helper: Update color controls (dropdown, swatch, preview)
-  function setColorState(color) {
+  function setColorModeUI(mode) {
+    const isGrad = mode === 'gradient';
+    if (solidColorRow) solidColorRow.style.display = isGrad ? 'none' : 'flex';
+    if (gradientColorRow) gradientColorRow.style.display = isGrad ? 'flex' : 'none';
+    if (colorModeSwitch && typeof colorModeSwitch.querySelectorAll === 'function') {
+      colorModeSwitch.querySelectorAll('[data-color-mode]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.colorMode === (isGrad ? 'gradient' : 'solid'));
+      });
+    }
+  }
+
+  // Helper: Update color controls (Solid | Gradient mode switcher, swatch, preview)
+  function setColorState(color, gradKey) {
+    const resolvedGrad = (gradKey !== undefined) ? gradKey : (textGradientSelect ? textGradientSelect.value : 'none');
+    if (textGradientSelect) textGradientSelect.value = resolvedGrad || 'none';
+
+    const gradCss = (commonApi && commonApi.TEXT_GRADIENTS && resolvedGrad && resolvedGrad !== 'none' && commonApi.TEXT_GRADIENTS[resolvedGrad]) || '';
+    if (gradCss) {
+      setColorModeUI('gradient');
+      const currentTheme = subtitleThemeSelect ? subtitleThemeSelect.value : 'default';
+      updateThemePreview(currentTheme, color || (customColorPicker ? customColorPicker.value : '#ffffff'));
+      refreshAllCustomSelects();
+      return;
+    }
+
+    setColorModeUI('solid');
     if (!color) return;
     if (customColorPicker) customColorPicker.value = color;
-    if (colorPreviewDot) colorPreviewDot.style.backgroundColor = color;
+    if (colorPreviewDot) {
+      colorPreviewDot.style.backgroundImage = '';
+      colorPreviewDot.style.backgroundColor = color;
+    }
 
-    // Check if matches an existing dropdown option
     let matched = false;
     if (fontColorSelect) {
       for (let i = 0; i < fontColorSelect.options.length; i++) {
@@ -538,6 +462,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const currentTheme = subtitleThemeSelect ? subtitleThemeSelect.value : 'default';
     updateThemePreview(currentTheme, color);
+    refreshAllCustomSelects();
   }
 
   // Helper: Notify active YouTube tab directly for 0ms latency updates
@@ -623,7 +548,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (bgBlurInput) bgBlurInput.value = s.bgBlur;
 
     if (subtitleThemeSelect) subtitleThemeSelect.value = s.subtitleTheme;
-    setColorState(s.fontColor);
+    setColorState(s.fontColor, s.textGradient || 'none');
 
     if (enableSubtitleCheckbox) enableSubtitleCheckbox.checked = s.isSubtitleOverlayEnabled;
     if (useNativeTranslationCheckbox && s.useNativeTranslation !== undefined) {
@@ -661,6 +586,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (subtitleMaxWidthVal) subtitleMaxWidthVal.textContent = `${s.subtitleMaxWidth}%`;
     }
     if (subtitleRadiusSelect && s.subtitleRadius !== undefined) subtitleRadiusSelect.value = s.subtitleRadius;
+    if (subtitleTextureSelect && s.subtitleTexture !== undefined) subtitleTextureSelect.value = s.subtitleTexture;
     refreshAllCustomSelects();
 
     // Presets saved from the Invisible theme carry their Outline & Shadow; built-in presets keep the user's current FX
@@ -678,10 +604,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function normalizeUiAccent(accent) {
-    const allowed = (typeof window !== 'undefined' && window.ImmerseTL_Common && Array.isArray(window.ImmerseTL_Common.UI_ACCENTS))
-      ? window.ImmerseTL_Common.UI_ACCENTS
-      : ['red', 'blue', 'pink', 'yellow', 'emerald', 'violet', 'cyan', 'mono'];
-    return allowed.includes(accent) ? accent : 'red';
+    return typeof popupCore.normalizeUiAccent === 'function' ? popupCore.normalizeUiAccent(accent) : (accent || 'red');
   }
 
   function applyUiAccent(accent) {
@@ -756,6 +679,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (subtitleMaxWidthSlider) { subtitleMaxWidthSlider.value = maxW; updateRangeFill(subtitleMaxWidthSlider); }
     if (subtitleMaxWidthVal) subtitleMaxWidthVal.textContent = `${maxW}%`;
     if (subtitleRadiusSelect) subtitleRadiusSelect.value = items.subtitleRadius || 'theme';
+    if (subtitleTextureSelect) subtitleTextureSelect.value = items.subtitleTexture || 'none';
     const targetLangEl = document.getElementById('target-lang');
     if (targetLangEl) {
       targetLangEl.value = (items.useNativeTranslation === true)
@@ -777,7 +701,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderGlossaryDrawer();
     renderChannelProfileUI();
     refreshDualOptionsUI();
-    setColorState(items.fontColor);
+    setColorState(items.fontColor, items.textGradient || 'none');
 
     const subEnabled = items.isSubtitleOverlayEnabled !== false;
     if (enableSubtitleCheckbox) enableSubtitleCheckbox.checked = subEnabled;
@@ -934,6 +858,7 @@ document.addEventListener('DOMContentLoaded', () => {
             subtitleAlign: currentSubtitleAlign,
             subtitleMaxWidth: subtitleMaxWidthSlider ? parseInt(subtitleMaxWidthSlider.value, 10) : 80,
             subtitleRadius: subtitleRadiusSelect ? subtitleRadiusSelect.value : 'theme',
+            subtitleTexture: subtitleTextureSelect ? subtitleTextureSelect.value : 'none',
             isSubtitleOverlayEnabled: enableSubtitleCheckbox.checked
           }
         };
@@ -980,7 +905,8 @@ document.addEventListener('DOMContentLoaded', () => {
               speakerColorEnabled: speakerColorEnabledCheckbox ? speakerColorEnabledCheckbox.checked : true,
               subtitleAlign: currentSubtitleAlign,
               subtitleMaxWidth: subtitleMaxWidthSlider ? parseInt(subtitleMaxWidthSlider.value, 10) : 80,
-              subtitleRadius: subtitleRadiusSelect ? subtitleRadiusSelect.value : 'theme'
+              subtitleRadius: subtitleRadiusSelect ? subtitleRadiusSelect.value : 'theme',
+              subtitleTexture: subtitleTextureSelect ? subtitleTextureSelect.value : 'none'
             }
           };
       const code = commonApi.encodeShareCode('preset', payload);
@@ -1146,16 +1072,22 @@ document.addEventListener('DOMContentLoaded', () => {
   if (fontColorSelect) {
     fontColorSelect.addEventListener('change', (e) => {
       let color = e.target.value;
-      if (color === 'custom') {
+      if (color && color.startsWith('gradient:')) {
+        const gradKey = color.slice('gradient:'.length);
+        setColorState(null, gradKey);
+        markAsCustomPreset();
+        chrome.storage.local.set({ textGradient: gradKey });
+        notifyActiveTab({ textGradient: gradKey });
+      } else if (color === 'custom') {
         if (customColorPicker) {
           customColorPicker.click();
           color = customColorPicker.value;
         }
       } else {
-        setColorState(color);
+        setColorState(color, 'none');
         markAsCustomPreset();
-        chrome.storage.local.set({ fontColor: color });
-        notifyActiveTab({ fontColor: color });
+        chrome.storage.local.set({ fontColor: color, textGradient: 'none' });
+        notifyActiveTab({ fontColor: color, textGradient: 'none' });
       }
     });
   }
@@ -1164,10 +1096,10 @@ document.addEventListener('DOMContentLoaded', () => {
   if (customColorPicker) {
     const handleCustomColor = (e) => {
       const color = e.target.value;
-      setColorState(color);
+      setColorState(color, 'none');
       markAsCustomPreset();
-      chrome.storage.local.set({ fontColor: color });
-      notifyActiveTab({ fontColor: color });
+      chrome.storage.local.set({ fontColor: color, textGradient: 'none' });
+      notifyActiveTab({ fontColor: color, textGradient: 'none' });
     };
     customColorPicker.addEventListener('input', handleCustomColor);
     customColorPicker.addEventListener('change', handleCustomColor);
@@ -1605,9 +1537,31 @@ document.addEventListener('DOMContentLoaded', () => {
       notifyActiveTab({ letterSpacing: val });
     });
   }
+  if (colorModeSwitch) {
+    colorModeSwitch.addEventListener('click', (e) => {
+      const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-color-mode]') : null;
+      if (!btn) return;
+      const mode = btn.dataset.colorMode;
+      if (mode === 'gradient') {
+        const nextGrad = (textGradientSelect && textGradientSelect.value && textGradientSelect.value !== 'none') ? textGradientSelect.value : 'gold';
+        setColorState(null, nextGrad);
+        markAsCustomPreset();
+        chrome.storage.local.set({ textGradient: nextGrad });
+        notifyActiveTab({ textGradient: nextGrad });
+      } else {
+        const solidColor = (customColorPicker && customColorPicker.value) || '#ffffff';
+        setColorState(solidColor, 'none');
+        markAsCustomPreset();
+        chrome.storage.local.set({ fontColor: solidColor, textGradient: 'none' });
+        notifyActiveTab({ fontColor: solidColor, textGradient: 'none' });
+      }
+    });
+  }
+
   if (textGradientSelect) {
     textGradientSelect.addEventListener('change', (e) => {
       const val = e.target.value;
+      setColorState(null, val);
       markAsCustomPreset();
       chrome.storage.local.set({ textGradient: val });
       notifyActiveTab({ textGradient: val });
@@ -1651,6 +1605,15 @@ document.addEventListener('DOMContentLoaded', () => {
       markAsCustomPreset();
       chrome.storage.local.set({ subtitleRadius: val });
       notifyActiveTab({ subtitleRadius: val });
+    });
+  }
+  if (subtitleTextureSelect) {
+    subtitleTextureSelect.addEventListener('change', (e) => {
+      const val = e.target.value;
+      updateThemePreview(subtitleThemeSelect ? subtitleThemeSelect.value : 'default');
+      markAsCustomPreset();
+      chrome.storage.local.set({ subtitleTexture: val });
+      notifyActiveTab({ subtitleTexture: val });
     });
   }
 
@@ -1704,7 +1667,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (resetPosBtn) {
     resetPosBtn.addEventListener('click', () => {
-      chrome.storage.local.set({ dragX: 0, dragY: 0, shortsDragX: 0, shortsDragY: 0, historyDragX: 0, historyDragY: 0 }, () => {
+      chrome.storage.local.set({ dragX: 0, dragY: 0, fullscreenDragX: 0, fullscreenDragY: 0, shortsDragX: 0, shortsDragY: 0, historyDragX: 0, historyDragY: 0 }, () => {
         notifyActiveTab({ resetPos: true });
         resetPosBtn.textContent = tr('btnResetPosDone') || 'Position Reset!';
         setTimeout(() => {
@@ -1849,6 +1812,7 @@ document.addEventListener('DOMContentLoaded', () => {
         subtitleAlign: currentSubtitleAlign,
         subtitleMaxWidth: subtitleMaxWidthSlider ? parseInt(subtitleMaxWidthSlider.value, 10) : 80,
         subtitleRadius: subtitleRadiusSelect ? subtitleRadiusSelect.value : 'theme',
+        subtitleTexture: subtitleTextureSelect ? subtitleTextureSelect.value : 'none',
         targetLang: (targetLangSelect && targetLangSelect.value && targetLangSelect.value !== 'match-yt')
           ? targetLangSelect.value
           : 'id',
@@ -2006,111 +1970,15 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // --- LIVE INTERACTIVE FEATURE PREVIEW STAGE (TAB 3) ---
-  const featurePreviewBadge = document.getElementById('featurePreviewBadge');
-  const featurePreviewCanvas = document.getElementById('featurePreviewCanvas');
-  let activeFeaturePreviewId = 'combo';
-  let featureTypewriterTimer = null;
-
-  function stopFeaturePreviewTimers() {
-    if (featureTypewriterTimer) {
-      clearInterval(featureTypewriterTimer);
-      featureTypewriterTimer = null;
-    }
+  // --- LIVE INTERACTIVE FEATURE PREVIEW STAGE (delegated to popup-preview.js) ---
+  if (typeof popupPreview.initFeaturePreviewStage === 'function') {
+    popupPreview.initFeaturePreviewStage({
+      tr,
+      ambientGlowEnabledCheckbox,
+      wordGlowEnabledCheckbox,
+      autoEmojiEnabledCheckbox
+    });
   }
-
-  function renderFeaturePreview(featureId) {
-    if (!featurePreviewCanvas) return;
-    stopFeaturePreviewTimers();
-    activeFeaturePreviewId = featureId || 'combo';
-
-    const labelMap = {
-      useNativeTranslation: tr('lblUseNative') || 'Bypass Google (Instant)',
-      isFreeFloating: tr('lblFreeFloating') || 'Free-Floating Mode',
-      showHoverToolbar: tr('lblHoverToolbar') || 'Mini Hover Toolbar',
-      showHistory: tr('lblShowHistory') || 'Show Subtitle History',
-      ambientGlowEnabled: tr('lblAmbientGlow') || 'Dynamic Video Ambient Glow',
-      wordGlowEnabled: tr('lblWordGlow') || 'Auto Word Glow & Highlight',
-      autoEmojiEnabled: tr('lblAutoEmoji') || 'Auto Emoji (CapCut Style)',
-      typewriterEffect: tr('lblTypewriter') || 'RPG Typewriter Effect',
-      emotionDetection: tr('lblEmotion') || 'Auto Expressive Tone',
-      mangaSfxEnabled: tr('lblMangaSfx') || 'Manga-style SFX'
-    };
-
-    if (featurePreviewBadge) {
-      featurePreviewBadge.textContent = labelMap[activeFeaturePreviewId] || tr('lblFeaturePreview') || 'Hover any feature to preview';
-    }
-
-    switch (activeFeaturePreviewId) {
-      case 'useNativeTranslation':
-        featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill"><span class="fp-instant-tag">⚡ 0ms</span>Original YouTube CC (Instant)</div>';
-        break;
-      case 'isFreeFloating':
-        featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill fp-floating-pill">✥ Drag anywhere on screen</div>';
-        break;
-      case 'showHoverToolbar':
-        featurePreviewCanvas.innerHTML = '<div class="fp-mini-toolbar"><span>A-</span><span>A+</span><span>|</span><b>Dual</b><span>|</span><span>🔒</span></div><div class="fp-sub-pill">Hover subtitle for quick controls</div>';
-        break;
-      case 'showHistory':
-        featurePreviewCanvas.innerHTML = '<div class="fp-history-box"><div class="fp-history-row"><span class="fp-history-ts">01:12</span><span>Hello everyone!</span></div><div class="fp-history-row"><span class="fp-history-ts">01:18</span><span>Click timestamp to jump</span></div></div>';
-        break;
-      case 'ambientGlowEnabled':
-        featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill fp-ambient-pill">Aura syncs with video colors</div>';
-        break;
-      case 'wordGlowEnabled':
-        featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill">Cleared at <span class="fp-glow-word">"100%"</span> speed!</div>';
-        break;
-      case 'autoEmojiEnabled':
-        featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill">Haha that was amazing!<span class="fp-emoji-pop">😂✨</span></div>';
-        break;
-      case 'typewriterEffect': {
-        featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill"><span id="fpTypeText"></span><span class="fp-caret">▌</span></div>';
-        const target = featurePreviewCanvas.querySelector('#fpTypeText');
-        const fullText = 'Welcome to the RPG world...';
-        let idx = 0;
-        featureTypewriterTimer = setInterval(() => {
-          idx += 1;
-          if (target) target.textContent = fullText.slice(0, idx);
-          if (idx >= fullText.length) stopFeaturePreviewTimers();
-        }, 42);
-        break;
-      }
-      case 'emotionDetection':
-        featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill fp-emotion-sing">♪ La la la~ Singing tone! ♪</div>';
-        break;
-      case 'mangaSfxEnabled':
-        featurePreviewCanvas.innerHTML = '<span class="fp-manga-sfx">ゴゴゴ!</span><div class="fp-sub-pill">[Thunder] Dramatic entrance!</div>';
-        break;
-      default: {
-        const glowCls = (ambientGlowEnabledCheckbox && ambientGlowEnabledCheckbox.checked) ? ' fp-ambient-pill' : '';
-        const wordPart = (wordGlowEnabledCheckbox && wordGlowEnabledCheckbox.checked)
-          ? '<span class="fp-glow-word">"ImmerseTL"</span>'
-          : 'ImmerseTL';
-        const emojiPart = (autoEmojiEnabledCheckbox && autoEmojiEnabledCheckbox.checked)
-          ? '<span class="fp-emoji-pop">✨</span>'
-          : '';
-        featurePreviewCanvas.innerHTML = `<div class="fp-sub-pill${glowCls}">Live ${wordPart} preview${emojiPart}</div>`;
-        break;
-      }
-    }
-  }
-
-  const featureIdsForPreview = [
-    'useNativeTranslation', 'isFreeFloating', 'showHoverToolbar', 'showHistory',
-    'ambientGlowEnabled', 'wordGlowEnabled', 'autoEmojiEnabled', 'typewriterEffect',
-    'emotionDetection', 'mangaSfxEnabled'
-  ];
-
-  featureIdsForPreview.forEach((fid) => {
-    const inputEl = document.getElementById(fid);
-    if (!inputEl) return;
-    const cardEl = typeof inputEl.closest === 'function' ? inputEl.closest('.setting-group') : null;
-    if (cardEl && typeof cardEl.addEventListener === 'function') {
-      cardEl.addEventListener('mouseenter', () => renderFeaturePreview(fid));
-      cardEl.addEventListener('focusin', () => renderFeaturePreview(fid));
-    }
-    inputEl.addEventListener('change', () => renderFeaturePreview(fid));
-  });
 
   // Restore last active tab if remembered
   try {

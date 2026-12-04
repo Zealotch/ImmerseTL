@@ -120,8 +120,9 @@ window.ImmerseTL = window.ImmerseTL || {};
         const finalX = parseFloat(element.style.getPropertyValue('--drag-x')) || 0;
         const finalY = parseFloat(element.style.getPropertyValue('--drag-y')) || 0;
         const isShortsDrag = storageXKey === 'dragX' && Boolean(element.classList && element.classList.contains('itl-shorts-mode'));
-        const saveXKey = isShortsDrag ? 'shortsDragX' : storageXKey;
-        const saveYKey = isShortsDrag ? 'shortsDragY' : storageYKey;
+        const isFullscreenDrag = !isShortsDrag && storageXKey === 'dragX' && Boolean(typeof document !== 'undefined' && document.fullscreenElement);
+        const saveXKey = isShortsDrag ? 'shortsDragX' : (isFullscreenDrag ? 'fullscreenDragX' : storageXKey);
+        const saveYKey = isShortsDrag ? 'shortsDragY' : (isFullscreenDrag ? 'fullscreenDragY' : storageYKey);
 
         if (ITL.settings) {
           ITL.settings[saveXKey] = finalX;

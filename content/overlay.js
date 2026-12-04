@@ -77,12 +77,48 @@ window.ImmerseTL = window.ImmerseTL || {};
     return Boolean(overlayElement && overlayElement.classList && overlayElement.classList.contains('itl-shorts-mode'));
   }
 
+  function isOverlayInFullscreen() {
+    return Boolean(typeof document !== 'undefined' && document.fullscreenElement);
+  }
+
+  function isOverlayInTheaterMode() {
+    if (isOverlayInFullscreen() || isOverlayInShortsMode()) return false;
+    return Boolean(typeof document !== 'undefined' && typeof document.querySelector === 'function' && document.querySelector('ytd-watch-flexy[theater]'));
+  }
+
+  function getActivePlayerMode() {
+    if (isOverlayInShortsMode()) return 'shorts';
+    if (isOverlayInFullscreen()) return 'fullscreen';
+    if (isOverlayInTheaterMode()) return 'theater';
+    return 'default';
+  }
+
   function getActiveFontSize(s) {
     const cfg = s || ITL.settings || {};
-    if (isOverlayInShortsMode()) {
+    const base = typeof cfg.fontSize === 'number' ? cfg.fontSize : 28;
+    const mode = getActivePlayerMode();
+    if (mode === 'shorts') {
       return typeof cfg.shortsFontSize === 'number' ? cfg.shortsFontSize : 18;
     }
-    return typeof cfg.fontSize === 'number' ? cfg.fontSize : 28;
+    if (mode === 'fullscreen') {
+      return (typeof cfg.fullscreenFontSize === 'number' && Number.isFinite(cfg.fullscreenFontSize))
+        ? cfg.fullscreenFontSize
+        : Math.min(72, Math.round(base * 1.25));
+    }
+    if (mode === 'theater') {
+      return (typeof cfg.theaterFontSize === 'number' && Number.isFinite(cfg.theaterFontSize))
+        ? cfg.theaterFontSize
+        : base;
+    }
+    return base;
+  }
+
+  function getActiveDragOffset(s) {
+    const cfg = s || ITL.settings || {};
+    const mode = getActivePlayerMode();
+    if (mode === 'shorts') return { x: cfg.shortsDragX || 0, y: cfg.shortsDragY || 0 };
+    if (mode === 'fullscreen') return { x: cfg.fullscreenDragX || 0, y: cfg.fullscreenDragY || 0 };
+    return { x: cfg.dragX || 0, y: cfg.dragY || 0 };
   }
 
   function getActiveTranslateMode(s) {
@@ -202,7 +238,14 @@ window.ImmerseTL = window.ImmerseTL || {};
             const cur = getActiveFontSize();
             const next = Math.max(limits.min, cur - FONT_STEP_PX);
             if (next !== cur) {
-              const patch = inShorts ? { shortsFontSize: next } : { fontSize: next, activePreset: 'custom' };
+              const mode = getActivePlayerMode();
+              const patch = mode === 'shorts'
+                ? { shortsFontSize: next }
+                : mode === 'fullscreen'
+                  ? { fullscreenFontSize: next }
+                  : mode === 'theater'
+                    ? { theaterFontSize: next }
+                    : { fontSize: next, activePreset: 'custom' };
               persistToolbarPatch(patch);
               updateControlsAvoidance();
             }
@@ -225,7 +268,14 @@ window.ImmerseTL = window.ImmerseTL || {};
             const cur = getActiveFontSize();
             const next = Math.min(limits.max, cur + FONT_STEP_PX);
             if (next !== cur) {
-              const patch = inShorts ? { shortsFontSize: next } : { fontSize: next, activePreset: 'custom' };
+              const mode = getActivePlayerMode();
+              const patch = mode === 'shorts'
+                ? { shortsFontSize: next }
+                : mode === 'fullscreen'
+                  ? { fullscreenFontSize: next }
+                  : mode === 'theater'
+                    ? { theaterFontSize: next }
+                    : { fontSize: next, activePreset: 'custom' };
               persistToolbarPatch(patch);
               updateControlsAvoidance();
             }
@@ -437,7 +487,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     motionTarget.classList.remove(
       'anim-cue-in', 'anim-cue-in-subtle', 'anim-slide-up', 'anim-expand',
       'anim-slice', 'anim-bounce', 'anim-burn', 'anim-ripple', 'anim-flip',
-      'anim-blur-focus', 'anim-word-pop', 'anim-elastic-wave'
+      'anim-blur-focus', 'anim-word-pop', 'anim-elastic-wave',
+      'anim-drop-in', 'anim-zoom-fade', 'anim-type-snap', 'anim-glow-reveal'
     );
     
     // Force a reflow to ensure the animation can restart
@@ -468,6 +519,14 @@ window.ImmerseTL = window.ImmerseTL || {};
       motionTarget.classList.add('anim-blur-focus');
     } else if (animType === 'elastic-wave') {
       motionTarget.classList.add('anim-elastic-wave');
+    } else if (animType === 'drop-in') {
+      motionTarget.classList.add('anim-drop-in');
+    } else if (animType === 'zoom-fade') {
+      motionTarget.classList.add('anim-zoom-fade');
+    } else if (animType === 'type-snap') {
+      motionTarget.classList.add('anim-type-snap');
+    } else if (animType === 'glow-reveal') {
+      motionTarget.classList.add('anim-glow-reveal');
     } else if (animType === 'word-pop') {
       // Anti-conflict guard: if Typewriter is ON or text is > 35 words, fall back to smooth fade
       const plainWords = (currentTextElement.textContent || '').trim().split(/\s+/).filter(Boolean);
@@ -668,6 +727,14 @@ window.ImmerseTL = window.ImmerseTL || {};
         overlayElement.classList.add('itl-radius-' + subRadius);
       }
 
+      const subTexture = (s.subtitleTexture === 'grain' || s.subtitleTexture === 'scanline' || s.subtitleTexture === 'paper' || s.subtitleTexture === 'grid')
+        ? s.subtitleTexture
+        : 'none';
+      overlayElement.classList.remove('itl-tex-grain', 'itl-tex-scanline', 'itl-tex-paper', 'itl-tex-grid');
+      if (subTexture !== 'none') {
+        overlayElement.classList.add('itl-tex-' + subTexture);
+      }
+
       // Dual-Subtitle Visual Hierarchy (Reference Scale & Color)
       const refScalePct = (typeof s.dualRefScale === 'number' && Number.isFinite(s.dualRefScale))
         ? Math.max(65, Math.min(100, Math.round(s.dualRefScale)))
@@ -691,7 +758,8 @@ window.ImmerseTL = window.ImmerseTL || {};
         'anim-level-full', 'anim-level-subtle', 'anim-level-slide-up', 'anim-level-expand',
         'anim-level-slice', 'anim-level-bounce', 'anim-level-burn', 'anim-level-ripple',
         'anim-level-flip', 'anim-level-blur-focus', 'anim-level-word-pop',
-        'anim-level-elastic-wave', 'anim-level-off'
+        'anim-level-elastic-wave', 'anim-level-drop-in', 'anim-level-zoom-fade',
+        'anim-level-type-snap', 'anim-level-glow-reveal', 'anim-level-off'
       );
       overlayElement.classList.add('anim-level-' + animationLevel);
 
@@ -813,10 +881,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     else overlayElement.classList.remove('itl-compact-player');
 
     if (ITL.settings && overlayElement.style && typeof overlayElement.style.setProperty === 'function') {
-      const dx = isShorts ? (ITL.settings.shortsDragX || 0) : (ITL.settings.dragX || 0);
-      const dy = isShorts ? (ITL.settings.shortsDragY || 0) : (ITL.settings.dragY || 0);
-      overlayElement.style.setProperty('--drag-x', dx + 'px');
-      overlayElement.style.setProperty('--drag-y', dy + 'px');
+      const offset = getActiveDragOffset(ITL.settings);
+      overlayElement.style.setProperty('--drag-x', offset.x + 'px');
+      overlayElement.style.setProperty('--drag-y', offset.y + 'px');
       overlayElement.style.setProperty('--font-size', getActiveFontSize() + 'px');
     }
     syncMiniToolbar();
@@ -921,8 +988,9 @@ window.ImmerseTL = window.ImmerseTL || {};
 
     if (ITL.settings && overlayElement && overlayElement.style && typeof overlayElement.style.setProperty === 'function') {
       const inShorts = isShortsPage();
-      overlayElement.style.setProperty('--drag-x', ((inShorts ? ITL.settings.shortsDragX : ITL.settings.dragX) || 0) + 'px');
-      overlayElement.style.setProperty('--drag-y', ((inShorts ? ITL.settings.shortsDragY : ITL.settings.dragY) || 0) + 'px');
+      const offset = getActiveDragOffset(ITL.settings);
+      overlayElement.style.setProperty('--drag-x', offset.x + 'px');
+      overlayElement.style.setProperty('--drag-y', offset.y + 'px');
     }
     syncMiniToolbar();
 

@@ -594,19 +594,19 @@
     "message": "None (Solid Color)"
   },
   "gradGold": {
-    "message": "Gold RPG"
+    "message": "🏆 Gold RPG"
   },
   "gradCyber": {
-    "message": "Cyber Cyan-Pink"
+    "message": "⚡ Cyber Cyan-Pink"
   },
   "gradSakura": {
-    "message": "Sakura Sunset"
+    "message": "🌸 Sakura Sunset"
   },
   "gradCrimson": {
-    "message": "ImmerseTL Crimson"
+    "message": "❤️‍🔥 Red Crimson"
   },
   "gradIce": {
-    "message": "Ice Blue"
+    "message": "❄️ Ice Blue"
   },
   "lblSpeakerColor": {
     "message": "Dynamic Speaker Color"
@@ -751,5 +751,35 @@
   },
   "tipReplayFeature": {
     "message": "Replay feature demo"
+  },
+  "lblSubTexture": {
+    "message": "Box Texture"
+  },
+  "texNone": {
+    "message": "None (Clean)"
+  },
+  "texGrain": {
+    "message": "Film Grain"
+  },
+  "texScanline": {
+    "message": "Subtle Scanline"
+  },
+  "texPaper": {
+    "message": "Warm Paper"
+  },
+  "texGrid": {
+    "message": "HUD Grid"
+  },
+  "animDropIn": {
+    "message": "⬇️ Soft Drop-In"
+  },
+  "animZoomFade": {
+    "message": "🔍 Cinema Zoom-In"
+  },
+  "animTypeSnap": {
+    "message": "⚡ Kinetic Snap"
+  },
+  "animGlowReveal": {
+    "message": "✨ Soft Glow Reveal"
   }
 }

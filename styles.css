@@ -281,7 +281,7 @@
   color: var(--itl-dual-ref-color) !important;
 }
 
-/* Text Gradient Mode (keeps Auto Emoji full-color) */
+/* Text Gradient Mode (keeps Auto Emoji clean & prevents dark text-shadow/stroke bleed in Chromium) */
 #yt-smart-translate-overlay.itl-text-gradient .yt-single-translation,
 #yt-smart-translate-overlay.itl-text-gradient .yt-dual-translation,
 #yt-smart-translate-overlay.itl-text-gradient .itl-p5-text {
@@ -289,12 +289,26 @@
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent !important;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
+  text-shadow: none !important;
+  -webkit-text-stroke: 0px transparent !important;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.72));
 }
 
 #yt-smart-translate-overlay.itl-text-gradient .yt-auto-emoji {
   -webkit-text-fill-color: initial !important;
   background: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+}
+
+/* Prevent Chromium background-clip:text corner/flag glitch on inline-block highlight spans */
+#yt-smart-translate-overlay.itl-text-gradient .yt-highlight-word,
+#yt-smart-translate-overlay.itl-text-gradient .yt-highlight-symbol,
+#yt-smart-translate-overlay.itl-text-gradient .yt-highlight-number,
+#yt-smart-translate-overlay.itl-text-gradient .yt-highlight-quote,
+#yt-smart-translate-overlay.itl-text-gradient .yt-highlight-proper {
+  display: inline !important;
+  transform: none !important;
 }
 
 .yt-dual-romaji.yt-dual-swapped-bottom {
@@ -1276,7 +1290,8 @@
 #yt-smart-translate-overlay.ambient-glow-active .yt-smart-translate-text.theme-metaphor,
 #yt-smart-translate-overlay.ambient-glow-active .yt-smart-translate-text.theme-medieval,
 #yt-smart-translate-overlay.ambient-glow-active .yt-smart-translate-text.theme-invisible {
-  filter: drop-shadow(0 0 18px rgba(var(--ambient-rgb, 255, 255, 255), 0.45));
+  filter: drop-shadow(0 0 14px rgba(var(--ambient-rgb, 255, 255, 255), 0.75))
+          drop-shadow(0 0 28px rgba(var(--ambient-rgb, 255, 255, 255), 0.4));
   transition: filter 0.8s ease, opacity 0.3s ease-in-out;
 }
 
@@ -2261,4 +2276,90 @@
 #yt-smart-translate-overlay.itl-shorts-mode {
   width: 90% !important;
   max-width: 380px !important;
+}
+
+/* =========================================================================
+   v2.2 (STAGE 2): SUBTLE BOX TEXTURE OVERLAYS (PURE CSS, 0 KB ASSETS)
+   ========================================================================= */
+
+#yt-smart-translate-overlay[class*="itl-tex-"] .yt-smart-translate-text:not(.theme-invisible):not(.theme-comicHeist) {
+  position: relative;
+}
+
+#yt-smart-translate-overlay[class*="itl-tex-"] .yt-smart-translate-text:not(.theme-invisible):not(.theme-comicHeist)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+}
+
+#yt-smart-translate-overlay.itl-tex-grain .yt-smart-translate-text:not(.theme-invisible):not(.theme-comicHeist)::before {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 0);
+  background-size: 4px 4px;
+}
+
+#yt-smart-translate-overlay.itl-tex-scanline .yt-smart-translate-text:not(.theme-invisible):not(.theme-comicHeist)::before {
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.055) 0px,
+    rgba(255, 255, 255, 0.055) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+}
+
+#yt-smart-translate-overlay.itl-tex-paper .yt-smart-translate-text:not(.theme-invisible):not(.theme-comicHeist)::before {
+  background-image:
+    repeating-linear-gradient(45deg, rgba(255, 248, 235, 0.04) 0px, rgba(255, 248, 235, 0.04) 1px, transparent 1px, transparent 5px),
+    repeating-linear-gradient(-45deg, rgba(255, 248, 235, 0.03) 0px, rgba(255, 248, 235, 0.03) 1px, transparent 1px, transparent 5px);
+}
+
+#yt-smart-translate-overlay.itl-tex-grid .yt-smart-translate-text:not(.theme-invisible):not(.theme-comicHeist)::before {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+  background-size: 12px 12px;
+}
+
+/* =========================================================================
+   v2.2 (STAGE 3): 4 NEW SUBTITLE ENTRANCE ANIMATIONS
+   ========================================================================= */
+
+@keyframes itl-drop-in {
+  0% { opacity: 0; transform: translateY(-9px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.anim-drop-in {
+  animation: itl-drop-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+}
+
+@keyframes itl-zoom-fade {
+  0% { opacity: 0; transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+.anim-zoom-fade {
+  animation: itl-zoom-fade 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards !important;
+}
+
+@keyframes itl-type-snap {
+  0% { opacity: 0; transform: translateX(-10px) scaleX(0.96); }
+  70% { opacity: 1; transform: translateX(2px) scaleX(1.01); }
+  100% { opacity: 1; transform: translateX(0) scaleX(1); }
+}
+
+.anim-type-snap {
+  animation: itl-type-snap 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+@keyframes itl-glow-reveal {
+  0% { opacity: 0; filter: brightness(1.75) drop-shadow(0 0 12px rgba(255, 255, 255, 0.65)); }
+  100% { opacity: 1; filter: brightness(1) drop-shadow(0 0 0 rgba(255, 255, 255, 0)); }
+}
+
+.anim-glow-reveal {
+  animation: itl-glow-reveal 0.26s ease-out forwards !important;
 }

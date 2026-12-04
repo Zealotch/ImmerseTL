@@ -30,6 +30,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         subtitleAlign: 'center',
         subtitleMaxWidth: 80,
         subtitleRadius: 'theme',
+        subtitleTexture: 'none',
         uiLang: 'en',
         targetLang: 'id',
         translateMode: 'default',
@@ -113,6 +114,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
 
     updateField('fontSize', patch.fontSize);
+    updateField('theaterFontSize', patch.theaterFontSize);
+    updateField('fullscreenFontSize', patch.fullscreenFontSize);
     updateField('shortsFontSize', patch.shortsFontSize);
     updateField('bgOpacity', patch.bgOpacity);
     updateField('bgBlur', patch.bgBlur);
@@ -127,6 +130,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     updateField('subtitleAlign', patch.subtitleAlign, 'center');
     updateField('subtitleMaxWidth', patch.subtitleMaxWidth);
     updateField('subtitleRadius', patch.subtitleRadius, 'theme');
+    updateField('subtitleTexture', patch.subtitleTexture, 'none');
     const modeChanged = updateField('translateMode', patch.translateMode, 'default');
     const shortsModeChanged = updateField('shortsTranslateMode', patch.shortsTranslateMode);
     // Selecting Dual mode automatically disables raw Bypass Google so Romaji + Translation works in 1 click
@@ -226,6 +230,18 @@ window.ImmerseTL = window.ImmerseTL || {};
         ITL.overlay.element.style.setProperty('--drag-y', ITL.settings.dragY + 'px');
       }
     }
+    if (updateField('fullscreenDragX', patch.fullscreenDragX, undefined, false)) {
+      const inFs = Boolean(typeof document !== 'undefined' && document.fullscreenElement);
+      if (inFs && ITL.overlay && ITL.overlay.element) {
+        ITL.overlay.element.style.setProperty('--drag-x', ITL.settings.fullscreenDragX + 'px');
+      }
+    }
+    if (updateField('fullscreenDragY', patch.fullscreenDragY, undefined, false)) {
+      const inFs = Boolean(typeof document !== 'undefined' && document.fullscreenElement);
+      if (inFs && ITL.overlay && ITL.overlay.element) {
+        ITL.overlay.element.style.setProperty('--drag-y', ITL.settings.fullscreenDragY + 'px');
+      }
+    }
     if (updateField('shortsDragX', patch.shortsDragX, undefined, false)) {
       const inShorts = Boolean(ITL.overlay && ITL.overlay.element && ITL.overlay.element.classList && ITL.overlay.element.classList.contains('itl-shorts-mode'));
       if (inShorts && ITL.overlay && ITL.overlay.element) {
@@ -252,6 +268,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (patch.resetPos) {
       ITL.settings.dragX = 0;
       ITL.settings.dragY = 0;
+      ITL.settings.fullscreenDragX = 0;
+      ITL.settings.fullscreenDragY = 0;
       ITL.settings.shortsDragX = 0;
       ITL.settings.shortsDragY = 0;
       ITL.settings.historyDragX = 0;
