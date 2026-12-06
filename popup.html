@@ -124,6 +124,61 @@
           </select>
         </div>
       </div>
+
+      <div class="card-divider">
+        <div class="setting-header">
+          <div class="label-info-row">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <label for="minHoldTime" data-i18n="lblMinHoldTime">Min Display Hold Time</label>
+            <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+            <span class="info-tooltip tooltip-up" data-i18n="hintMinHoldTime">Keep the last subtitle visible longer during brief pauses in fast videos or Live ASR</span>
+          </div>
+        </div>
+        <div class="select-wrapper">
+          <select id="minHoldTime" class="custom-select">
+            <option value="off" data-i18n="optMinHoldOff">Off (Default 0.5s)</option>
+            <option value="1500" data-i18n="optMinHold1500">1.5s</option>
+            <option value="2500" data-i18n="optMinHold2500">2.5s</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card-divider">
+        <div class="setting-header">
+          <div class="label-info-row">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <label for="translationQuality" data-i18n="lblTranslationQuality">Translation Quality</label>
+            <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+            <span class="info-tooltip tooltip-up" data-i18n="hintTranslationQuality">Fast (Live) skips context for instant speed; Accurate (VOD) uses 2-sentence context for better phrasing</span>
+          </div>
+        </div>
+        <div class="select-wrapper">
+          <select id="translationQuality" class="custom-select">
+            <option value="balanced" data-i18n="optQualityBalanced">Balanced (Default)</option>
+            <option value="fast" data-i18n="optQualityFast">Fast (Live)</option>
+            <option value="accurate" data-i18n="optQualityAccurate">Accurate (VOD Context)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card-divider">
+        <div class="setting-header">
+          <div class="label-info-row">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
+            <label for="subtitleDelayMs" data-i18n="lblSubtitleDelay">Subtitle Display Delay</label>
+            <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+            <span class="info-tooltip tooltip-up" data-i18n="hintSubtitleDelay">Add a slight delay before showing each subtitle if YouTube CC appears too early</span>
+          </div>
+        </div>
+        <div class="select-wrapper">
+          <select id="subtitleDelayMs" class="custom-select">
+            <option value="0" data-i18n="optDelayOff">Off (Instant)</option>
+            <option value="250" data-i18n="optDelay250">+0.25s</option>
+            <option value="500" data-i18n="optDelay500">+0.5s</option>
+            <option value="1000" data-i18n="optDelay1000">+1.0s</option>
+          </select>
+        </div>
+      </div>
     </div>
 
     <!-- Dual Mode Only: Reference Line & Swap Order -->
@@ -207,6 +262,7 @@
         <div class="channel-actions">
           <button type="button" id="pinChannelBtn" class="glossary-manage-btn" data-i18n="btnPinChannel" style="display: none;">📌 Pin</button>
           <button type="button" id="unpinChannelBtn" class="gd-btn-sm" data-i18n="btnUnpinChannel" style="display: none;">Unpin</button>
+          <button type="button" id="muteChannelBtn" class="gd-btn-sm" data-i18n="btnMuteChannel" style="display: none;">🚫 Mute</button>
         </div>
       </div>
       <div id="channelPinnedList" class="channel-list-box"></div>
@@ -297,6 +353,7 @@
           <option value="drop-in" data-i18n="animDropIn">⬇️ Soft Drop-In</option>
           <option value="zoom-fade" data-i18n="animZoomFade">🔍 Cinema Zoom-In</option>
           <option value="type-snap" data-i18n="animTypeSnap">⚡ Kinetic Snap</option>
+          <option value="typewriter" data-i18n="animTypewriter">⌨️ RPG Typewriter</option>
           <option value="glow-reveal" data-i18n="animGlowReveal">✨ Soft Glow Reveal</option>
           <option value="subtle" data-i18n="animSubtle">🍃 Subtle (Soft Fade)</option>
           <option value="off" data-i18n="animOff">⛔ Off (Instant)</option>
@@ -377,6 +434,11 @@
               <option value="sakura" data-i18n="gradSakura">🌸 Sakura Sunset</option>
               <option value="crimson" data-i18n="gradCrimson">❤️‍🔥 Red Crimson</option>
               <option value="ice" data-i18n="gradIce">❄️ Ice Blue</option>
+          <option value="emerald" data-i18n="gradEmerald">🌿 Emerald Matrix</option>
+          <option value="sunset" data-i18n="gradSunset">🌅 Sunset Amber</option>
+          <option value="amethyst" data-i18n="gradAmethyst">🔮 Royal Violet</option>
+          <option value="aurora" data-i18n="gradAurora">🌌 Aurora Mint</option>
+          <option value="chrome" data-i18n="gradChrome">🪩 Chrome Silver</option>
             </select>
           </div>
         </div>
@@ -490,6 +552,11 @@
             <option value="serif" data-i18n="fontSerif">Classic Serif</option>
             <option value="mono" data-i18n="fontMono">Retro Monospace</option>
             <option value="cjk" data-i18n="fontCjk">CJK Clean (JP/KR/ZH)</option>
+            <option value="pixel" data-i18n="fontPixel">👾 Pixel RPG (Press Start 2P)</option>
+            <option value="scifi" data-i18n="fontScifi">🚀 Sci-Fi HUD (Orbitron)</option>
+            <option value="fantasy" data-i18n="fontFantasy">⚔️ Fantasy RPG (Cinzel)</option>
+            <option value="comic" data-i18n="fontComic">💥 Manga / Comic (Bangers)</option>
+            <option value="vtuber" data-i18n="fontVtuber">✨ Pop Rounded (Fredoka)</option>
             <option value="custom" data-i18n="fontCustom">Custom Local Font...</option>
           </select>
         </div>
@@ -682,7 +749,7 @@
       </label>
     </div>
 
-    <div class="setting-group toggle-container">
+    <div class="setting-group toggle-container" style="display:none;">
       <div class="label-info-row">
         <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg>
         <label for="typewriterEffect" data-i18n="lblTypewriter">RPG Typewriter Effect</label>
@@ -830,6 +897,11 @@
         <span data-i18n="btnShortcuts">Customize Browser Shortcuts</span>
       </button>
 
+      <button id="copyDebugInfoBtn">
+        <svg class="ui-ico ui-ico-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span data-i18n="btnCopyDebugInfo">Copy Debug Info</span>
+      </button>
+
       <button id="resetPosBtn">
         <svg class="ui-ico ui-ico-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
         <span data-i18n="btnResetPos">Reset Subtitle Position</span>
@@ -841,7 +913,7 @@
       </button>
     </div>
 
-    <div class="popup-footer">ImmerseTL v2.2.0</div>
+    <div class="popup-footer">ImmerseTL v2.3.0</div>
   </div>
 
   <!-- Full-View Custom Glossary Drawer -->

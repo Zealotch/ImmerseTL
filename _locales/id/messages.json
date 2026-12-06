@@ -228,7 +228,7 @@
     "message": "Bahasa Antarmuka (UI)"
   },
   "lblQuickShortcut": {
-    "message": "⌨️ Pintasan Cepat"
+    "message": "Pintasan Cepat"
   },
   "lblShortcutToggleSub": {
     "message": "Subtitle Kustom ↔ Asli YouTube"
@@ -781,5 +781,98 @@
   },
   "animGlowReveal": {
     "message": "✨ Pendar Cahaya Halus"
+  },
+  "lblMinHoldTime": {
+    "message": "Tahan Tampilan Minimal"
+  },
+  "hintMinHoldTime": {
+    "message": "Pertahankan subtitle terakhir lebih lama saat jeda singkat di video cepat atau Live ASR"
+  },
+  "optMinHoldOff": {
+    "message": "Mati (Default 0.5d)"
+  },
+  "optMinHold1500": {
+    "message": "1.5d"
+  },
+  "optMinHold2500": {
+    "message": "2.5d"
+  },
+  "gradEmerald": {
+    "message": "🌿 Emerald Matrix"
+  },
+  "gradSunset": {
+    "message": "🌅 Sunset Amber"
+  },
+  "gradAmethyst": {
+    "message": "🔮 Royal Violet"
+  },
+  "gradAurora": {
+    "message": "🌌 Aurora Mint"
+  },
+  "gradChrome": {
+    "message": "🪩 Chrome Silver"
+  },
+  "animTypewriter": {
+    "message": "⌨️ Mesin Tik RPG"
+  },
+  "fontPixel": {
+    "message": "👾 Pixel RPG (Press Start 2P)"
+  },
+  "fontScifi": {
+    "message": "🚀 Sci-Fi HUD (Orbitron)"
+  },
+  "fontFantasy": {
+    "message": "⚔️ Fantasy RPG (Cinzel)"
+  },
+  "fontComic": {
+    "message": "💥 Manga / Komik (Bangers)"
+  },
+  "fontVtuber": {
+    "message": "✨ Pop Bulat (Fredoka)"
+  },
+  "btnCopyDebugInfo": {
+    "message": "Salin Info Debug"
+  },
+  "btnCopyDebugInfoDone": {
+    "message": "Info Debug Disalin!"
+  },
+  "lblTranslationQuality": {
+    "message": "Kualitas Terjemahan"
+  },
+  "hintTranslationQuality": {
+    "message": "Cepat (Live) tanpa konteks agar instan; Akurat (VOD) pakai konteks 2 kalimat agar lebih natural"
+  },
+  "optQualityBalanced": {
+    "message": "Seimbang (Default)"
+  },
+  "optQualityFast": {
+    "message": "Cepat (Live)"
+  },
+  "optQualityAccurate": {
+    "message": "Akurat (Konteks VOD)"
+  },
+  "lblSubtitleDelay": {
+    "message": "Jeda Tampil Subtitle"
+  },
+  "hintSubtitleDelay": {
+    "message": "Tambah jeda singkat sebelum subtitle muncul jika CC YouTube terlalu cepat"
+  },
+  "optDelayOff": {
+    "message": "Mati (Instan)"
+  },
+  "optDelay250": {
+    "message": "+0.25d"
+  },
+  "optDelay500": {
+    "message": "+0.5d"
+  },
+  "optDelay1000": {
+    "message": "+1.0d"
+  },
+  "btnMuteChannel": {
+    "message": "🚫 Bisukan"
+  },
+  "btnUnmuteChannel": {
+    "message": "🔊 Aktifkan"
   }
 }

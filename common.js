@@ -299,6 +299,10 @@ const DEFAULT_SETTINGS = Object.freeze({
   dragY: 0,
   fullscreenDragX: 0,
   fullscreenDragY: 0,
+  minHoldTime: 'off', // 'off' | '1500' | '2500'
+  translationQuality: 'balanced', // 'balanced' | 'fast' | 'accurate'
+  subtitleDelayMs: '0', // '0' | '250' | '500' | '1000'
+  disabledChannels: [],
   shortsDragX: 0,
   shortsDragY: 0,
   historyDragX: 0,
@@ -330,14 +334,19 @@ const DUAL_REF_COLORS = Object.freeze({
   'sky-cyan': '#7dd3fc',
   'sakura-pink': '#f9a8d4'
 });
-const FONT_FAMILIES = Object.freeze(['default', 'modern', 'anime', 'serif', 'mono', 'cjk', 'custom']);
+const FONT_FAMILIES = Object.freeze(['default', 'modern', 'anime', 'serif', 'mono', 'cjk', 'pixel', 'scifi', 'fantasy', 'comic', 'vtuber', 'custom']);
 const TEXT_GRADIENTS = Object.freeze({
   none: '',
   gold: 'linear-gradient(135deg, #fde047 0%, #f59e0b 55%, #fef08a 100%)',
   cyber: 'linear-gradient(135deg, #22d3ee 0%, #ec4899 100%)',
   sakura: 'linear-gradient(135deg, #fbcfe8 0%, #f472b6 55%, #fff1f2 100%)',
   crimson: 'linear-gradient(135deg, #ff6b6b 0%, #ff3333 55%, #fca5a5 100%)',
-  ice: 'linear-gradient(135deg, #e0f2fe 0%, #38bdf8 55%, #818cf8 100%)'
+  ice: 'linear-gradient(135deg, #e0f2fe 0%, #38bdf8 55%, #818cf8 100%)',
+  emerald: 'linear-gradient(135deg, #6ee7b7 0%, #10b981 55%, #a7f3d0 100%)',
+  sunset: 'linear-gradient(135deg, #fb923c 0%, #f43f5e 55%, #fde047 100%)',
+  amethyst: 'linear-gradient(135deg, #e879f9 0%, #8b5cf6 55%, #c4b5fd 100%)',
+  aurora: 'linear-gradient(135deg, #2dd4bf 0%, #38bdf8 50%, #a855f7 100%)',
+  chrome: 'linear-gradient(135deg, #ffffff 0%, #cbd5e1 50%, #94a3b8 100%)'
 });
 
 const SPEAKER_PALETTE_DARK = Object.freeze([
@@ -363,6 +372,11 @@ function resolveFontFamilyStack(fontFamily, customFontName = '') {
     case 'serif': return `'Georgia', 'Palatino Linotype', 'Yu Mincho', serif`;
     case 'mono': return `'JetBrains Mono', 'Consolas', 'Courier New', monospace`;
     case 'cjk': return cjkFallback;
+    case 'pixel': return `'ITL Press Start 2P', 'Consolas', monospace, ${cjkFallback}`;
+    case 'scifi': return `'ITL Orbitron', 'Segoe UI', sans-serif, ${cjkFallback}`;
+    case 'fantasy': return `'ITL Cinzel', 'Georgia', serif, ${cjkFallback}`;
+    case 'comic': return `'ITL Bangers', 'Impact', cursive, ${cjkFallback}`;
+    case 'vtuber': return `'ITL Fredoka', 'Trebuchet MS', sans-serif, ${cjkFallback}`;
     case 'custom': {
       const safe = sanitizeCustomFontName(customFontName);
       return safe ? `'${safe}', ${cjkFallback}` : `'YouTube Noto', 'Roboto', 'Inter', ${cjkFallback}`;
@@ -383,6 +397,95 @@ function getSpeakerColor(speakerName, isLightTheme = false) {
   return palette[Math.abs(hash) % palette.length];
 }
 const GLOSSARY_MAX_ENTRIES = 500;
+const BUILTIN_GLOSSARY_ENTRIES = Object.freeze([
+  { source: '鳴潮', target: 'Wuthering Waves' },
+  { source: 'めいちょう', target: 'Wuthering Waves' },
+  { source: 'メイチョウ', target: 'Wuthering Waves' },
+  { source: '鸣潮', target: 'Wuthering Waves' },
+  { source: 'meichou', target: 'Wuthering Waves' },
+  { source: '原神', target: 'Genshin Impact' },
+  { source: '崩壊スターレイル', target: 'Honkai: Star Rail' },
+  { source: 'スタレ', target: 'Honkai: Star Rail' },
+  { source: '崩坏：星穹铁道', target: 'Honkai: Star Rail' },
+  { source: 'ゼンレスゾーンゼロ', target: 'Zenless Zone Zero' },
+  { source: 'ゼンゼロ', target: 'Zenless Zone Zero' },
+  { source: '绝区零', target: 'Zenless Zone Zero' },
+  { source: 'ブルーアーカイブ', target: 'Blue Archive' },
+  { source: 'ブルアカ', target: 'Blue Archive' },
+  { source: 'アークナイツ', target: 'Arknights' },
+  { source: '明日方舟', target: 'Arknights' },
+  { source: 'エンドフィールド', target: 'Arknights: Endfield' },
+  { source: '配信', target: 'livestream' },
+  { source: '切り抜き', target: 'clip' },
+  { source: 'スパチャ', target: 'Super Chat' },
+  { source: 'てぇてぇ', target: 'precious' },
+  // Wuthering Waves (WuWa) Lore & Combat Terms
+  { source: '漂泊者', target: 'Rover' },
+  { source: '音骸', target: 'Echo' },
+  { source: '共鳴者', target: 'Resonator' },
+  { source: '共鸣者', target: 'Resonator' },
+  { source: '共鳴解放', target: 'Resonance Liberation' },
+  { source: '共鸣解放', target: 'Resonance Liberation' },
+  { source: '共鳴スキル', target: 'Resonance Skill' },
+  { source: '共鳴回路', target: 'Forte Circuit' },
+  { source: '変奏スキル', target: 'Intro Skill' },
+  { source: '終奏スキル', target: 'Outro Skill' },
+  { source: '残像', target: 'Tacet Discord' },
+  { source: '黒海岸', target: 'Black Shores' },
+  { source: 'ブラックショア', target: 'Black Shores' },
+  { source: '今州', target: 'Jinzhou' },
+  { source: 'リナシータ', target: 'Rinascita' },
+  { source: '黎那汐塔', target: 'Rinascita' },
+  { source: 'ラグーナ', target: 'Ragunna' },
+  { source: 'ソラリス', target: 'Solaris-3' },
+  { source: '歳主', target: 'Sentinel' },
+  { source: '鳴式', target: 'Threnodian' },
+  // Wuthering Waves (WuWa) Characters
+  { source: '今汐', target: 'Jinhsi' },
+  { source: 'コンシ', target: 'Jinhsi' },
+  { source: '長離', target: 'Changli' },
+  { source: '长离', target: 'Changli' },
+  { source: '忌炎', target: 'Jiyan' },
+  { source: '吟霖', target: 'Yinlin' },
+  { source: 'インリン', target: 'Yinlin' },
+  { source: '相里要', target: 'Xiangli Yao' },
+  { source: '折枝', target: 'Zhezhi' },
+  { source: 'ショアキーパー', target: 'Shorekeeper' },
+  { source: '守岸人', target: 'Shorekeeper' },
+  { source: 'カルロッタ', target: 'Carlotta' },
+  { source: '珂莱塔', target: 'Carlotta' },
+  { source: 'カンタレラ', target: 'Cantarella' },
+  { source: '坎特蕾拉', target: 'Cantarella' },
+  { source: 'ザンニー', target: 'Zani' },
+  { source: '赞妮', target: 'Zani' },
+  { source: 'カルテジア', target: 'Cartethyia' },
+  { source: '卡提希娅', target: 'Cartethyia' },
+  { source: 'フルールドリス', target: 'Fleurdelys' },
+  { source: 'シャコンヌ', target: 'Ciaccona' },
+  { source: '夏空', target: 'Ciaccona' },
+  { source: 'フィービー', target: 'Phoebe' },
+  { source: '菲比', target: 'Phoebe' },
+  { source: 'ブラント', target: 'Brant' },
+  { source: '布兰特', target: 'Brant' },
+  { source: 'ロココ', target: 'Roccia' },
+  { source: '洛可可', target: 'Roccia' }
+]);
+
+function getMergedGlossaryEntries(customEntries) {
+  const custom = Array.isArray(customEntries) ? customEntries : [];
+  const seen = new Set(
+    custom
+      .filter(e => e && typeof e.source === 'string' && e.source.trim())
+      .map(e => e.source.trim().toLowerCase())
+  );
+  const merged = custom.slice();
+  for (const entry of BUILTIN_GLOSSARY_ENTRIES) {
+    if (!seen.has(entry.source.toLowerCase())) {
+      merged.push(entry);
+    }
+  }
+  return merged;
+}
 const CHANNEL_PROFILE_MAX = 200;
 const CHANNEL_PROFILE_KEYS = Object.freeze([
   'subtitleTheme',
@@ -401,6 +504,9 @@ const CHANNEL_PROFILE_KEYS = Object.freeze([
   'subtitleMaxWidth',
   'subtitleRadius',
   'subtitleTexture',
+  'minHoldTime',
+  'translationQuality',
+  'subtitleDelayMs',
   'glossaryEnabled'
 ]);
 
@@ -779,6 +885,11 @@ function validateSettings(settings) {
     subtitleRadius: SUBTITLE_RADII.includes(settings.subtitleRadius) ? settings.subtitleRadius : DEFAULT_SETTINGS.subtitleRadius,
     subtitleTexture: SUBTITLE_TEXTURES.includes(settings.subtitleTexture) ? settings.subtitleTexture : DEFAULT_SETTINGS.subtitleTexture,
     translateMode: typeof settings.translateMode === 'string' ? settings.translateMode : DEFAULT_SETTINGS.translateMode,
+    translationQuality: ['balanced', 'fast', 'accurate'].includes(settings.translationQuality) ? settings.translationQuality : DEFAULT_SETTINGS.translationQuality,
+    subtitleDelayMs: ['0', '250', '500', '1000'].includes(String(settings.subtitleDelayMs)) ? String(settings.subtitleDelayMs) : DEFAULT_SETTINGS.subtitleDelayMs,
+    disabledChannels: Array.isArray(settings.disabledChannels)
+      ? Array.from(new Set(settings.disabledChannels.filter(c => typeof c === 'string' && c.trim()).map(c => c.trim().toLowerCase()))).slice(0, 200)
+      : [],
     dualTopTrack: DUAL_TOP_TRACKS.includes(settings.dualTopTrack) ? settings.dualTopTrack : DEFAULT_SETTINGS.dualTopTrack,
     dualSwapOrder: typeof settings.dualSwapOrder === 'boolean' ? settings.dualSwapOrder : DEFAULT_SETTINGS.dualSwapOrder,
     dualBlurTranslation: typeof settings.dualBlurTranslation === 'boolean' ? settings.dualBlurTranslation : DEFAULT_SETTINGS.dualBlurTranslation,
@@ -788,7 +899,7 @@ function validateSettings(settings) {
     dualRefColor: (typeof settings.dualRefColor === 'string' && settings.dualRefColor in DUAL_REF_COLORS)
       ? settings.dualRefColor
       : DEFAULT_SETTINGS.dualRefColor,
-    animationLevel: ['full', 'subtle', 'slide-up', 'expand', 'slice', 'bounce', 'burn', 'ripple', 'flip', 'blur-focus', 'word-pop', 'elastic-wave', 'drop-in', 'zoom-fade', 'type-snap', 'glow-reveal', 'off'].includes(settings.animationLevel) ? settings.animationLevel : DEFAULT_SETTINGS.animationLevel,
+    animationLevel: ['full', 'subtle', 'slide-up', 'expand', 'slice', 'bounce', 'burn', 'ripple', 'flip', 'blur-focus', 'word-pop', 'elastic-wave', 'drop-in', 'zoom-fade', 'type-snap', 'glow-reveal', 'typewriter', 'off'].includes(settings.animationLevel) ? settings.animationLevel : DEFAULT_SETTINGS.animationLevel,
     showHistory: typeof settings.showHistory === 'boolean' ? settings.showHistory : DEFAULT_SETTINGS.showHistory,
     showHoverToolbar: typeof settings.showHoverToolbar === 'boolean' ? settings.showHoverToolbar : DEFAULT_SETTINGS.showHoverToolbar,
     isFreeFloating: typeof settings.isFreeFloating === 'boolean' ? settings.isFreeFloating : DEFAULT_SETTINGS.isFreeFloating,
@@ -800,6 +911,7 @@ function validateSettings(settings) {
     emotionDetection: typeof settings.emotionDetection === 'boolean' ? settings.emotionDetection : DEFAULT_SETTINGS.emotionDetection,
     mangaSfxEnabled: typeof settings.mangaSfxEnabled === 'boolean' ? settings.mangaSfxEnabled : DEFAULT_SETTINGS.mangaSfxEnabled,
     useNativeTranslation: typeof settings.useNativeTranslation === 'boolean' ? settings.useNativeTranslation : DEFAULT_SETTINGS.useNativeTranslation,
+    minHoldTime: ['off', '1500', '2500'].includes(settings.minHoldTime) ? settings.minHoldTime : DEFAULT_SETTINGS.minHoldTime,
     glossaryEnabled: typeof settings.glossaryEnabled === 'boolean' ? settings.glossaryEnabled : DEFAULT_SETTINGS.glossaryEnabled,
     customGlossary: Array.isArray(settings.customGlossary) ? validateGlossaryEntries(settings.customGlossary) : DEFAULT_SETTINGS.customGlossary,
     channelProfiles: (settings.channelProfiles && typeof settings.channelProfiles === 'object') ? validateChannelProfiles(settings.channelProfiles) : DEFAULT_SETTINGS.channelProfiles,
@@ -841,6 +953,8 @@ const ImmerseTL_Common = {
   DUAL_TOP_TRACKS,
   DUAL_REF_COLORS,
   GLOSSARY_MAX_ENTRIES,
+  BUILTIN_GLOSSARY_ENTRIES,
+  getMergedGlossaryEntries,
   CHANNEL_PROFILE_KEYS,
   CHANNEL_PROFILE_MAX,
   pickChannelProfileSettings,

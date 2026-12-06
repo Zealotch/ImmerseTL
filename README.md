@@ -6,11 +6,11 @@
 
 **Custom YouTube Subtitle Overlay — 100% Free, No API Keys, Works Everywhere on YouTube**
 
-[![Version](https://img.shields.io/badge/version-2.2.0-ff3333?style=for-the-badge)](https://github.com/Zealotch/ImmerseTL/releases)
+[![Version](https://img.shields.io/badge/version-2.3.0-ff3333?style=for-the-badge)](https://github.com/Zealotch/ImmerseTL/releases)
 [![Chrome MV3](https://img.shields.io/badge/Chrome-Manifest%20V3-1e1e24?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/Zealotch/ImmerseTL/releases)
 [![No API Key](https://img.shields.io/badge/100%25%20Free-No%20API%20Key-10b981?style=for-the-badge)](#)
 [![Languages](https://img.shields.io/badge/UI-EN%20%7C%20ID%20%7C%20JA%20%7C%20KO%20%7C%20ZH-3b82f6?style=for-the-badge)](#)
-[![Unit Tests](https://img.shields.io/badge/tests-242%20passing-22c55e?style=for-the-badge)](#development--testing)
+[![Unit Tests](https://img.shields.io/badge/tests-295%20passing-22c55e?style=for-the-badge)](#development--testing)
 
 A lightweight Chrome extension that replaces YouTube's default caption box with a customizable subtitle overlay. Built for watching VTuber streams, anime clips, RPG playthroughs, podcasts, and Shorts — with dual-language lines, custom glossaries, game-style themes, and instant translation.
 
@@ -20,7 +20,14 @@ A lightweight Chrome extension that replaces YouTube's default caption box with 
 
 ---
 
-## What's New in v2.2
+## What's New in v2.3
+
+- **Translation Quality Overhaul:** Choose **Balanced (Default)**, **Fast (Live)**, or **Accurate (VOD Context)** with 2-sentence context, ASR noise cleaning (`[Music]`, `♪`, filler stutters), **Context Script-Switch Guard** for multilingual react videos, and **Smart Fragment Smoothing**.
+- **Built-in Gaming/Gacha/WuWa Glossary:** 69 built-in JP/CN terms (`鳴潮`/`meichou` → `Wuthering Waves`, Resonator, Echo, Shorekeeper, etc.) inside a collapsible **Built-in** drawer, active in both Google Translate and **Match YouTube CC (Instant)**.
+- **Timing & Channel Controls:** **Min Display Hold Time** (`1.5s / 2.5s`), **Subtitle Display Delay** (`+0.25s / +0.5s / +1.0s`), and per-channel **Mute / Unmute** (`🚫 Mute`).
+- **Style & Polish:** 5 bundled OFL Game & Anime fonts (`PressStart2P`, `Orbitron`, `Cinzel`, `Bangers`, `Fredoka`), 5 new text gradients (`Emerald`, `Sunset`, `Amethyst`, `Aurora`, `Chrome`), **RPG Typewriter** animation, **Copy Debug Info** button, long dropdown scroll/keyboard nav, cold refresh recovery, and Fullscreen position reset fix.
+
+### v2.2 — Textures, Animations & Per-Mode Sizing
 
 - **Subtitle Textures:** Subtle box overlays — Grain, Scanline, Paper, or Grid.
 - **4 New Animations:** Drop-in, Zoom-fade, Type-snap, and Glow-reveal (16 animations total).

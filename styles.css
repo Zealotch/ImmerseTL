@@ -1408,13 +1408,9 @@
   75% { transform: translateX(-4px) rotate(-1deg); }
   100% { transform: translateX(0); }
 }
-.emotion-shout {
+.emotion-shout,
+.yt-smart-translate-text.emotion-shout {
   animation: emotion-shake 0.4s ease-in-out;
-}
-.yt-smart-translate-text.emotion-shout,
-.emotion-shout .yt-smart-translate-text {
-  color: #ffcccc !important;
-  text-shadow: 0 0 10px rgba(255, 50, 50, 0.8), 0 2px 4px rgba(0,0,0,0.8) !important;
 }
 
 /* Sad / Hesitant: Slow drift fade */
@@ -2362,4 +2358,34 @@
 
 .anim-glow-reveal {
   animation: itl-glow-reveal 0.26s ease-out forwards !important;
+}
+
+/* Built-in Game & Anime Fonts (OFL) */
+@font-face {
+  font-family: 'ITL Press Start 2P';
+  src: url('chrome-extension://__MSG_@@extension_id__/assets/fonts/PressStart2P.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'ITL Orbitron';
+  src: url('chrome-extension://__MSG_@@extension_id__/assets/fonts/Orbitron.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'ITL Cinzel';
+  src: url('chrome-extension://__MSG_@@extension_id__/assets/fonts/Cinzel.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'ITL Bangers';
+  src: url('chrome-extension://__MSG_@@extension_id__/assets/fonts/Bangers.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'ITL Fredoka';
+  src: url('chrome-extension://__MSG_@@extension_id__/assets/fonts/Fredoka.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
 }

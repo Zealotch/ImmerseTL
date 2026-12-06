@@ -54,6 +54,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         glossaryEnabled: true,
         customGlossary: [],
         channelProfiles: {},
+        disabledChannels: [],
         lastGlobalProfile: null,
         activePreset: 'custom',
         customPresets: {},
@@ -143,6 +144,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     updateField('dualRefScale', patch.dualRefScale);
     updateField('dualRefColor', patch.dualRefColor, 'auto');
     updateField('animationLevel', patch.animationLevel, 'full');
+    updateField('minHoldTime', patch.minHoldTime, 'off');
     updateField('wordGlowEnabled', patch.wordGlowEnabled);
     if (updateField('ambientGlowEnabled', patch.ambientGlowEnabled, undefined, false)) {
       if (ITL.ambientGlow && typeof ITL.ambientGlow.syncState === 'function') {
@@ -206,6 +208,13 @@ window.ImmerseTL = window.ImmerseTL || {};
       }
     }
 
+    updateField('translationQuality', patch.translationQuality, 'balanced', false);
+    updateField('subtitleDelayMs', patch.subtitleDelayMs, '0', false);
+    if (updateField('disabledChannels', patch.disabledChannels, undefined, false)) {
+      if (ITL.channelProfile && typeof ITL.channelProfile.syncForCurrentChannel === 'function') {
+        ITL.channelProfile.syncForCurrentChannel();
+      }
+    }
     if (updateField('targetLang', patch.targetLang, 'id', true)) {
       if (ITL.translator && typeof ITL.translator.resetContext === 'function') {
         ITL.translator.resetContext();

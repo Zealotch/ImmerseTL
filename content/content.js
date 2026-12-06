@@ -62,7 +62,31 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
   }
 
+  function ensureCaptionReady() {
+    if (ITL.overlay && typeof ITL.overlay.create === 'function') {
+      ITL.overlay.create();
+    }
+    if (ITL.overlay && typeof ITL.overlay.updatePositioningMode === 'function') {
+      ITL.overlay.updatePositioningMode();
+    }
+    if (ITL.captionSource && typeof ITL.captionSource.checkObserver === 'function') {
+      ITL.captionSource.checkObserver();
+    }
+    if (ITL.captionSource && typeof ITL.captionSource.syncCurrentCaption === 'function') {
+      ITL.captionSource.syncCurrentCaption();
+    }
+  }
+
   let initPageTimerId = null;
+  let readyRetryTimerId = null;
+
+  function scheduleEnsureReady(delayMs) {
+    if (readyRetryTimerId) clearTimeout(readyRetryTimerId);
+    readyRetryTimerId = setTimeout(() => {
+      readyRetryTimerId = null;
+      ensureCaptionReady();
+    }, delayMs);
+  }
 
   // SPA Navigation Listener
   document.addEventListener('yt-navigate-finish', () => {
@@ -154,6 +178,24 @@ window.ImmerseTL = window.ImmerseTL || {};
     });
   }
 
+  // Re-sync when YouTube finishes updating page data, video starts playing, or a restored tab becomes visible
+  document.addEventListener('yt-page-data-updated', () => {
+    scheduleEnsureReady(400);
+  });
+
+  document.addEventListener('playing', (e) => {
+    if (!e || !e.target || e.target.tagName !== 'VIDEO') return;
+    if (!ITL.captionSource || !ITL.captionSource.isHooked || !ITL.overlay || !ITL.overlay.element) {
+      ensureCaptionReady();
+    }
+  }, true);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      scheduleEnsureReady(300);
+    }
+  });
+
   // Start periodic check loop & initial bootstrap (skip auto-timers when required in unit tests)
   if (typeof module === 'undefined') {
     if (ITL.captionSource && typeof ITL.captionSource.startObserverLoop === 'function') {
@@ -161,12 +203,15 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
 
     setTimeout(initPage, 1500);
+    setTimeout(ensureCaptionReady, 3000);
+    setTimeout(ensureCaptionReady, 5000);
   }
 
   ITL.cleanupPage = cleanupPage;
   ITL.initPage = initPage;
+  ITL.ensureCaptionReady = ensureCaptionReady;
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { cleanupPage, initPage };
+    module.exports = { cleanupPage, initPage, ensureCaptionReady };
   }
 })(window.ImmerseTL);

@@ -8,16 +8,24 @@ window.ImmerseTL = window.ImmerseTL || {};
 (function (ITL) {
   const MAX_CACHE_SIZE = 1000;
   const CONTEXT_MAX_AGE_MS = 8000;
+  const CONTEXT_ACCURATE_MAX_AGE_MS = 15000;
   const CONTEXT_MAX_WORDS = 6;
+  const CONTEXT_ACCURATE_MAX_WORDS = 14;
   const CONTEXT_MAX_ANCHOR_CHARS = 140;
 
   const translationCache = new Map();
   let globalRequestCount = 0;
 
-  // Sliding 1-sentence context state for short/ambiguous live cues
+  // Sliding context buffer (1 cue in balanced mode, up to 2 cues in accurate VOD mode)
+  let contextHistory = [];
   let lastContextSource = "";
   let lastContextRomaji = "";
   let lastContextTimestamp = 0;
+
+  const ASR_NOISE_TAG_REGEX = /\[\s*(?:music|applause|laughter|cheering|clapping|sighs?|gasps?|coughs?|clears?\s+throat|inaudible|musik|tepuk\s+tangan|tawa|音楽|拍手|笑い|歓声)\s*\]/gi;
+  const ASR_MUSIC_NOTE_REGEX = /[♪♫♬]+/g;
+  const ASR_STUTTER_FILLER_REGEX = /\b(the|a|an|to|of|in|is|it|i|we|you|he|she|they|and|but|or|um|uh|er|ah)(?:\s+\1)+\b/gi;
+  const ASR_STUTTER_TRIPLE_REGEX = /\b([A-Za-z']{2,15})(?:\s+\1){2,}\b/gi;
 
   // Editorial / non-speaker bracket or label words that SHOULD be translated normally
   const NON_SPEAKER_JP_REGEX = /^(?:速報|悲報|朗報|注意|警告|お知らせ|解説|質問|回答|要約|まとめ|字幕|翻訳|次回|前回|実況|切り抜き|ネタバレ|注|例|問|答)$/;
@@ -40,9 +48,43 @@ window.ImmerseTL = window.ImmerseTL || {};
   }
 
   function resetContext() {
+    contextHistory = [];
     lastContextSource = "";
     lastContextRomaji = "";
     lastContextTimestamp = 0;
+  }
+
+  /**
+   * Cleans common YouTube ASR noise tags ([Music], [Applause], ♪) and adjacent Latin
+   * stutter repetitions when meaningful dialogue remains. Preserves pure-noise cues.
+   */
+  function cleanAsrNoise(text) {
+    if (!text || typeof text !== 'string') return "";
+    const trimmed = text.trim();
+    if (!trimmed) return "";
+    const cleaned = trimmed
+      .replace(ASR_NOISE_TAG_REGEX, ' ')
+      .replace(ASR_MUSIC_NOTE_REGEX, ' ')
+      .replace(ASR_STUTTER_FILLER_REGEX, '$1')
+      .replace(ASR_STUTTER_TRIPLE_REGEX, '$1')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    return cleaned.length > 0 ? cleaned : trimmed;
+  }
+
+  function detectScriptFamily(text) {
+    if (!text || typeof text !== 'string') return 'other';
+    if (/[\u3040-\u309f\u30a0-\u30ff\u4e00-\u9faf\u3400-\u4dbf]/.test(text)) return 'cjk';
+    if (/[\uac00-\ud7af\u1100-\u11ff]/.test(text)) return 'hangul';
+    if (/[\u0400-\u04ff]/.test(text)) return 'cyrillic';
+    if (/[A-Za-z]/.test(text)) return 'latin';
+    return 'other';
+  }
+
+  function getTranslationQualityMode() {
+    const mode = ITL.settings && ITL.settings.translationQuality;
+    if (mode === 'fast' || mode === 'accurate') return mode;
+    return 'balanced';
   }
 
   function countWordsApprox(str) {
@@ -173,27 +215,55 @@ window.ImmerseTL = window.ImmerseTL || {};
     return CJK_CHAR_REGEX.test(trimmed) ? `${trimmed}。` : `${trimmed}.`;
   }
 
+  function getContextAnchors(now = Date.now()) {
+    const mode = getTranslationQualityMode();
+    if (mode === 'fast') return [];
+    const maxAge = mode === 'accurate' ? CONTEXT_ACCURATE_MAX_AGE_MS : CONTEXT_MAX_AGE_MS;
+    const maxCount = mode === 'accurate' ? 2 : 1;
+    const valid = contextHistory.filter(entry => entry && entry.source && (now - entry.timestamp <= maxAge));
+    return valid.slice(-maxCount);
+  }
+
   function canUseContextForDialogue(dialogue, now = Date.now()) {
     // In Dual mode, always translate each cue standalone so Google returns 100% pure single-cue Romaji
     if (ITL.settings && ITL.settings.translateMode === 'dual') return false;
-    if (!lastContextSource || !dialogue) return false;
-    if (now - lastContextTimestamp > CONTEXT_MAX_AGE_MS) return false;
-    const prevNorm = lastContextSource.trim().toLowerCase();
+    const mode = getTranslationQualityMode();
+    if (mode === 'fast') return false;
+    const anchors = getContextAnchors(now);
+    if (!anchors.length || !dialogue) return false;
+    const lastEntry = anchors[anchors.length - 1];
+    const prevNorm = lastEntry.source.trim().toLowerCase();
     const currNorm = dialogue.trim().toLowerCase();
     if (!prevNorm || !currNorm || prevNorm === currNorm) return false;
     if (currNorm.startsWith(prevNorm) || prevNorm.startsWith(currNorm)) return false;
 
+    // Script-Switch Guard: never mix different writing systems (e.g. Latin/ID <-> CJK/ZH in react videos)
+    const prevScript = detectScriptFamily(lastEntry.source);
+    const currScript = detectScriptFamily(dialogue);
+    if (prevScript !== 'other' && currScript !== 'other' && prevScript !== currScript) return false;
+
     const words = countWordsApprox(dialogue);
-    return words >= 1 && words <= CONTEXT_MAX_WORDS && dialogue.length <= 45;
+    const maxWords = mode === 'accurate' ? CONTEXT_ACCURATE_MAX_WORDS : CONTEXT_MAX_WORDS;
+    const maxChars = mode === 'accurate' ? 95 : 45;
+    return words >= 1 && words <= maxWords && dialogue.length <= maxChars;
   }
 
   function recordContextDialogue(dialogue, romaji = "") {
     if (!dialogue || !dialogue.trim()) return;
     const clean = dialogue.trim();
     if (clean.length <= CONTEXT_MAX_ANCHOR_CHARS) {
+      const now = Date.now();
+      const prev = contextHistory[contextHistory.length - 1];
+      if (!prev || prev.source.toLowerCase() !== clean.toLowerCase()) {
+        contextHistory.push({ source: clean, romaji: (romaji || "").trim(), timestamp: now });
+        if (contextHistory.length > 2) contextHistory = contextHistory.slice(-2);
+      } else {
+        prev.timestamp = now;
+        if (romaji) prev.romaji = romaji.trim();
+      }
       lastContextSource = clean;
       lastContextRomaji = (romaji || "").trim();
-      lastContextTimestamp = Date.now();
+      lastContextTimestamp = now;
     } else {
       resetContext();
     }
@@ -201,11 +271,13 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function getCachedTranslation(text, targetLang) {
     if (!text || !text.trim()) return null;
-    const { prefix, dialogue } = separateSpeakerPrefix(text);
+    const { prefix, dialogue: rawDialogue } = separateSpeakerPrefix(text);
+    const dialogue = cleanAsrNoise(rawDialogue);
 
     if (canUseContextForDialogue(dialogue)) {
-      const anchor = buildAnchorSentence(lastContextSource);
-      const ctxDialogueKey = `ctx:${targetLang}:${anchor}\n${dialogue}`;
+      const anchors = getContextAnchors();
+      const anchorBlock = anchors.map(a => buildAnchorSentence(a.source)).join('\n');
+      const ctxDialogueKey = `ctx:${targetLang}:${anchorBlock}\n${dialogue}`;
       if (translationCache.has(ctxDialogueKey)) {
         const cachedDlg = translationCache.get(ctxDialogueKey);
         return prefix
@@ -232,7 +304,12 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function getActiveGlossaryEntries() {
     if (!ITL.settings || ITL.settings.glossaryEnabled === false) return [];
-    return Array.isArray(ITL.settings.customGlossary) ? ITL.settings.customGlossary : [];
+    const custom = Array.isArray(ITL.settings.customGlossary) ? ITL.settings.customGlossary : [];
+    const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+    if (commonApi && typeof commonApi.getMergedGlossaryEntries === 'function') {
+      return commonApi.getMergedGlossaryEntries(custom);
+    }
+    return custom;
   }
 
   const localTranslatorCache = new Map();
@@ -367,7 +444,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (!text || !text.trim()) return null;
 
     const useContext = options && options.useContext === true;
-    const { prefix, dialogue } = separateSpeakerPrefix(text);
+    const { prefix, dialogue: rawDialogue } = separateSpeakerPrefix(text);
+    const dialogue = cleanAsrNoise(rawDialogue);
     const fullCacheKey = `${targetLang}:${text}`;
     const dlgCacheKey = `${targetLang}:${dialogue}`;
 
@@ -375,10 +453,12 @@ window.ImmerseTL = window.ImmerseTL || {};
     const reqId = globalRequestCount;
     const timestamp = Date.now();
 
-    // 1. Guarded Short-Cue Context Path (only when opted in and guards pass)
+    // 1. Guarded Short-Cue / VOD Context Path (only when opted in and guards pass)
     if (useContext && canUseContextForDialogue(dialogue, timestamp)) {
-      const anchor = buildAnchorSentence(lastContextSource);
-      const ctxCacheKey = `ctx:${targetLang}:${anchor}\n${dialogue}`;
+      const anchors = getContextAnchors(timestamp);
+      const anchorBlock = anchors.map(a => buildAnchorSentence(a.source)).join('\n');
+      const expectedLineCount = anchors.length + 1;
+      const ctxCacheKey = `ctx:${targetLang}:${anchorBlock}\n${dialogue}`;
 
       if (translationCache.has(ctxCacheKey)) {
         debugLog(`[ImmerseTL-DEBUG] CONTEXT CACHE HIT - reqId: ${reqId}`);
@@ -389,19 +469,19 @@ window.ImmerseTL = window.ImmerseTL || {};
           : cachedDlg;
       }
 
-      const combinedQuery = `${anchor}\n${dialogue}`;
+      const combinedQuery = `${anchorBlock}\n${dialogue}`;
       const ctxRaw = await sendTranslationRequest(combinedQuery, targetLang, reqId, timestamp);
       if (ctxRaw && ctxRaw.translation) {
         const transLines = ctxRaw.translation.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-        if (transLines.length === 2) {
+        if (transLines.length === expectedLineCount) {
           let extractedRomaji = "";
           let romajiValid = true;
 
           if (ctxRaw.sourceLang === 'ja' && ctxRaw.romaji) {
             const romajiLines = ctxRaw.romaji.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-            if (romajiLines.length === 2) {
-              extractedRomaji = romajiLines[1];
-            } else if (lastContextRomaji && ctxRaw.romaji.toLowerCase().startsWith(lastContextRomaji.toLowerCase())) {
+            if (romajiLines.length === expectedLineCount) {
+              extractedRomaji = romajiLines[expectedLineCount - 1];
+            } else if (anchors.length === 1 && lastContextRomaji && ctxRaw.romaji.toLowerCase().startsWith(lastContextRomaji.toLowerCase())) {
               extractedRomaji = ctxRaw.romaji.slice(lastContextRomaji.length).replace(/^[.。、\s]+/, '').trim();
             } else if (ITL.settings && ITL.settings.translateMode === 'dual') {
               romajiValid = false; // Fall back to standalone so Dual Romaji never mixes two cues
@@ -409,7 +489,7 @@ window.ImmerseTL = window.ImmerseTL || {};
           }
 
           if (romajiValid) {
-            const cleanDialogueTrans = postProcessTranslation(transLines[1]);
+            const cleanDialogueTrans = postProcessTranslation(transLines[expectedLineCount - 1]);
             const dlgResult = {
               translation: cleanDialogueTrans,
               romaji: extractedRomaji,
@@ -585,6 +665,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     fetchTranslation: fetchTranslation,
     highlightSafeText: highlightSafeText,
     separateSpeakerPrefix: separateSpeakerPrefix,
+    cleanAsrNoise: cleanAsrNoise,
+    detectScriptFamily: detectScriptFamily,
     postProcessTranslation: postProcessTranslation,
     resetContext: resetContext,
     get cacheSize() { return translationCache.size; },
@@ -601,6 +683,8 @@ window.ImmerseTL = window.ImmerseTL || {};
       fetchTranslation,
       highlightSafeText,
       separateSpeakerPrefix,
+      cleanAsrNoise,
+      detectScriptFamily,
       postProcessTranslation,
       resetContext,
       get cacheSize() { return translationCache.size; },

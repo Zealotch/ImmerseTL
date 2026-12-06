@@ -25,6 +25,20 @@ window.ImmerseTL = window.ImmerseTL || {};
     currentRequestGeneration++;
   }
 
+  function computeAdaptiveDelay(text, baseDelay = 400) {
+    const delay = Number(baseDelay) || 0;
+    if (delay < 200) return delay;
+    if (ITL.settings && ITL.settings.translationQuality === 'fast') return delay;
+    const trimmed = (text || "").trim();
+    if (!trimmed) return delay;
+    const endsWithPunct = /[.!?。！？…♪]$/.test(trimmed);
+    const words = trimmed.split(/\s+/).filter(Boolean).length;
+    if (!endsWithPunct && trimmed.length <= 40 && words <= 8) {
+      return delay + 160;
+    }
+    return delay;
+  }
+
   function scheduleTranslation(params) {
     const { text, delay = 400, onResult, onError } = params;
     
@@ -36,6 +50,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     currentDebounceGeneration++;
     const debGen = currentDebounceGeneration;
     
+    const effectiveDelay = computeAdaptiveDelay(text, delay);
     debounceTimer = setTimeout(async () => {
       // Check if the debounce was superseded
       if (debGen !== currentDebounceGeneration) {
@@ -69,18 +84,19 @@ window.ImmerseTL = window.ImmerseTL || {};
           onError(err);
         }
       }
-    }, delay);
+    }, effectiveDelay);
   }
 
   ITL.translationTrigger = {
     scheduleTranslation: scheduleTranslation,
     cancelPendingTranslation: cancelPendingTranslation,
     invalidateCurrentRequest: invalidateCurrentRequest,
+    computeAdaptiveDelay: computeAdaptiveDelay,
     get currentRequestText() { return currentRequestText; },
     get currentRequestGeneration() { return currentRequestGeneration; }
   };
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { scheduleTranslation, cancelPendingTranslation };
+    module.exports = { scheduleTranslation, cancelPendingTranslation, computeAdaptiveDelay };
   }
 })(window.ImmerseTL);

@@ -71,6 +71,26 @@ window.ImmerseTL = window.ImmerseTL || {};
       ? ITL.settings.channelProfiles
       : {};
     const channelKey = channelInfo ? channelInfo.key : null;
+    const disabledList = Array.isArray(ITL.settings.disabledChannels) ? ITL.settings.disabledChannels : [];
+    const normalizedKey = channelKey ? String(channelKey).trim().toLowerCase() : '';
+    const isMuted = Boolean(normalizedKey && disabledList.includes(normalizedKey));
+    const wasMuted = Boolean(ITL.isChannelMuted);
+    ITL.isChannelMuted = isMuted;
+
+    if (isMuted) {
+      if (ITL.translationTrigger && typeof ITL.translationTrigger.cancelPendingTranslation === 'function') {
+        ITL.translationTrigger.cancelPendingTranslation();
+      }
+      if (ITL.cueStabilizer && typeof ITL.cueStabilizer.cleanup === 'function') {
+        ITL.cueStabilizer.cleanup();
+      }
+      if (ITL.overlay && typeof ITL.overlay.updateVisibility === 'function') {
+        ITL.overlay.updateVisibility();
+      }
+      return true;
+    } else if (wasMuted && ITL.overlay && typeof ITL.overlay.updateVisibility === 'function') {
+      ITL.overlay.updateVisibility();
+    }
 
     if (channelKey && profiles[channelKey] && profiles[channelKey].settings) {
       const targetProfile = profiles[channelKey].settings;

@@ -12,7 +12,7 @@
       'prev-anim-fade', 'prev-anim-slide-up', 'prev-anim-expand', 'prev-anim-slice',
       'prev-anim-bounce', 'prev-anim-burn', 'prev-anim-ripple', 'prev-anim-flip',
       'prev-anim-blur-focus', 'prev-anim-elastic',
-      'prev-anim-drop-in', 'prev-anim-zoom-fade', 'prev-anim-type-snap', 'prev-anim-glow-reveal'
+      'prev-anim-drop-in', 'prev-anim-zoom-fade', 'prev-anim-type-snap', 'prev-anim-glow-reveal', 'prev-anim-typewriter'
     ];
     animPreviewText.classList.remove(...animClasses);
     animPreviewText.textContent = 'Sample subtitle animation 字幕';
@@ -38,6 +38,7 @@
       'drop-in': 'prev-anim-drop-in',
       'zoom-fade': 'prev-anim-zoom-fade',
       'type-snap': 'prev-anim-type-snap',
+      'typewriter': 'prev-anim-typewriter',
       'glow-reveal': 'prev-anim-glow-reveal'
     };
     animPreviewText.classList.add(classMap[anim] || 'prev-anim-fade');

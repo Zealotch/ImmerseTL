@@ -228,7 +228,7 @@
     "message": "Interface Language (UI)"
   },
   "lblQuickShortcut": {
-    "message": "⌨️ Quick Shortcut"
+    "message": "Quick Shortcut"
   },
   "lblShortcutToggleSub": {
     "message": "Custom ↔ Original YouTube CC"
@@ -781,5 +781,98 @@
   },
   "animGlowReveal": {
     "message": "✨ Soft Glow Reveal"
+  },
+  "lblMinHoldTime": {
+    "message": "Min Display Hold Time"
+  },
+  "hintMinHoldTime": {
+    "message": "Keep the last subtitle visible longer during brief pauses in fast videos or Live ASR"
+  },
+  "optMinHoldOff": {
+    "message": "Off (Default 0.5s)"
+  },
+  "optMinHold1500": {
+    "message": "1.5s"
+  },
+  "optMinHold2500": {
+    "message": "2.5s"
+  },
+  "gradEmerald": {
+    "message": "🌿 Emerald Matrix"
+  },
+  "gradSunset": {
+    "message": "🌅 Sunset Amber"
+  },
+  "gradAmethyst": {
+    "message": "🔮 Royal Violet"
+  },
+  "gradAurora": {
+    "message": "🌌 Aurora Mint"
+  },
+  "gradChrome": {
+    "message": "🪩 Chrome Silver"
+  },
+  "animTypewriter": {
+    "message": "⌨️ RPG Typewriter"
+  },
+  "fontPixel": {
+    "message": "👾 Pixel RPG (Press Start 2P)"
+  },
+  "fontScifi": {
+    "message": "🚀 Sci-Fi HUD (Orbitron)"
+  },
+  "fontFantasy": {
+    "message": "⚔️ Fantasy RPG (Cinzel)"
+  },
+  "fontComic": {
+    "message": "💥 Manga / Comic (Bangers)"
+  },
+  "fontVtuber": {
+    "message": "✨ Pop Rounded (Fredoka)"
+  },
+  "btnCopyDebugInfo": {
+    "message": "Copy Debug Info"
+  },
+  "btnCopyDebugInfoDone": {
+    "message": "Debug Info Copied!"
+  },
+  "lblTranslationQuality": {
+    "message": "Translation Quality"
+  },
+  "hintTranslationQuality": {
+    "message": "Fast (Live) skips context for instant speed; Accurate (VOD) uses 2-sentence context for better phrasing"
+  },
+  "optQualityBalanced": {
+    "message": "Balanced (Default)"
+  },
+  "optQualityFast": {
+    "message": "Fast (Live)"
+  },
+  "optQualityAccurate": {
+    "message": "Accurate (VOD Context)"
+  },
+  "lblSubtitleDelay": {
+    "message": "Subtitle Display Delay"
+  },
+  "hintSubtitleDelay": {
+    "message": "Add a slight delay before showing each subtitle if YouTube CC appears too early"
+  },
+  "optDelayOff": {
+    "message": "Off (Instant)"
+  },
+  "optDelay250": {
+    "message": "+0.25s"
+  },
+  "optDelay500": {
+    "message": "+0.5s"
+  },
+  "optDelay1000": {
+    "message": "+1.0s"
+  },
+  "btnMuteChannel": {
+    "message": "🚫 Mute"
+  },
+  "btnUnmuteChannel": {
+    "message": "🔊 Unmute"
   }
 }

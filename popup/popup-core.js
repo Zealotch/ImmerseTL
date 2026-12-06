@@ -74,6 +74,41 @@
         const menu = document.createElement('div');
         menu.className = 'itl-cs-menu';
 
+        const clampWheel = (e) => {
+          if (!menu || menu.scrollHeight <= menu.clientHeight) return;
+          const step = Math.max(-44, Math.min(44, e.deltaY || 0));
+          menu.scrollTop += step;
+          if (typeof e.preventDefault === 'function') e.preventDefault();
+          if (typeof e.stopPropagation === 'function') e.stopPropagation();
+        };
+        if (typeof menu.addEventListener === 'function') {
+          menu.addEventListener('wheel', clampWheel, { passive: false });
+        }
+
+        const getEnabledOptions = () => Array.from(select.options || []).filter((o) => !o.hidden && !o.disabled);
+
+        const selectByOffset = (delta, absoluteIdx) => {
+          const opts = getEnabledOptions();
+          if (opts.length === 0) return;
+          const curIdx = opts.findIndex((o) => o.value === select.value);
+          let nextIdx;
+          if (typeof absoluteIdx === 'number') {
+            nextIdx = Math.max(0, Math.min(opts.length - 1, absoluteIdx));
+          } else {
+            nextIdx = Math.max(0, Math.min(opts.length - 1, (curIdx < 0 ? 0 : curIdx) + delta));
+          }
+          const nextOpt = opts[nextIdx];
+          if (nextOpt && select.value !== nextOpt.value) {
+            select.value = nextOpt.value;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          sync();
+          const selBtn = menu.querySelector ? menu.querySelector('.itl-cs-option.is-selected') : null;
+          if (selBtn && typeof selBtn.scrollIntoView === 'function') {
+            selBtn.scrollIntoView({ block: 'nearest' });
+          }
+        };
+
         const sync = () => {
           menu.innerHTML = '';
           const selectedOpt = select.options && select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
@@ -93,10 +128,27 @@
                 select.dispatchEvent(new Event('change', { bubbles: true }));
               }
               wrap.classList.remove('open', 'open-up');
+              const pg = wrap.closest ? wrap.closest('.setting-group') : null;
+              if (pg) pg.classList.remove('has-open-select');
               sync();
             });
             menu.appendChild(btn);
           };
+
+          const allOpts = getEnabledOptions();
+          const isLong = allOpts.length > 7;
+          if (isLong) {
+            const upBtn = document.createElement('button');
+            upBtn.type = 'button';
+            upBtn.className = 'itl-cs-scroll-step itl-cs-scroll-up';
+            upBtn.textContent = '▲';
+            upBtn.setAttribute('aria-label', 'Scroll up');
+            upBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              menu.scrollTop = Math.max(0, menu.scrollTop - 88);
+            });
+            menu.appendChild(upBtn);
+          }
 
           Array.from(select.children || []).forEach((node) => {
             if (node.tagName === 'OPTGROUP') {
@@ -111,7 +163,55 @@
               appendOptionBtn(node);
             }
           });
+
+          if (isLong) {
+            const downBtn = document.createElement('button');
+            downBtn.type = 'button';
+            downBtn.className = 'itl-cs-scroll-step itl-cs-scroll-down';
+            downBtn.textContent = '▼';
+            downBtn.setAttribute('aria-label', 'Scroll down');
+            downBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              menu.scrollTop += 88;
+            });
+            menu.appendChild(downBtn);
+          }
         };
+
+        trigger.addEventListener('keydown', (e) => {
+          if (!e) return;
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            selectByOffset(1);
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            selectByOffset(-1);
+          } else if (e.key === 'PageDown') {
+            e.preventDefault();
+            selectByOffset(5);
+          } else if (e.key === 'PageUp') {
+            e.preventDefault();
+            selectByOffset(-5);
+          } else if (e.key === 'Home') {
+            e.preventDefault();
+            selectByOffset(0, 0);
+          } else if (e.key === 'End') {
+            e.preventDefault();
+            selectByOffset(0, getEnabledOptions().length - 1);
+          } else if (e.key && e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+            const ch = e.key.toLowerCase();
+            const opts = getEnabledOptions();
+            const curIdx = opts.findIndex((o) => o.value === select.value);
+            for (let i = 1; i <= opts.length; i++) {
+              const idx = (curIdx + i) % opts.length;
+              const clean = (opts[idx].textContent || '').replace(/^[^a-zA-Z0-9]+/, '').toLowerCase();
+              if (clean.startsWith(ch)) {
+                selectByOffset(0, idx);
+                break;
+              }
+            }
+          }
+        });
 
         trigger.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -125,6 +225,10 @@
             else wrap.classList.remove('open-up');
             wrap.classList.add('open');
             if (parentGroup) parentGroup.classList.add('has-open-select');
+            const selBtn = menu.querySelector ? menu.querySelector('.itl-cs-option.is-selected') : null;
+            if (selBtn && typeof selBtn.scrollIntoView === 'function') {
+              selBtn.scrollIntoView({ block: 'nearest' });
+            }
           } else {
             wrap.classList.remove('open', 'open-up');
             if (parentGroup) parentGroup.classList.remove('has-open-select');

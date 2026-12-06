@@ -4,6 +4,17 @@ window.ImmerseTL = window.ImmerseTL || {};
 
 (function (ITL) {
   const CAPTION_HIDE_GRACE_MS = 500;
+  function getHideGraceMs() {
+    const raw = ITL.settings && ITL.settings.minHoldTime;
+    const holdMs = Number(raw);
+    return Number.isFinite(holdMs) && holdMs > CAPTION_HIDE_GRACE_MS ? holdMs : CAPTION_HIDE_GRACE_MS;
+  }
+  function getSubtitleDelayMs() {
+    const raw = ITL.settings && ITL.settings.subtitleDelayMs;
+    const delay = Number(raw);
+    return (delay === 250 || delay === 500 || delay === 1000) ? delay : 0;
+  }
+  let captionDelayTimer = null;
   let subtitleObservers = [];
   let isObserverHooked = false;
   let observerIntervalId = null;
@@ -160,7 +171,11 @@ window.ImmerseTL = window.ImmerseTL || {};
         return true; // keep connected observer
       });
       if (subtitleObservers.length === 0) {
-        isObserverHooked = false;
+        if (captionDelayTimer) {
+      clearTimeout(captionDelayTimer);
+      captionDelayTimer = null;
+    }
+    isObserverHooked = false;
       }
     }
 
@@ -221,10 +236,25 @@ window.ImmerseTL = window.ImmerseTL || {};
 
             if (fullText !== lastExtractedText) {
               lastExtractedText = fullText;
-              if (ITL.cueStabilizer && typeof ITL.cueStabilizer.process === 'function') {
-                ITL.cueStabilizer.process(fullText);
-              } else if (ITL.overlay && typeof ITL.overlay.updateCustomSubtitle === 'function') {
-                ITL.overlay.updateCustomSubtitle(fullText);
+              const emitCaption = () => {
+                if (ITL.cueStabilizer && typeof ITL.cueStabilizer.process === 'function') {
+                  ITL.cueStabilizer.process(fullText);
+                } else if (ITL.overlay && typeof ITL.overlay.updateCustomSubtitle === 'function') {
+                  ITL.overlay.updateCustomSubtitle(fullText);
+                }
+              };
+              if (captionDelayTimer) {
+                clearTimeout(captionDelayTimer);
+                captionDelayTimer = null;
+              }
+              const delayMs = getSubtitleDelayMs();
+              if (delayMs > 0) {
+                captionDelayTimer = setTimeout(() => {
+                  captionDelayTimer = null;
+                  emitCaption();
+                }, delayMs);
+              } else {
+                emitCaption();
               }
             }
           } else {
@@ -269,7 +299,7 @@ window.ImmerseTL = window.ImmerseTL || {};
                     ITL.overlay.clear();
                   }
                 };
-                ITL.overlay.hideGraceTimeoutId = setTimeout(runHideGrace, CAPTION_HIDE_GRACE_MS);
+                ITL.overlay.hideGraceTimeoutId = setTimeout(runHideGrace, getHideGraceMs());
               }
             }
           }
@@ -376,6 +406,10 @@ window.ImmerseTL = window.ImmerseTL || {};
       delete node.dataset.isObservedByImmerseTL;
     });
 
+    if (captionDelayTimer) {
+      clearTimeout(captionDelayTimer);
+      captionDelayTimer = null;
+    }
     isObserverHooked = false;
     lastRawCaptionHint = "";
     lastHeartbeatSyncedText = "";
@@ -415,6 +449,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     cleanup: cleanup,
     startObserverLoop: startObserverLoop,
     syncCurrentCaption: syncCurrentCaption,
+    getHideGraceMs: getHideGraceMs,
+    getSubtitleDelayMs: getSubtitleDelayMs,
     get isHooked() { return isObserverHooked; },
     get observers() { return subtitleObservers; },
     get lastRawCaptionHint() { return lastRawCaptionHint; },

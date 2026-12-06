@@ -446,7 +446,7 @@ window.ImmerseTL = window.ImmerseTL || {};
   }
 
   function updateVisibility() {
-    const isEnabled = ITL.settings ? ITL.settings.isSubtitleOverlayEnabled : true;
+    const isEnabled = (ITL.settings ? ITL.settings.isSubtitleOverlayEnabled : true) && !ITL.isChannelMuted;
 
     if (!overlayElement || isDetached(overlayElement)) {
       overlayElement = document.getElementById('yt-smart-translate-overlay');
@@ -488,7 +488,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       'anim-cue-in', 'anim-cue-in-subtle', 'anim-slide-up', 'anim-expand',
       'anim-slice', 'anim-bounce', 'anim-burn', 'anim-ripple', 'anim-flip',
       'anim-blur-focus', 'anim-word-pop', 'anim-elastic-wave',
-      'anim-drop-in', 'anim-zoom-fade', 'anim-type-snap', 'anim-glow-reveal'
+      'anim-drop-in', 'anim-zoom-fade', 'anim-type-snap', 'anim-glow-reveal', 'anim-typewriter'
     );
     
     // Force a reflow to ensure the animation can restart
@@ -525,12 +525,14 @@ window.ImmerseTL = window.ImmerseTL || {};
       motionTarget.classList.add('anim-zoom-fade');
     } else if (animType === 'type-snap') {
       motionTarget.classList.add('anim-type-snap');
+    } else if (animType === 'typewriter') {
+      motionTarget.classList.add('anim-typewriter');
     } else if (animType === 'glow-reveal') {
       motionTarget.classList.add('anim-glow-reveal');
     } else if (animType === 'word-pop') {
       // Anti-conflict guard: if Typewriter is ON or text is > 35 words, fall back to smooth fade
       const plainWords = (currentTextElement.textContent || '').trim().split(/\s+/).filter(Boolean);
-      if (ITL.settings?.typewriterEffect || plainWords.length === 0 || plainWords.length > 35) {
+      if (ITL.settings?.typewriterEffect || ITL.settings?.animationLevel === 'typewriter' || plainWords.length === 0 || plainWords.length > 35) {
         motionTarget.classList.add('anim-cue-in');
       } else {
         applyWordPopStagger(currentTextElement);
@@ -759,7 +761,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         'anim-level-slice', 'anim-level-bounce', 'anim-level-burn', 'anim-level-ripple',
         'anim-level-flip', 'anim-level-blur-focus', 'anim-level-word-pop',
         'anim-level-elastic-wave', 'anim-level-drop-in', 'anim-level-zoom-fade',
-        'anim-level-type-snap', 'anim-level-glow-reveal', 'anim-level-off'
+        'anim-level-type-snap', 'anim-level-glow-reveal', 'anim-level-typewriter', 'anim-level-off'
       );
       overlayElement.classList.add('anim-level-' + animationLevel);
 
@@ -918,55 +920,64 @@ window.ImmerseTL = window.ImmerseTL || {};
   }
 
   function applyTypewriterEffect(element) {
-    if (element._typewriterInterval) clearInterval(element._typewriterInterval);
+    if (!element) return;
+    if (element._typewriterInterval) {
+      clearInterval(element._typewriterInterval);
+      element._typewriterInterval = null;
+    }
     if (typeof document.createTreeWalker !== 'function') return;
-    
-    // Find all text nodes excluding script/style tags
+
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT, {
       acceptNode: function(node) {
-        if (node.parentNode.nodeName === 'SCRIPT' || node.parentNode.nodeName === 'STYLE') return NodeFilter.FILTER_REJECT;
+        const p = node.parentNode;
+        if (!p || p.nodeName === 'SCRIPT' || p.nodeName === 'STYLE') return NodeFilter.FILTER_REJECT;
+        if (typeof p.closest === 'function' && p.closest('.itl-mini-toolbar, .itl-speaker-badge, .yt-auto-emoji')) {
+          return NodeFilter.FILTER_REJECT;
+        }
         return NodeFilter.FILTER_ACCEPT;
       }
     }, false);
-    
+
     const textNodes = [];
     let node;
-    while(node = walker.nextNode()) {
-      if (node.nodeValue.trim() !== '') textNodes.push(node);
+    while (node = walker.nextNode()) {
+      if (node.nodeValue && node.nodeValue.trim() !== '') textNodes.push(node);
     }
-    
+
     const chars = [];
     textNodes.forEach(textNode => {
       const text = textNode.nodeValue;
       const fragment = document.createDocumentFragment();
-      for (const char of text) {
+      for (const char of Array.from(text)) {
         if (char.trim() === '') {
           fragment.appendChild(document.createTextNode(char));
         } else {
           const span = document.createElement('span');
           span.textContent = char;
           span.style.opacity = '0';
-          // Ensure fast transition if user skips
-          span.style.transition = 'opacity 0.05s ease'; 
+          span.style.transition = 'opacity 0.04s ease';
           chars.push(span);
           fragment.appendChild(span);
         }
       }
-      textNode.parentNode.replaceChild(fragment, textNode);
+      if (textNode.parentNode) textNode.parentNode.replaceChild(fragment, textNode);
     });
-    
+
     if (chars.length === 0) return;
-    
+
+    const step = Math.max(1, Math.ceil(chars.length / 22));
     let i = 0;
     element._typewriterInterval = setInterval(() => {
-      if (i < chars.length) {
-        // Reveal 1 char at a time for a more relaxed reading pace (half speed)
-        chars[i].style.opacity = '1';
-        i += 1;
-      } else {
+      if (element.isConnected === false || i >= chars.length) {
         clearInterval(element._typewriterInterval);
+        element._typewriterInterval = null;
+        return;
       }
-    }, 15);
+      const end = Math.min(chars.length, i + step);
+      for (; i < end; i++) {
+        chars[i].style.opacity = '1';
+      }
+    }, 16);
   }
 
   function createOverlay() {
@@ -1036,7 +1047,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       updatePositioningMode();
     }
     
-    const isEnabled = ITL.settings ? ITL.settings.isSubtitleOverlayEnabled : true;
+    const isEnabled = (ITL.settings ? ITL.settings.isSubtitleOverlayEnabled : true) && !ITL.isChannelMuted;
     if (!isEnabled) {
       if (overlayElement) overlayElement.style.display = 'none';
       return;
@@ -1192,11 +1203,23 @@ window.ImmerseTL = window.ImmerseTL || {};
     };
 
     if (ITL.settings && ITL.settings.useNativeTranslation) {
+      let nativeDisplayText = displayText;
+      let nativeSafeRaw = safeRaw;
+      const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+      if (ITL.settings.glossaryEnabled !== false && commonApi && typeof commonApi.applyGlossaryPostTranslate === 'function') {
+        const mergedGlossary = typeof commonApi.getMergedGlossaryEntries === 'function'
+          ? commonApi.getMergedGlossaryEntries(ITL.settings.customGlossary)
+          : (ITL.settings.customGlossary || []);
+        if (mergedGlossary.length > 0) {
+          nativeDisplayText = commonApi.applyGlossaryPostTranslate(nativeDisplayText, mergedGlossary, []);
+          nativeSafeRaw = String(nativeDisplayText).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+      }
       // Bypass Google Translate: always render 1 clean line (never duplicate raw text twice)
-      const initialHtml = renderModeInitial('default', safeRaw, safeRaw);
+      const initialHtml = renderModeInitial('default', nativeSafeRaw, nativeSafeRaw);
       
       if (ITL.themeRenderer && typeof ITL.themeRenderer.renderFinalSubtitle === 'function') {
-        currentTextElement.innerHTML = ITL.themeRenderer.renderFinalSubtitle(initialHtml, displayText, theme, { fontColor });
+        currentTextElement.innerHTML = ITL.themeRenderer.renderFinalSubtitle(initialHtml, nativeDisplayText, theme, { fontColor });
       } else {
         currentTextElement.innerHTML = initialHtml;
       }
@@ -1205,7 +1228,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (isNewCue) {
         triggerCueAnimation();
         spawnMangaSFX(displayText);
-        if (ITL.settings && ITL.settings.typewriterEffect) applyTypewriterEffect(currentTextElement);
+        if (ITL.settings && (ITL.settings.typewriterEffect || ITL.settings.animationLevel === 'typewriter')) applyTypewriterEffect(currentTextElement);
       }
       currentTextElement.style.opacity = '1';
       currentTextElement.style.transform = 'translateY(0)';
@@ -1224,7 +1247,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (isNewCue) {
         triggerCueAnimation();
         spawnMangaSFX(renderedText);
-        if (ITL.settings && ITL.settings.typewriterEffect) applyTypewriterEffect(currentTextElement);
+        if (ITL.settings && (ITL.settings.typewriterEffect || ITL.settings.animationLevel === 'typewriter')) applyTypewriterEffect(currentTextElement);
       }
       currentTextElement.style.opacity = '1';
       currentTextElement.style.transform = 'translateY(0)';
@@ -1257,14 +1280,16 @@ window.ImmerseTL = window.ImmerseTL || {};
         targetLang: targetLang,
         delay: 0,
         onResult: (transData) => {
-          if (text !== currentText) return;
+          const isCompactPreview = Boolean(overlayElement && overlayElement.classList && overlayElement.classList.contains('itl-compact-player'));
+          const isContinuation = isCompactPreview && currentText && (currentText.startsWith(text) || text.startsWith(currentText));
+          if (text !== currentText && !isContinuation) return;
           lastTransData = { ...transData, text: displayText, targetLang: targetLang };
           currentTextElement.innerHTML = renderTransData(transData);
           const renderedText = transData.translation || displayText;
           applyEmotionClasses(renderedText);
           if (isNewCue) triggerCueAnimation();
           spawnMangaSFX(renderedText);
-          if (ITL.settings && ITL.settings.typewriterEffect) applyTypewriterEffect(currentTextElement);
+          if (ITL.settings && (ITL.settings.typewriterEffect || ITL.settings.animationLevel === 'typewriter')) applyTypewriterEffect(currentTextElement);
           
           currentTextElement.style.opacity = '1';
           currentTextElement.style.transform = 'translateY(0)';
