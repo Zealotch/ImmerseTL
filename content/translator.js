@@ -14,6 +14,7 @@ window.ImmerseTL = window.ImmerseTL || {};
   const CONTEXT_MAX_ANCHOR_CHARS = 140;
 
   const translationCache = new Map();
+  const inFlightRequests = new Map();
   let globalRequestCount = 0;
 
   // Sliding context buffer (1 cue in balanced mode, up to 2 cues in accurate VOD mode)
@@ -22,7 +23,7 @@ window.ImmerseTL = window.ImmerseTL || {};
   let lastContextRomaji = "";
   let lastContextTimestamp = 0;
 
-  const ASR_NOISE_TAG_REGEX = /\[\s*(?:music|applause|laughter|cheering|clapping|sighs?|gasps?|coughs?|clears?\s+throat|inaudible|musik|tepuk\s+tangan|tawa|音楽|拍手|笑い|歓声)\s*\]/gi;
+  const ASR_NOISE_TAG_REGEX = /[\[\(（［]\s*(?:(?:upbeat|dramatic|instrumental|soft|sad|loud|intense|background)?\s*music(?:\s+playing)?|applause|laughter|cheering|clapping|singing|foreign|sighs?|gasps?|coughs?|clears?\s+throat|inaudible|musik|tepuk\s+tangan|tawa|tertawa|音楽|拍手|笑い|歓声|음악|박수|웃음|환호|노래|배경음악|音乐|音樂|掌声|笑声)\s*[\]\)）］]/gi;
   const ASR_MUSIC_NOTE_REGEX = /[♪♫♬]+/g;
   const ASR_STUTTER_FILLER_REGEX = /\b(the|a|an|to|of|in|is|it|i|we|you|he|she|they|and|but|or|um|uh|er|ah)(?:\s+\1)+\b/gi;
   const ASR_STUTTER_TRIPLE_REGEX = /\b([A-Za-z']{2,15})(?:\s+\1){2,}\b/gi;
@@ -202,8 +203,12 @@ window.ImmerseTL = window.ImmerseTL || {};
       .replace(/\s+\)/g, ')')
       .replace(/\[\s+/g, '[')
       .replace(/\s+\]/g, ']')
+      .replace(/「\s+/g, '「')
+      .replace(/\s+」/g, '」')
+      .replace(/,\s*,+/g, ',')
       .replace(/,([A-Za-zÀ-ÿ])/g, ', $1')
       .replace(/([!?])([A-Za-zÀ-ÿ])/g, '$1 $2')
+      .replace(/^\s*[-|]+\s*/, '')
       .replace(/[ \t]{2,}/g, ' ')
       .trim();
   }
@@ -307,7 +312,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     const custom = Array.isArray(ITL.settings.customGlossary) ? ITL.settings.customGlossary : [];
     const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
     if (commonApi && typeof commonApi.getMergedGlossaryEntries === 'function') {
-      return commonApi.getMergedGlossaryEntries(custom);
+      return commonApi.getMergedGlossaryEntries(custom, { includeWuwa: ITL.settings.wuwaGlossaryEnabled !== false });
     }
     return custom;
   }
@@ -365,8 +370,14 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
   }
 
-  function sendTranslationRequest(queryText, targetLang, reqId, timestamp) {
-    return new Promise((resolve) => {
+  function sendTranslationRequest(queryText, targetLang, reqId, timestamp, forcedSourceLang = 'auto') {
+    const isDualMode = Boolean(ITL.settings && (ITL.settings.translateMode === 'dual' || ITL.settings.shortsTranslateMode === 'dual'));
+    const inFlightKey = `${forcedSourceLang}:${targetLang}:${isDualMode ? '1' : '0'}:${queryText}`;
+    if (inFlightRequests.has(inFlightKey)) {
+      return inFlightRequests.get(inFlightKey);
+    }
+
+    const reqPromise = new Promise((resolve) => {
       try {
         const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
         const glossaryEntries = getActiveGlossaryEntries();
@@ -389,7 +400,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         }
 
         chrome.runtime.sendMessage(
-          { action: 'fetchTranslation', text: preMasked.maskedText, targetLang: targetLang },
+          { action: 'fetchTranslation', text: preMasked.maskedText, targetLang: targetLang, needRomaji: isDualMode, sourceLang: forcedSourceLang },
           (response) => {
             if (isResolved) return;
             isResolved = true;
@@ -425,7 +436,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         );
       } catch (e) {
         if (e.message && e.message.includes("Extension context invalidated")) {
-          console.warn(`[ImmerseTL] Extension context disconnected. Shutting down UI to prevent error flood. Please refresh the page.`);
+          debugLog(`[ImmerseTL] Extension context disconnected. Shutting down UI to prevent error flood. Please refresh the page.`);
           if (ITL.captionSource && typeof ITL.captionSource.cleanup === 'function') {
             ITL.captionSource.cleanup();
           }
@@ -438,6 +449,38 @@ window.ImmerseTL = window.ImmerseTL || {};
         resolve(null);
       }
     });
+
+    inFlightRequests.set(inFlightKey, reqPromise);
+    reqPromise.finally(() => {
+      if (inFlightRequests.get(inFlightKey) === reqPromise) {
+        inFlightRequests.delete(inFlightKey);
+      }
+    });
+    return reqPromise;
+  }
+
+  const LATIN_TARGET_LANGS = new Set(['en', 'id', 'ms', 'es', 'fr', 'de', 'pt', 'it', 'vi', 'tl', 'nl', 'pl', 'tr']);
+  const UNTRANSLATED_FOREIGN_RUN_REGEX = /([\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af][\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af\s\u3000-\u303f\uff00-\uffefA-Za-z0-9\-']{2,}[\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af])/g;
+
+  async function rescueMixedScriptTranslation(translatedText, targetLang, reqId, timestamp) {
+    const baseTarget = String(targetLang || '').toLowerCase().split('-')[0];
+    if (!LATIN_TARGET_LANGS.has(baseTarget) || !translatedText) return translatedText;
+    const matches = translatedText.match(UNTRANSLATED_FOREIGN_RUN_REGEX);
+    if (!matches || matches.length === 0) return translatedText;
+
+    let result = translatedText;
+    for (const chunk of matches.slice(0, 2)) {
+      const cjkCount = (chunk.match(/[\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af]/g) || []).length;
+      if (cjkCount < 3) continue;
+      let forcedSl = 'zh-CN';
+      if (/[\u3040-\u30ff]/.test(chunk)) forcedSl = 'ja';
+      else if (/[\uac00-\ud7af]/.test(chunk)) forcedSl = 'ko';
+      const rescued = await sendTranslationRequest(chunk, targetLang, reqId, timestamp, forcedSl);
+      if (rescued && rescued.translation && rescued.translation.trim()) {
+        result = result.replace(chunk, ' ' + rescued.translation.trim() + ' ');
+      }
+    }
+    return postProcessTranslation(result);
   }
 
   async function fetchTranslation(text, targetLang, options = {}) {
@@ -489,7 +532,7 @@ window.ImmerseTL = window.ImmerseTL || {};
           }
 
           if (romajiValid) {
-            const cleanDialogueTrans = postProcessTranslation(transLines[expectedLineCount - 1]);
+            const cleanDialogueTrans = await rescueMixedScriptTranslation(postProcessTranslation(transLines[expectedLineCount - 1]), targetLang, reqId, timestamp);
             const dlgResult = {
               translation: cleanDialogueTrans,
               romaji: extractedRomaji,
@@ -535,7 +578,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         : localRes;
     }
 
-    const cleanDialogueTrans = postProcessTranslation(rawRes.translation);
+    const cleanDialogueTrans = await rescueMixedScriptTranslation(postProcessTranslation(rawRes.translation), targetLang, reqId, timestamp);
     const dlgResult = {
       translation: cleanDialogueTrans,
       romaji: rawRes.romaji,

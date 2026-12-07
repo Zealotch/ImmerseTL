@@ -3,7 +3,7 @@
     "message": "ImmerseTL"
   },
   "extDesc": {
-    "message": "Fixes YouTube's flickering auto-translate captions by buffering them in a custom UI."
+    "message": "Custom YouTube subtitle overlay with instant translation, Dual Mode, 19 themes, and built-in gaming/gacha glossaries."
   },
   "cmdToggleSubtitle": {
     "message": "Toggle Subtitle Visibility"
@@ -516,7 +516,7 @@
     "message": "Invalid ImmerseTL backup file."
   },
   "msgSubtitlesPaused": {
-    "message": "Subtitles Paused · Press Alt + S to resume"
+    "message": "Subtitles Paused · Press Alt + C to resume"
   },
   "lblHoverToolbar": {
     "message": "Mini Hover Toolbar"

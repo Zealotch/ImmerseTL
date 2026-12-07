@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extName__",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "__MSG_extDesc__",
   "default_locale": "en",
   "icons": {
@@ -44,8 +44,8 @@
   "commands": {
     "toggle_subtitle": {
       "suggested_key": {
-        "default": "Alt+S",
-        "mac": "Command+S"
+        "default": "Alt+C",
+        "mac": "Alt+C"
       },
       "description": "__MSG_cmdToggleSubtitle__"
     }

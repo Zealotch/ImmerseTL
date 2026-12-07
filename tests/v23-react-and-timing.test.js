@@ -71,9 +71,25 @@ describe('v2.3.x Script-Switch Guard, Subtitle Delay & Channel Mute', () => {
     assert.strictEqual(common.applyGlossaryPostTranslate('今日はめいちょうを遊ぶ', mergedDefault, []), '今日はWuthering Wavesを遊ぶ');
     assert.strictEqual(common.applyGlossaryPostTranslate('Main meichou dulu', mergedDefault, []), 'Main Wuthering Waves dulu');
     assert.strictEqual(common.applyGlossaryPostTranslate('ショアキーパーの音骸と共鳴解放 in リナシータ', mergedDefault, []), 'ShorekeeperのEchoとResonance Liberation in Rinascita');
+    assert.strictEqual(common.applyGlossaryPostTranslate('フローヴァ・オーガスタ・モーニエ vs 残星組織', mergedDefault, []), 'Phrolova・Augusta・Mornye vs Fractsidus');
+    assert.strictEqual(common.applyGlossaryPostTranslate('ソラランクとシェルコイン', mergedDefault, []), 'SOL3 PhaseとShell Credit');
 
     const mergedCustom = common.getMergedGlossaryEntries([{ source: 'meichou', target: 'WuWa' }]);
     assert.strictEqual(common.applyGlossaryPostTranslate('Main meichou dulu', mergedCustom, []), 'Main WuWa dulu');
+  });
+
+  it('wuwaGlossaryEnabled pack toggle & generic false-positive words removed', () => {
+    const common = require(path.join(ROOT, 'common.js'));
+    assert.strictEqual(common.DEFAULT_SETTINGS.wuwaGlossaryEnabled, true);
+    assert.strictEqual(common.validateSettings({ wuwaGlossaryEnabled: false }).wuwaGlossaryEnabled, false);
+
+    const noWuwa = common.getMergedGlossaryEntries([], { includeWuwa: false });
+    assert.strictEqual(common.applyGlossaryPostTranslate('原神と鳴潮', noWuwa, []), 'Genshin Impactと鳴潮');
+
+    const sources = new Set(common.BUILTIN_GLOSSARY_ENTRIES.map(e => e.source));
+    for (const genericWord of ['청소', '금주', '구원', '산화', '도기', '소명', '悲鳴']) {
+      assert.strictEqual(sources.has(genericWord), false, `${genericWord} should not be in built-in glossary`);
+    }
   });
 
   it('translationTrigger.computeAdaptiveDelay smooths short unfinished fragments unless in fast mode', () => {

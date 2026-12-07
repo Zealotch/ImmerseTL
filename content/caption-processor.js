@@ -105,11 +105,14 @@ window.ImmerseTL = window.ImmerseTL || {};
     return displayText;
   }
 
-  const AUDIO_TAG_REGEX = /\[\s*(?:music|applause|laughter|cheers|cheering|sigh|sighs|gasp|gasps|cough|coughs|groan|groans|snicker|snickers|silence|applause\s+and\s+cheers|laughter\s+and\s+applause|music\s+playing|upbeat\s+music|dramatic\s+music|instrumental\s+music)\s*\]|\(\s*(?:music|applause|laughter|cheers|cheering|sigh|sighs|gasp|gasps|cough|coughs|groan|groans|snicker|snickers|silence)\s*\)|[（［(\[]\s*(?:拍手|笑い|笑|音楽|歓声|ため息|せき|咳|沈黙|拍手と歓声)\s*[）］)\]]|[♪♫♬♩]+/gi;
+  const AUDIO_TAG_REGEX = /\[\s*(?:music|applause|laughter|cheers|cheering|singing|foreign|inaudible|sigh|sighs|gasp|gasps|cough|coughs|groan|groans|snicker|snickers|silence|screaming|crying|whispering|clears?\s+throat|applause\s+and\s+cheers|laughter\s+and\s+applause|(?:upbeat|dramatic|instrumental|soft|sad|loud|intense|gentle|eerie|tense|background|epic|calm|suspenseful|ominous|cheerful|melancholic)?\s*music(?:\s+playing)?|musik|tepuk\s+tangan|tawa|tertawa|sorakan|hening|__+)\s*\]|\(\s*(?:music|applause|laughter|cheers|cheering|singing|sigh|sighs|gasp|gasps|cough|coughs|groan|groans|snicker|snickers|silence|musik|tepuk\s+tangan|tawa)\s*\)|[（［(\[]\s*(?:拍手|笑い|笑|音楽|歓声|ため息|せき|咳|沈黙|拍手と歓声|歌唱|音楽が流れる|음악|박수|웃음|환호|한숨|기침|노래|배경음악|침묵|박수와\s*환호|音乐|音樂|掌声|掌聲|笑声|笑聲|欢呼|歡呼|叹气|嘆氣|歌声|歌聲|背景音乐)\s*[）］)\]]|[♪♫♬♩]+/gi;
+
+  const YT_SETTINGS_BANNER_REGEX = /(?:[^\n]*?(?:click\s+for\s+settings|klik\s+untuk\s+(?:setelan|pengaturan)|設定[^\n]*クリック|설정을\s*보려면\s*클릭|点击[^\n]*设置|點擊[^\n]*設定)[^\n]*|[^\n]*auto-generated\)\s*>>[^\n]*)/gi;
 
   function filterAudioTags(text) {
     if (!text) return "";
     return text
+      .replace(YT_SETTINGS_BANNER_REGEX, '')
       .replace(AUDIO_TAG_REGEX, '')
       .replace(/[\s\u3000]{2,}/g, ' ')
       .trim();

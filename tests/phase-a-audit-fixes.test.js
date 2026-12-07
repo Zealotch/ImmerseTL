@@ -181,14 +181,14 @@ test('Phase A Comprehensive Audit Fixes', async (t) => {
     // 1. Ctrl+Alt+S must NOT toggle ImmerseTL subtitle
     fireKey({
       altKey: true, ctrlKey: true, metaKey: false, shiftKey: false,
-      code: 'KeyS', key: 's', target: { tagName: 'DIV' }
+      code: 'KeyC', key: 'c', target: { tagName: 'DIV' }
     });
     assert.strictEqual(ITL.settings.isSubtitleOverlayEnabled, true, 'Ctrl+Alt+S should be ignored');
 
     // 2. Typing inside Shadow DOM search input (via composedPath) must be ignored
     fireKey({
       altKey: true, ctrlKey: false, metaKey: false, shiftKey: false,
-      code: 'KeyS', key: 's',
+      code: 'KeyC', key: 'c',
       target: { tagName: 'YTD-SEARCHBOX' },
       composedPath: () => [{ tagName: 'INPUT' }]
     });
@@ -198,7 +198,7 @@ test('Phase A Comprehensive Audit Fixes', async (t) => {
     let stoppedProp = false;
     fireKey({
       altKey: true, ctrlKey: false, metaKey: false, shiftKey: false,
-      code: 'KeyS', key: 's', target: { tagName: 'DIV' },
+      code: 'KeyC', key: 'c', target: { tagName: 'DIV' },
       preventDefault: () => {},
       stopPropagation: () => { stoppedProp = true; }
     });
@@ -216,7 +216,7 @@ test('Phase A Comprehensive Audit Fixes', async (t) => {
     ITL.shortcuts._resetDedupForTest();
     fireKey({
       altKey: true, ctrlKey: false, metaKey: false, shiftKey: false,
-      code: 'KeyS', key: 's', target: { tagName: 'DIV' },
+      code: 'KeyC', key: 'c', target: { tagName: 'DIV' },
       preventDefault: () => {},
       stopPropagation: () => {}
     });

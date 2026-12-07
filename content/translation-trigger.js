@@ -50,8 +50,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     currentDebounceGeneration++;
     const debGen = currentDebounceGeneration;
     
-    const effectiveDelay = computeAdaptiveDelay(text, delay);
-    debounceTimer = setTimeout(async () => {
+    const runFetch = async () => {
       // Check if the debounce was superseded
       if (debGen !== currentDebounceGeneration) {
         return;
@@ -84,7 +83,10 @@ window.ImmerseTL = window.ImmerseTL || {};
           onError(err);
         }
       }
-    }, effectiveDelay);
+    };
+
+    const effectiveDelay = computeAdaptiveDelay(text, delay);
+    debounceTimer = setTimeout(runFetch, Math.max(0, effectiveDelay));
   }
 
   ITL.translationTrigger = {

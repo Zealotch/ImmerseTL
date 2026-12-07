@@ -3,7 +3,7 @@
     "message": "ImmerseTL"
   },
   "extDesc": {
-    "message": "Memperbaiki subtitle YouTube yang berkedip dengan menyimpannya di antarmuka khusus."
+    "message": "Overlay subtitle YouTube kustom dengan terjemahan instan, Dual Mode, 19 tema, dan glosarium game/gacha bawaan."
   },
   "cmdToggleSubtitle": {
     "message": "Tampilkan/Sembunyikan Subtitle"
@@ -516,7 +516,7 @@
     "message": "File backup ImmerseTL tidak valid."
   },
   "msgSubtitlesPaused": {
-    "message": "Subtitle Dijeda · Tekan Alt + S untuk melanjutkan"
+    "message": "Subtitle Dijeda · Tekan Alt + C untuk melanjutkan"
   },
   "lblHoverToolbar": {
     "message": "Toolbar Melayang (Hover)"

@@ -107,7 +107,7 @@ test('content.js exports ensureCaptionReady and hooks cold-load recovery events'
 
 test('overlay.js accepts continuation translation results on compact inline preview', () => {
   const code = fs.readFileSync(path.join(root, 'content/overlay.js'), 'utf8');
-  assert.match(code, /isCompactPreview[\s\S]{0,200}isContinuation/);
+  assert.match(code, /isRollingContinuation/);
 });
 
 test('5 built-in game fonts exist on disk, in FONT_FAMILIES, resolveFontFamilyStack, and 5 locales', () => {

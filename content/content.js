@@ -79,6 +79,7 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   let initPageTimerId = null;
   let readyRetryTimerId = null;
+  let lastNavUrl = (typeof location !== 'undefined' && typeof location.href === 'string') ? location.href : '';
 
   function scheduleEnsureReady(delayMs) {
     if (readyRetryTimerId) clearTimeout(readyRetryTimerId);
@@ -90,6 +91,14 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   // SPA Navigation Listener
   document.addEventListener('yt-navigate-finish', () => {
+    const curUrl = (typeof location !== 'undefined' && typeof location.href === 'string') ? location.href : '';
+    if (curUrl && curUrl === lastNavUrl) {
+      // Initial page-load hydration fires yt-navigate-finish 1-2s after refresh on the same URL:
+      // do NOT wipe the active overlay/observers; just ensure caption observer is ready.
+      scheduleEnsureReady(300);
+      return;
+    }
+    lastNavUrl = curUrl;
     console.log("[ImmerseTL] SPA Navigation detected, cleaning up & re-initializing...");
     if (initPageTimerId) {
       clearTimeout(initPageTimerId);
@@ -105,6 +114,11 @@ window.ImmerseTL = window.ImmerseTL || {};
   // Clear pending caption/translation timers when user seeks on the YouTube timeline
   document.addEventListener('seeking', (e) => {
     if (!e || !e.target || e.target.tagName !== 'VIDEO') return;
+    if (!isProgrammaticResumeSeek && pendingResumeTarget) {
+      pendingResumeTarget = null;
+      resumeCheckTimers.forEach(id => clearTimeout(id));
+      resumeCheckTimers = [];
+    }
     if (ITL.cueStabilizer && typeof ITL.cueStabilizer.cleanup === 'function') {
       ITL.cueStabilizer.cleanup();
     }
@@ -152,8 +166,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (!e || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (isEditableTarget(e)) return;
 
-    const isKeyS = e.code === 'KeyS' || (typeof e.key === 'string' && e.key.toLowerCase() === 's');
-    if (isKeyS) {
+    const isKeyC = e.code === 'KeyC' || (typeof e.key === 'string' && e.key.toLowerCase() === 'c');
+    if (isKeyC) {
       if (typeof e.preventDefault === 'function') e.preventDefault();
       if (typeof e.stopPropagation === 'function') e.stopPropagation();
       if (ITL.shortcuts && typeof ITL.shortcuts.toggleSubtitle === 'function') {
@@ -178,13 +192,112 @@ window.ImmerseTL = window.ImmerseTL || {};
     });
   }
 
+  // Preserve exact playback timestamp across manual page refreshes (beats stale &t= URL param)
+  const RESUME_STORAGE_KEY = 'itl_refresh_resume_ts';
+  let pendingResumeTarget = null;
+  let resumeCheckTimers = [];
+  let lastResumeSaveTs = 0;
+  let isProgrammaticResumeSeek = false;
+
+  function getCurrentWatchVideoId() {
+    try {
+      if (typeof location === 'undefined' || !location.pathname || !location.pathname.startsWith('/watch')) return '';
+      return new URLSearchParams(location.search || '').get('v') || '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function saveCurrentWatchTimestamp(videoEl) {
+    try {
+      if (typeof sessionStorage === 'undefined') return;
+      const vid = getCurrentWatchVideoId();
+      const vidEl = videoEl || document.querySelector('video');
+      if (!vid || !vidEl || !Number.isFinite(vidEl.duration) || vidEl.duration <= 0) return;
+      const t = Math.floor(vidEl.currentTime || 0);
+      if (t >= 5) {
+        sessionStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ videoId: vid, time: t, savedAt: Date.now() }));
+      }
+    } catch (e) {}
+  }
+
+  function loadPendingRefreshTarget() {
+    try {
+      if (typeof sessionStorage === 'undefined') return null;
+      const raw = sessionStorage.getItem(RESUME_STORAGE_KEY);
+      if (!raw) return null;
+      const saved = JSON.parse(raw);
+      const vid = getCurrentWatchVideoId();
+      if (!saved || !vid || saved.videoId !== vid || (Date.now() - saved.savedAt) > 30000) {
+        sessionStorage.removeItem(RESUME_STORAGE_KEY);
+        return null;
+      }
+      sessionStorage.removeItem(RESUME_STORAGE_KEY);
+      return saved;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function applyPendingResume(videoEl) {
+    if (!pendingResumeTarget || !videoEl) return;
+    const vid = getCurrentWatchVideoId();
+    if (!vid || pendingResumeTarget.videoId !== vid) {
+      pendingResumeTarget = null;
+      return;
+    }
+    if (!Number.isFinite(videoEl.duration) || videoEl.duration <= 0) return;
+    const targetTime = pendingResumeTarget.time;
+    if (targetTime >= 5 && targetTime < videoEl.duration - 2 && Math.abs(videoEl.currentTime - targetTime) > 5) {
+      isProgrammaticResumeSeek = true;
+      videoEl.currentTime = targetTime;
+      setTimeout(() => { isProgrammaticResumeSeek = false; }, 120);
+    }
+  }
+
+  function scheduleResumeChecks(videoEl) {
+    if (!pendingResumeTarget) return;
+    applyPendingResume(videoEl);
+    resumeCheckTimers.forEach(id => clearTimeout(id));
+    resumeCheckTimers = [350, 900, 1600].map(ms => setTimeout(() => {
+      const v = videoEl && videoEl.isConnected ? videoEl : document.querySelector('video');
+      applyPendingResume(v);
+    }, ms));
+    resumeCheckTimers.push(setTimeout(() => {
+      pendingResumeTarget = null;
+      resumeCheckTimers = [];
+    }, 2200));
+  }
+
+  if (typeof module === 'undefined') {
+    pendingResumeTarget = loadPendingRefreshTarget();
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('beforeunload', () => saveCurrentWatchTimestamp());
+    window.addEventListener('pagehide', () => saveCurrentWatchTimestamp());
+  }
+
   // Re-sync when YouTube finishes updating page data, video starts playing, or a restored tab becomes visible
   document.addEventListener('yt-page-data-updated', () => {
     scheduleEnsureReady(400);
   });
 
+  document.addEventListener('timeupdate', (e) => {
+    if (!e || !e.target || e.target.tagName !== 'VIDEO') return;
+    if (pendingResumeTarget) return;
+    const now = Date.now();
+    if (now - lastResumeSaveTs >= 2000) {
+      lastResumeSaveTs = now;
+      saveCurrentWatchTimestamp(e.target);
+    }
+  }, true);
+
   document.addEventListener('playing', (e) => {
     if (!e || !e.target || e.target.tagName !== 'VIDEO') return;
+    if (pendingResumeTarget) {
+      scheduleResumeChecks(e.target);
+    }
     if (!ITL.captionSource || !ITL.captionSource.isHooked || !ITL.overlay || !ITL.overlay.element) {
       ensureCaptionReady();
     }

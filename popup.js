@@ -181,6 +181,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const glossaryImportFile = document.getElementById('glossaryImportFile');
   let customGlossaryList = [];
   let isBuiltinGlossaryOpen = false;
+  let wuwaGlossaryEnabled = true;
 
   // Per-Channel Auto Profile & Full Backup Elements
   const toggleChannelListBtn = document.getElementById('toggleChannelListBtn');
@@ -440,7 +441,8 @@ document.addEventListener('DOMContentLoaded', () => {
       setColorModeUI('gradient');
       const currentTheme = subtitleThemeSelect ? subtitleThemeSelect.value : 'default';
       updateThemePreview(currentTheme, color || (customColorPicker ? customColorPicker.value : '#ffffff'));
-      refreshAllCustomSelects();
+      if (items.wuwaGlossaryEnabled !== undefined) wuwaGlossaryEnabled = items.wuwaGlossaryEnabled !== false;
+    refreshAllCustomSelects();
       return;
     }
 
@@ -596,6 +598,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (minHoldTimeSelect && s.minHoldTime !== undefined) minHoldTimeSelect.value = s.minHoldTime;
     if (translationQualitySelect && s.translationQuality !== undefined) translationQualitySelect.value = s.translationQuality;
     if (subtitleDelayMsSelect && s.subtitleDelayMs !== undefined) subtitleDelayMsSelect.value = String(s.subtitleDelayMs);
+    if (items.wuwaGlossaryEnabled !== undefined) wuwaGlossaryEnabled = items.wuwaGlossaryEnabled !== false;
     refreshAllCustomSelects();
 
     // Presets saved from the Invisible theme carry their Outline & Shadow; built-in presets keep the user's current FX
@@ -711,6 +714,7 @@ document.addEventListener('DOMContentLoaded', () => {
     customGlossaryList = Array.isArray(items.customGlossary) ? items.customGlossary.slice() : [];
     channelProfilesMap = (items.channelProfiles && typeof items.channelProfiles === 'object') ? Object.assign({}, items.channelProfiles) : {};
     disabledChannelsList = Array.isArray(items.disabledChannels) ? items.disabledChannels.slice() : [];
+    wuwaGlossaryEnabled = items.wuwaGlossaryEnabled !== false;
     renderGlossaryDrawer();
     renderChannelProfileUI();
     refreshDualOptionsUI();
@@ -733,6 +737,7 @@ document.addEventListener('DOMContentLoaded', () => {
     invisibleFx = pickInvisibleFx(items);
     updateThemePreview(items.subtitleTheme, items.fontColor, items.bgOpacity, items.bgBlur);
     updatePresetUI(items.activePreset);
+    if (items.wuwaGlossaryEnabled !== undefined) wuwaGlossaryEnabled = items.wuwaGlossaryEnabled !== false;
     refreshAllCustomSelects();
   }
 
@@ -1148,11 +1153,13 @@ document.addEventListener('DOMContentLoaded', () => {
       if (targetLangSelect) {
         if (checked) {
           targetLangSelect.value = 'match-yt';
-          refreshAllCustomSelects();
+          if (items.wuwaGlossaryEnabled !== undefined) wuwaGlossaryEnabled = items.wuwaGlossaryEnabled !== false;
+    refreshAllCustomSelects();
         } else {
           chrome.storage.local.get({ targetLang: 'id' }, (res) => {
             targetLangSelect.value = (res && res.targetLang) ? res.targetLang : 'id';
-            refreshAllCustomSelects();
+            if (items.wuwaGlossaryEnabled !== undefined) wuwaGlossaryEnabled = items.wuwaGlossaryEnabled !== false;
+    refreshAllCustomSelects();
           });
         }
       }
@@ -1260,7 +1267,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (useNativeTranslationCheckbox) useNativeTranslationCheckbox.checked = true;
         if (translateModeSelect) translateModeSelect.value = 'default';
         refreshDualOptionsUI();
-        refreshAllCustomSelects();
+        if (items.wuwaGlossaryEnabled !== undefined) wuwaGlossaryEnabled = items.wuwaGlossaryEnabled !== false;
+    refreshAllCustomSelects();
         chrome.storage.local.set(payload);
         notifyActiveTab(payload);
       } else {
@@ -1288,7 +1296,8 @@ document.addEventListener('DOMContentLoaded', () => {
             targetLangSelect.value = realLang;
             payload.targetLang = realLang;
             refreshDualOptionsUI();
-            refreshAllCustomSelects();
+            if (items.wuwaGlossaryEnabled !== undefined) wuwaGlossaryEnabled = items.wuwaGlossaryEnabled !== false;
+    refreshAllCustomSelects();
             chrome.storage.local.set(payload);
             notifyActiveTab(payload);
           });
@@ -1362,9 +1371,9 @@ document.addEventListener('DOMContentLoaded', () => {
       : customGlossaryList;
 
     const customSet = new Set(customGlossaryList.map((it) => it.source.toLowerCase()));
-    const builtinList = (commonApi && Array.isArray(commonApi.BUILTIN_GLOSSARY_ENTRIES))
-      ? commonApi.BUILTIN_GLOSSARY_ENTRIES
-      : [];
+    const builtinList = (commonApi && Array.isArray(commonApi.BUILTIN_GENERAL_GLOSSARY) && Array.isArray(commonApi.BUILTIN_WUWA_GLOSSARY))
+      ? (wuwaGlossaryEnabled ? [...commonApi.BUILTIN_GENERAL_GLOSSARY, ...commonApi.BUILTIN_WUWA_GLOSSARY] : commonApi.BUILTIN_GENERAL_GLOSSARY)
+      : ((commonApi && Array.isArray(commonApi.BUILTIN_GLOSSARY_ENTRIES)) ? commonApi.BUILTIN_GLOSSARY_ENTRIES : []);
     const filteredBuiltin = builtinList.filter((it) => {
       if (customSet.has(it.source.toLowerCase())) return false;
       if (!q) return true;
@@ -1451,6 +1460,24 @@ document.addEventListener('DOMContentLoaded', () => {
       if (isExpanded) {
         const body = document.createElement('div');
         body.className = 'gd-builtin-body';
+
+        const packBar = document.createElement('div');
+        packBar.className = 'gd-pack-bar';
+        const packLabel = document.createElement('span');
+        packLabel.textContent = 'Wuthering Waves Pack';
+        const packPill = document.createElement('button');
+        packPill.type = 'button';
+        packPill.className = 'gd-pack-pill' + (wuwaGlossaryEnabled ? ' is-on' : '');
+        packPill.textContent = wuwaGlossaryEnabled ? 'ON' : 'OFF';
+        packPill.addEventListener('click', () => {
+          wuwaGlossaryEnabled = !wuwaGlossaryEnabled;
+          chrome.storage.local.set({ wuwaGlossaryEnabled });
+          notifyActiveTab({ wuwaGlossaryEnabled });
+          renderGlossaryDrawer();
+        });
+        packBar.appendChild(packLabel);
+        packBar.appendChild(packPill);
+        body.appendChild(packBar);
 
         filteredBuiltin.forEach((entry) => {
           const row = document.createElement('div');
@@ -1890,7 +1917,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // --- PER-CHANNEL AUTO PROFILE ---
   function renderChannelProfileUI() {
     const keys = Object.keys(channelProfilesMap);
-    if (channelCountBadge) channelCountBadge.textContent = String(keys.length);
+    if (channelCountBadge) channelCountBadge.textContent = String(keys.length + disabledChannelsList.length);
 
     if (activeChannelLabel) {
       if (activeChannelInfo && activeChannelInfo.key) {
@@ -1924,7 +1951,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (channelPinnedList) {
       channelPinnedList.innerHTML = '';
-      if (keys.length === 0) {
+      if (keys.length === 0 && disabledChannelsList.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'gd-empty';
         empty.style.padding = '8px 4px';
@@ -1960,6 +1987,40 @@ document.addEventListener('DOMContentLoaded', () => {
           row.appendChild(delBtn);
           channelPinnedList.appendChild(row);
         });
+
+        if (disabledChannelsList.length > 0) {
+          const hdr = document.createElement('div');
+          hdr.className = 'gd-section-header';
+          hdr.textContent = `🚫 Muted (${disabledChannelsList.length})`;
+          channelPinnedList.appendChild(hdr);
+
+          disabledChannelsList.forEach((mutedKey) => {
+            const row = document.createElement('div');
+            row.className = 'gd-item';
+
+            const lbl = document.createElement('div');
+            lbl.className = 'gd-item-text';
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'gd-src';
+            nameSpan.textContent = mutedKey;
+            lbl.appendChild(nameSpan);
+
+            const unmuteBtn = document.createElement('button');
+            unmuteBtn.type = 'button';
+            unmuteBtn.className = 'gd-del';
+            unmuteBtn.textContent = '✕';
+            unmuteBtn.addEventListener('click', () => {
+              disabledChannelsList = disabledChannelsList.filter(k => k !== mutedKey);
+              chrome.storage.local.set({ disabledChannels: disabledChannelsList });
+              notifyActiveTab({ disabledChannels: disabledChannelsList });
+              renderChannelProfileUI();
+            });
+
+            row.appendChild(lbl);
+            row.appendChild(unmuteBtn);
+            channelPinnedList.appendChild(row);
+          });
+        }
       }
     }
   }

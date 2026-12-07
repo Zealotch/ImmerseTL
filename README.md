@@ -6,11 +6,11 @@
 
 **Custom YouTube Subtitle Overlay — 100% Free, No API Keys, Works Everywhere on YouTube**
 
-[![Version](https://img.shields.io/badge/version-2.3.0-ff3333?style=for-the-badge)](https://github.com/Zealotch/ImmerseTL/releases)
+[![Version](https://img.shields.io/badge/version-2.4.0-ff3333?style=for-the-badge)](https://github.com/Zealotch/ImmerseTL/releases)
 [![Chrome MV3](https://img.shields.io/badge/Chrome-Manifest%20V3-1e1e24?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/Zealotch/ImmerseTL/releases)
 [![No API Key](https://img.shields.io/badge/100%25%20Free-No%20API%20Key-10b981?style=for-the-badge)](#)
 [![Languages](https://img.shields.io/badge/UI-EN%20%7C%20ID%20%7C%20JA%20%7C%20KO%20%7C%20ZH-3b82f6?style=for-the-badge)](#)
-[![Unit Tests](https://img.shields.io/badge/tests-295%20passing-22c55e?style=for-the-badge)](#development--testing)
+[![Unit Tests](https://img.shields.io/badge/tests-296%20passing-22c55e?style=for-the-badge)](#development--testing)
 
 A lightweight Chrome extension that replaces YouTube's default caption box with a customizable subtitle overlay. Built for watching VTuber streams, anime clips, RPG playthroughs, podcasts, and Shorts — with dual-language lines, custom glossaries, game-style themes, and instant translation.
 
@@ -20,7 +20,14 @@ A lightweight Chrome extension that replaces YouTube's default caption box with 
 
 ---
 
-## What's New in v2.3
+## What's New in v2.4
+
+- **Speed & Seamlessness Overhaul:** Adaptive cue timers by quality mode (`Fast` 90/260ms, `Balanced` 220/450ms, `Accurate` 350/650ms), skipped `&dt=rm` in Single mode, in-flight request deduplication, and rolling continuation enabled across all player modes.
+- **Mixed-Script Rescue:** Automatically detects and rescues untranslated CJK/Hangul fragments inside mixed-language react/livestream cues on both Standalone and Context translation paths.
+- **Deep 500+ WuWa Glossary (CN/JP/KR) + Pack Toggle:** Expanded built-in Wuthering Waves lore, regions, bosses, and combat terms across Chinese, Japanese, and Korean with RegExp memoization and a live **Wuthering Waves Pack (`ON`/`OFF`)** toggle.
+- **Livestream & Long-Video Reliability:** Multi-window `.caption-window` support, detached/stale overlay self-heal, **Auto-Resume Refresh Timestamp**, `Alt + C` shortcut with anti double-toggle, KR/ID/ZH/EN audio-tag & settings-banner filtering, and **Muted Channels** list UI.
+
+### v2.3 — Translation Quality & Channel Controls
 
 - **Translation Quality Overhaul:** Choose **Balanced (Default)**, **Fast (Live)**, or **Accurate (VOD Context)** with 2-sentence context, ASR noise cleaning (`[Music]`, `♪`, filler stutters), **Context Script-Switch Guard** for multilingual react videos, and **Smart Fragment Smoothing**.
 - **Built-in Gaming/Gacha/WuWa Glossary:** 69 built-in JP/CN terms (`鳴潮`/`meichou` → `Wuthering Waves`, Resonator, Echo, Shorekeeper, etc.) inside a collapsible **Built-in** drawer, active in both Google Translate and **Match YouTube CC (Instant)**.

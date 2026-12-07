@@ -11,6 +11,17 @@ window.ImmerseTL = window.ImmerseTL || {};
   const FAST_PUNCTUATION_MS = 120;
   const TERMINAL_PUNCT_RE = /[.!?。！？…]$/;
 
+  function getTimingProfile() {
+    const mode = ITL.settings && ITL.settings.translationQuality;
+    if (mode === 'fast') {
+      return { naturalPause: 90, maxBuild: 260, fastPunct: 30 };
+    }
+    if (mode === 'balanced') {
+      return { naturalPause: 220, maxBuild: 450, fastPunct: 70 };
+    }
+    return { naturalPause: NATURAL_PAUSE_MS, maxBuild: MAX_BUILD_WAIT_MS, fastPunct: FAST_PUNCTUATION_MS };
+  }
+
   let currentCueId = 0;
   let currentVersion = 0;
   let currentText = "";
@@ -60,19 +71,21 @@ window.ImmerseTL = window.ImmerseTL || {};
     resetNaturalPauseTimer();
     
     if (maxBuildTimer) clearTimeout(maxBuildTimer);
+    const { maxBuild } = getTimingProfile();
     maxBuildTimer = setTimeout(() => {
       if (!hasFinalized) {
         emit("FORCE_EMIT");
         startTimers(); // Reset max build for remainder of the same cue
       }
-    }, MAX_BUILD_WAIT_MS);
+    }, maxBuild);
   }
 
   function resetNaturalPauseTimer() {
     if (naturalPauseTimer) clearTimeout(naturalPauseTimer);
+    const { naturalPause, fastPunct } = getTimingProfile();
     const delay = TERMINAL_PUNCT_RE.test((currentText || '').trim())
-      ? FAST_PUNCTUATION_MS
-      : NATURAL_PAUSE_MS;
+      ? fastPunct
+      : naturalPause;
     naturalPauseTimer = setTimeout(() => {
       if (!hasFinalized) {
         emit("STABLE");

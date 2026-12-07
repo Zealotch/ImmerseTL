@@ -450,6 +450,9 @@ window.ImmerseTL = window.ImmerseTL || {};
 
     if (!overlayElement || isDetached(overlayElement)) {
       overlayElement = document.getElementById('yt-smart-translate-overlay');
+      if ((!overlayElement || isDetached(overlayElement)) && isEnabled) {
+        createOverlay();
+      }
     }
     if (overlayElement) {
       overlayElement.style.display = isEnabled ? 'flex' : 'none';
@@ -1208,7 +1211,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
       if (ITL.settings.glossaryEnabled !== false && commonApi && typeof commonApi.applyGlossaryPostTranslate === 'function') {
         const mergedGlossary = typeof commonApi.getMergedGlossaryEntries === 'function'
-          ? commonApi.getMergedGlossaryEntries(ITL.settings.customGlossary)
+          ? commonApi.getMergedGlossaryEntries(ITL.settings.customGlossary, { includeWuwa: ITL.settings.wuwaGlossaryEnabled !== false })
           : (ITL.settings.customGlossary || []);
         if (mergedGlossary.length > 0) {
           nativeDisplayText = commonApi.applyGlossaryPostTranslate(nativeDisplayText, mergedGlossary, []);
@@ -1281,8 +1284,13 @@ window.ImmerseTL = window.ImmerseTL || {};
         delay: 0,
         onResult: (transData) => {
           const isCompactPreview = Boolean(overlayElement && overlayElement.classList && overlayElement.classList.contains('itl-compact-player'));
-          const isContinuation = isCompactPreview && currentText && (currentText.startsWith(text) || text.startsWith(currentText));
-          if (text !== currentText && !isContinuation) return;
+          const isRollingContinuation = Boolean(currentText && text && text.length >= 6 && currentText.startsWith(text));
+          const isCompactContinuation = Boolean(isCompactPreview && currentText && text && text.startsWith(currentText));
+          if (text !== currentText && !isRollingContinuation && !isCompactContinuation) return;
+          // Do not overwrite an already-rendered longer continuation of the same rolling sentence
+          if (isRollingContinuation && lastTransData && lastTransData.text && lastTransData.text.startsWith(text) && lastTransData.text.length > text.length) {
+            return;
+          }
           lastTransData = { ...transData, text: displayText, targetLang: targetLang };
           currentTextElement.innerHTML = renderTransData(transData);
           const renderedText = transData.translation || displayText;
@@ -1392,6 +1400,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     softHide: softHideOverlay,
     clear: clearOverlay,
     get element() { return overlayElement; },
+    get currentText() { return currentText; },
     get currentTextElement() { return currentTextElement; },
     get miniToolbarElement() { return miniToolbarEl; },
     get clearTimeoutId() { return clearTimeoutId; },

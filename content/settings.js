@@ -6,7 +6,7 @@ if (typeof window === 'undefined') {
 window.ImmerseTL = window.ImmerseTL || {};
 
 (function (ITL) {
-  const SHORTCUT_DEDUP_MS = 250;
+  const SHORTCUT_DEDUP_MS = 1000;
   let lastSubToggleTs = 0;
   let lastHistToggleTs = 0;
   let lastResetPosTs = 0;
@@ -52,6 +52,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         mangaSfxEnabled: false,
         useNativeTranslation: false,
         glossaryEnabled: true,
+        wuwaGlossaryEnabled: true,
         customGlossary: [],
         channelProfiles: {},
         disabledChannels: [],
@@ -94,10 +95,16 @@ window.ImmerseTL = window.ImmerseTL || {};
     };
 
     if (updateField('isSubtitleOverlayEnabled', patch.isSubtitleOverlayEnabled, undefined, false)) {
+      if (ITL.settings.isSubtitleOverlayEnabled && ITL.overlay && (!ITL.overlay.element || !ITL.overlay.element.isConnected) && typeof ITL.overlay.create === 'function') {
+        ITL.overlay.create();
+      }
       if (ITL.overlay && typeof ITL.overlay.updateVisibility === 'function') {
         ITL.overlay.updateVisibility();
       }
       if (ITL.settings.isSubtitleOverlayEnabled) {
+        if (ITL.captionSource && typeof ITL.captionSource.checkObserver === 'function') {
+          ITL.captionSource.checkObserver();
+        }
         if (ITL.captionSource && typeof ITL.captionSource.syncCurrentCaption === 'function') {
           ITL.captionSource.syncCurrentCaption();
         }
@@ -210,6 +217,7 @@ window.ImmerseTL = window.ImmerseTL || {};
 
     updateField('translationQuality', patch.translationQuality, 'balanced', false);
     updateField('subtitleDelayMs', patch.subtitleDelayMs, '0', false);
+    updateField('wuwaGlossaryEnabled', patch.wuwaGlossaryEnabled, undefined, false);
     if (updateField('disabledChannels', patch.disabledChannels, undefined, false)) {
       if (ITL.channelProfile && typeof ITL.channelProfile.syncForCurrentChannel === 'function') {
         ITL.channelProfile.syncForCurrentChannel();

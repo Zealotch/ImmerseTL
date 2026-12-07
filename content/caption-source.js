@@ -23,26 +23,45 @@ window.ImmerseTL = window.ImmerseTL || {};
   let lastShortsPath = "";
   let lastHeartbeatSyncedText = "";
 
-  function isCaptionNodeHidden(targetNode) {
-    if (!targetNode) return true;
-    const compStyle = typeof getComputedStyle === 'function' ? getComputedStyle(targetNode) : null;
-    if (compStyle && (compStyle.display === 'none' || compStyle.visibility === 'hidden' || compStyle.opacity === '0')) {
+  function isSingleElHidden(el) {
+    if (!el) return true;
+    // Check YouTube's own inline style FIRST because styles.css forces opacity: 0.001 !important
+    if (el.style && (el.style.display === 'none' || el.style.visibility === 'hidden' || el.style.opacity === '0')) {
       return true;
     }
+    const st = typeof getComputedStyle === 'function' ? getComputedStyle(el) : null;
+    return Boolean(st && (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0'));
+  }
 
-    const captionWindow = targetNode.querySelector
-      ? (targetNode.querySelector('.ytp-caption-window, .caption-window') || ((targetNode.classList && (targetNode.classList.contains('ytp-caption-window') || targetNode.classList.contains('caption-window'))) ? targetNode : null))
-      : null;
-    const cwStyle = (captionWindow && typeof getComputedStyle === 'function') ? getComputedStyle(captionWindow) : null;
-    if (cwStyle && (cwStyle.display === 'none' || cwStyle.visibility === 'hidden' || cwStyle.opacity === '0')) {
-      return true;
+  function isCaptionNodeHidden(targetNode) {
+    if (!targetNode) return true;
+    if (isSingleElHidden(targetNode)) return true;
+
+    const childWindows = targetNode.querySelectorAll
+      ? Array.from(targetNode.querySelectorAll('.ytp-caption-window, .caption-window'))
+      : [];
+    const windows = childWindows.length > 0
+      ? childWindows
+      : ((targetNode.classList && (targetNode.classList.contains('ytp-caption-window') || targetNode.classList.contains('caption-window'))) ? [targetNode] : []);
+
+    if (windows.length > 0) {
+      // Container is visible if AT LEAST ONE .caption-window is visible (Livestreams / auto-translate can leave a hidden sibling window in DOM)
+      const visibleWindow = windows.find(w => !isSingleElHidden(w));
+      if (!visibleWindow) return true;
+
+      const containerHasSize = targetNode.offsetWidth > 0 && targetNode.offsetHeight > 0;
+      const anyWinHasSize = windows.some(w => !isSingleElHidden(w) && w.offsetWidth > 0 && w.offsetHeight > 0);
+      if (!containerHasSize && !anyWinHasSize) {
+        const seg = visibleWindow.querySelector ? visibleWindow.querySelector('.ytp-caption-segment') : null;
+        const segHasSize = Boolean(seg && seg.offsetWidth > 0 && seg.offsetHeight > 0);
+        if (!segHasSize) return true;
+      }
+      return false;
     }
 
     // YouTube Inline Preview uses a 0px-height .ytp-caption-window-container wrapping an absolutely-positioned .caption-window.
-    // Consider it visible if either the container OR its active .caption-window / .ytp-caption-segment has non-zero dimensions.
     const containerHasSize = targetNode.offsetWidth > 0 && targetNode.offsetHeight > 0;
-    const windowHasSize = Boolean(captionWindow && captionWindow.offsetWidth > 0 && captionWindow.offsetHeight > 0);
-    if (!containerHasSize && !windowHasSize) {
+    if (!containerHasSize) {
       const seg = targetNode.querySelector ? targetNode.querySelector('.ytp-caption-segment') : null;
       const segHasSize = Boolean(seg && seg.offsetWidth > 0 && seg.offsetHeight > 0);
       if (!segHasSize) return true;
@@ -62,22 +81,33 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
     
     const leafSegments = segments.filter(seg => {
-      return !segments.some(other => other !== seg && seg.contains(other));
+      if (segments.some(other => other !== seg && seg.contains(other))) return false;
+      const parentWin = typeof seg.closest === 'function' ? seg.closest('.ytp-caption-window, .caption-window') : null;
+      if (parentWin && isSingleElHidden(parentWin)) return false;
+      return true;
     });
 
     let raw = "";
+    let unfilteredRaw = "";
     if (leafSegments.length > 0) {
-      const parts = leafSegments.map(seg => seg.textContent).filter(t => t && t.trim() !== "");
-      if (ITL.captionProcessor && typeof ITL.captionProcessor.joinCaptionSegments === 'function') {
-        raw = ITL.captionProcessor.joinCaptionSegments(parts);
-      } else {
-        raw = parts.join(' ');
-      }
+      const joinFn = (ITL.captionProcessor && typeof ITL.captionProcessor.joinCaptionSegments === 'function')
+        ? ITL.captionProcessor.joinCaptionSegments
+        : (arr => arr.join(' '));
+      const rawParts = leafSegments
+        .map(seg => (seg.textContent || ''))
+        .filter(t => t && t.trim() !== "");
+      unfilteredRaw = joinFn(rawParts).trim();
+      const filterFn = (ITL.captionProcessor && typeof ITL.captionProcessor.filterAudioTags === 'function')
+        ? ITL.captionProcessor.filterAudioTags
+        : (t => t);
+      const parts = rawParts
+        .map(t => filterFn(t))
+        .filter(t => t && t.trim() !== "");
+      raw = joinFn(parts);
     } else {
       raw = targetNode.textContent || "";
+      unfilteredRaw = raw.trim();
     }
-
-    const unfilteredRaw = raw.trim();
 
     if (ITL.captionProcessor && typeof ITL.captionProcessor.filterAudioTags === 'function') {
       raw = ITL.captionProcessor.filterAudioTags(raw);
@@ -236,6 +266,7 @@ window.ImmerseTL = window.ImmerseTL || {};
 
             if (fullText !== lastExtractedText) {
               lastExtractedText = fullText;
+              lastHeartbeatSyncedText = fullText;
               const emitCaption = () => {
                 if (ITL.cueStabilizer && typeof ITL.cueStabilizer.process === 'function') {
                   ITL.cueStabilizer.process(fullText);
@@ -321,10 +352,17 @@ window.ImmerseTL = window.ImmerseTL || {};
           const ownerPlayer = resolvePlayerForNode(targetNode);
           if (ownerPlayer) activePlayerElement = ownerPlayer;
           anyVisible = true;
-          // Self-heal: if overlay is enabled & currently empty while caption is visible, sync once per unseen text
-          const subEnabled = !ITL.settings || ITL.settings.isSubtitleOverlayEnabled !== false;
-          const overlayEmpty = !ITL.overlay || !ITL.overlay.currentTextElement || !ITL.overlay.currentTextElement.innerHTML;
-          if (subEnabled && overlayEmpty && lastHeartbeatSyncedText !== fullText) {
+          // Self-heal: if overlay is enabled & detached or empty while caption is visible, re-create & sync
+          const subEnabled = (!ITL.settings || ITL.settings.isSubtitleOverlayEnabled !== false) && !ITL.isChannelMuted;
+          const overlayDetached = Boolean(ITL.overlay && typeof ITL.overlay.create === 'function' && (!ITL.overlay.element || !ITL.overlay.element.isConnected));
+          if (subEnabled && overlayDetached && ITL.overlay) {
+            if (typeof ITL.overlay.create === 'function') ITL.overlay.create();
+            if (typeof ITL.overlay.updateVisibility === 'function') ITL.overlay.updateVisibility();
+            lastHeartbeatSyncedText = "";
+          }
+          const overlayEmpty = overlayDetached || Boolean(ITL.overlay && ITL.overlay.currentTextElement && (!ITL.overlay.currentTextElement.innerHTML || ITL.overlay.currentTextElement.style.opacity === '0'));
+          const overlayStale = Boolean(ITL.overlay && typeof ITL.overlay.currentText === 'string' && ITL.overlay.currentText !== fullText);
+          if (subEnabled && (overlayEmpty || overlayStale) && lastHeartbeatSyncedText !== fullText) {
             lastHeartbeatSyncedText = fullText;
             if (ITL.cueStabilizer && typeof ITL.cueStabilizer.process === 'function') {
               ITL.cueStabilizer.process(fullText);
@@ -357,6 +395,7 @@ window.ImmerseTL = window.ImmerseTL || {};
                 } else if (ITL.overlay && typeof ITL.overlay.clear === 'function') {
                   ITL.overlay.clear();
                 }
+                lastHeartbeatSyncedText = "";
                 if (ITL.overlay) ITL.overlay.ghostTimeoutId = null;
               }, 400);
             }

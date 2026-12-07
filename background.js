@@ -63,8 +63,10 @@ if (typeof chrome !== 'undefined' && chrome.commands && chrome.commands.onComman
 if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
   chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request.action === 'fetchTranslation') {
-      const { text, targetLang } = request;
-      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${targetLang}&dt=t&dt=rm&q=${encodeURIComponent(text)}`;
+      const { text, targetLang, needRomaji, sourceLang } = request;
+      const sl = (typeof sourceLang === 'string' && sourceLang.trim()) ? sourceLang.trim() : 'auto';
+      const dtParams = (needRomaji === false) ? 'dt=t' : 'dt=t&dt=rm';
+      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${targetLang}&${dtParams}&q=${encodeURIComponent(text)}`;
       
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 4000);
