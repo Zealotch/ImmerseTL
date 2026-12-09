@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extName__",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "__MSG_extDesc__",
   "default_locale": "en",
   "icons": {
@@ -13,13 +13,16 @@
   "permissions": ["storage"],
   "host_permissions": [
     "*://*.youtube.com/*",
-    "*://translate.googleapis.com/*"
+    "*://translate.googleapis.com/*",
+    "*://clients5.google.com/*",
+    "*://translate.google.com/*"
   ],
   "content_scripts": [
     {
       "matches": ["*://*.youtube.com/*"],
       "css": ["styles.css"],
       "js": [
+        "data/glossaries.js",
         "common.js",
         "locales.js",
         "content/drag.js",
@@ -62,7 +65,7 @@
   },
   "web_accessible_resources": [
     {
-      "resources": ["assets/*", "assets/fonts/*"],
+      "resources": ["assets/*", "assets/fonts/*", "content/yt-track-bridge.js"],
       "matches": ["*://*.youtube.com/*"]
     }
   ]

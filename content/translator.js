@@ -209,6 +209,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       .replace(/,([A-Za-zÀ-ÿ])/g, ', $1')
       .replace(/([!?])([A-Za-zÀ-ÿ])/g, '$1 $2')
       .replace(/^\s*[-|]+\s*/, '')
+      .replace(/\[[a-z][a-z\s,'’\-]{1,30}\]/g, '')
       .replace(/[ \t]{2,}/g, ' ')
       .trim();
   }
@@ -312,7 +313,13 @@ window.ImmerseTL = window.ImmerseTL || {};
     const custom = Array.isArray(ITL.settings.customGlossary) ? ITL.settings.customGlossary : [];
     const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
     if (commonApi && typeof commonApi.getMergedGlossaryEntries === 'function') {
-      return commonApi.getMergedGlossaryEntries(custom, { includeWuwa: ITL.settings.wuwaGlossaryEnabled !== false });
+      return commonApi.getMergedGlossaryEntries(custom, {
+        includeWuwa: ITL.settings.wuwaGlossaryEnabled !== false,
+        includeGenshin: ITL.settings.genshinGlossaryEnabled !== false,
+        includeHsr: ITL.settings.hsrGlossaryEnabled !== false,
+        includeZzz: ITL.settings.zzzGlossaryEnabled !== false,
+        includeArknights: ITL.settings.arknightsGlossaryEnabled !== false
+      });
     }
     return custom;
   }
@@ -460,7 +467,19 @@ window.ImmerseTL = window.ImmerseTL || {};
   }
 
   const LATIN_TARGET_LANGS = new Set(['en', 'id', 'ms', 'es', 'fr', 'de', 'pt', 'it', 'vi', 'tl', 'nl', 'pl', 'tr']);
-  const UNTRANSLATED_FOREIGN_RUN_REGEX = /([\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af][\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af\s\u3000-\u303f\uff00-\uffefA-Za-z0-9\-']{2,}[\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af])/g;
+  const UNTRANSLATED_FOREIGN_RUN_REGEX = /([\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af][\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af\s\u3000-\u303f\uff00-\uffefA-Za-z0-9\-']*[\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af])/g;
+
+  function detectDominantSourceLang(text, targetLang) {
+    if (!text) return 'auto';
+    const baseTarget = String(targetLang || '').toLowerCase().split('-')[0];
+    const hangulCount = (text.match(/[\uac00-\ud7af]/g) || []).length;
+    if (hangulCount >= 2 && baseTarget !== 'ko') return 'ko';
+    const kanaCount = (text.match(/[\u3040-\u30ff]/g) || []).length;
+    if (kanaCount >= 2 && baseTarget !== 'ja') return 'ja';
+    const hanCount = (text.match(/[\u4e00-\u9fff\u3400-\u4dbf]/g) || []).length;
+    if (hanCount >= 3 && hangulCount === 0 && kanaCount === 0 && baseTarget !== 'zh') return 'zh-CN';
+    return 'auto';
+  }
 
   async function rescueMixedScriptTranslation(translatedText, targetLang, reqId, timestamp) {
     const baseTarget = String(targetLang || '').toLowerCase().split('-')[0];
@@ -469,9 +488,10 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (!matches || matches.length === 0) return translatedText;
 
     let result = translatedText;
-    for (const chunk of matches.slice(0, 2)) {
+    const hasLatin = /[A-Za-z]/.test(translatedText);
+    for (const chunk of matches.slice(0, 3)) {
       const cjkCount = (chunk.match(/[\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af]/g) || []).length;
-      if (cjkCount < 3) continue;
+      if (cjkCount < (hasLatin ? 2 : 3)) continue;
       let forcedSl = 'zh-CN';
       if (/[\u3040-\u30ff]/.test(chunk)) forcedSl = 'ja';
       else if (/[\uac00-\ud7af]/.test(chunk)) forcedSl = 'ko';
@@ -495,6 +515,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     globalRequestCount++;
     const reqId = globalRequestCount;
     const timestamp = Date.now();
+    const inferredSl = detectDominantSourceLang(dialogue, targetLang);
 
     // 1. Guarded Short-Cue / VOD Context Path (only when opted in and guards pass)
     if (useContext && canUseContextForDialogue(dialogue, timestamp)) {
@@ -513,7 +534,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       }
 
       const combinedQuery = `${anchorBlock}\n${dialogue}`;
-      const ctxRaw = await sendTranslationRequest(combinedQuery, targetLang, reqId, timestamp);
+      const ctxRaw = await sendTranslationRequest(combinedQuery, targetLang, reqId, timestamp, inferredSl);
       if (ctxRaw && ctxRaw.translation) {
         const transLines = ctxRaw.translation.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
         if (transLines.length === expectedLineCount) {
@@ -569,7 +590,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     debugLog(`[ImmerseTL-DEBUG] CACHE MISS - reqId: ${reqId}, textLen: ${dialogue.length}`);
     debugLog(`[ImmerseTL-DEBUG] Translation request START - reqId: ${reqId}, target: ${targetLang}, ts: ${timestamp}`);
 
-    const rawRes = await sendTranslationRequest(dialogue, targetLang, reqId, timestamp);
+    const rawRes = await sendTranslationRequest(dialogue, targetLang, reqId, timestamp, inferredSl);
     if (!rawRes) {
       const localRes = await tryChromeLocalFallback(dialogue, targetLang);
       if (!localRes) return null;

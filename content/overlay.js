@@ -1211,7 +1211,13 @@ window.ImmerseTL = window.ImmerseTL || {};
       const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
       if (ITL.settings.glossaryEnabled !== false && commonApi && typeof commonApi.applyGlossaryPostTranslate === 'function') {
         const mergedGlossary = typeof commonApi.getMergedGlossaryEntries === 'function'
-          ? commonApi.getMergedGlossaryEntries(ITL.settings.customGlossary, { includeWuwa: ITL.settings.wuwaGlossaryEnabled !== false })
+          ? commonApi.getMergedGlossaryEntries(ITL.settings.customGlossary, {
+              includeWuwa: ITL.settings.wuwaGlossaryEnabled !== false,
+              includeGenshin: ITL.settings.genshinGlossaryEnabled !== false,
+              includeHsr: ITL.settings.hsrGlossaryEnabled !== false,
+              includeZzz: ITL.settings.zzzGlossaryEnabled !== false,
+              includeArknights: ITL.settings.arknightsGlossaryEnabled !== false
+            })
           : (ITL.settings.customGlossary || []);
         if (mergedGlossary.length > 0) {
           nativeDisplayText = commonApi.applyGlossaryPostTranslate(nativeDisplayText, mergedGlossary, []);

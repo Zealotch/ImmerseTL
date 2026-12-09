@@ -53,6 +53,10 @@ window.ImmerseTL = window.ImmerseTL || {};
         useNativeTranslation: false,
         glossaryEnabled: true,
         wuwaGlossaryEnabled: true,
+        genshinGlossaryEnabled: false,
+        hsrGlossaryEnabled: false,
+        zzzGlossaryEnabled: false,
+        arknightsGlossaryEnabled: false,
         customGlossary: [],
         channelProfiles: {},
         disabledChannels: [],
@@ -64,6 +68,33 @@ window.ImmerseTL = window.ImmerseTL || {};
         historyDragX: 0,
         historyDragY: 0
       };
+
+  function dispatchYouTubeTrackSync(detail) {
+    try {
+      if (typeof window === 'undefined' || typeof CustomEvent !== 'function') return;
+      if (!window.__itlTrackBridgeInjected && typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function' && typeof document !== 'undefined' && document.documentElement) {
+        window.__itlTrackBridgeInjected = true;
+        const s = document.createElement('script');
+        s.src = chrome.runtime.getURL('content/yt-track-bridge.js');
+        s.onload = () => {
+          try { s.remove(); } catch (e) {}
+          window.dispatchEvent(new CustomEvent('itl-set-yt-track', { detail }));
+        };
+        document.documentElement.appendChild(s);
+      } else {
+        window.dispatchEvent(new CustomEvent('itl-set-yt-track', { detail }));
+      }
+    } catch (e) {}
+  }
+
+  function syncYouTubeCaptionTrack() {
+    if (!ITL.settings || ITL.settings.isSubtitleOverlayEnabled === false) return;
+    if (ITL.settings.useNativeTranslation === true) {
+      dispatchYouTubeTrackSync({ mode: 'translate', targetLang: ITL.settings.targetLang || 'id' });
+    } else {
+      dispatchYouTubeTrackSync({ mode: 'original' });
+    }
+  }
 
   function isExtensionValid() {
     try {
@@ -173,8 +204,16 @@ window.ImmerseTL = window.ImmerseTL || {};
     fxKeys.forEach((key) => updateField(key, patch[key]));
     updateField('activePreset', patch.activePreset, undefined, false);
 
+    const glossaryPackChanged =
+      updateField('wuwaGlossaryEnabled', patch.wuwaGlossaryEnabled, undefined, false) ||
+      updateField('genshinGlossaryEnabled', patch.genshinGlossaryEnabled, undefined, false) ||
+      updateField('hsrGlossaryEnabled', patch.hsrGlossaryEnabled, undefined, false) ||
+      updateField('zzzGlossaryEnabled', patch.zzzGlossaryEnabled, undefined, false) ||
+      updateField('arknightsGlossaryEnabled', patch.arknightsGlossaryEnabled, undefined, false);
+
     const glossaryChanged =
       updateField('glossaryEnabled', patch.glossaryEnabled, undefined, false) ||
+      glossaryPackChanged ||
       (patch.customGlossary !== undefined && JSON.stringify(ITL.settings.customGlossary) !== JSON.stringify(patch.customGlossary));
 
     if (patch.customGlossary !== undefined) {
@@ -194,6 +233,8 @@ window.ImmerseTL = window.ImmerseTL || {};
       }
       if (ITL.cueStabilizer && typeof ITL.cueStabilizer.retranslateCurrentCue === 'function') {
         ITL.cueStabilizer.retranslateCurrentCue();
+      } else if (ITL.captionSource && typeof ITL.captionSource.syncCurrentCaption === 'function') {
+        ITL.captionSource.syncCurrentCaption();
       }
     }
 
@@ -217,13 +258,13 @@ window.ImmerseTL = window.ImmerseTL || {};
 
     updateField('translationQuality', patch.translationQuality, 'balanced', false);
     updateField('subtitleDelayMs', patch.subtitleDelayMs, '0', false);
-    updateField('wuwaGlossaryEnabled', patch.wuwaGlossaryEnabled, undefined, false);
     if (updateField('disabledChannels', patch.disabledChannels, undefined, false)) {
       if (ITL.channelProfile && typeof ITL.channelProfile.syncForCurrentChannel === 'function') {
         ITL.channelProfile.syncForCurrentChannel();
       }
     }
-    if (updateField('targetLang', patch.targetLang, 'id', true)) {
+    const targetLangChanged = updateField('targetLang', patch.targetLang, 'id', true);
+    if (targetLangChanged) {
       if (ITL.translator && typeof ITL.translator.resetContext === 'function') {
         ITL.translator.resetContext();
       }
@@ -233,6 +274,12 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (ITL.cueStabilizer && typeof ITL.cueStabilizer.retranslateCurrentCue === 'function') {
         ITL.cueStabilizer.retranslateCurrentCue();
       }
+    }
+
+    if (ITL.settings.useNativeTranslation === true && (nativeChanged || targetLangChanged)) {
+      dispatchYouTubeTrackSync({ mode: 'translate', targetLang: ITL.settings.targetLang || 'id' });
+    } else if (!ITL.settings.useNativeTranslation && (needsDualRetranslate || targetLangChanged)) {
+      dispatchYouTubeTrackSync({ mode: 'original' });
     }
 
     if (updateField('dragX', patch.dragX, undefined, false)) {
@@ -490,6 +537,9 @@ window.ImmerseTL = window.ImmerseTL || {};
         if (ITL.ambientGlow && typeof ITL.ambientGlow.syncState === 'function') {
           ITL.ambientGlow.syncState();
         }
+        if (ITL.settings.isSubtitleOverlayEnabled !== false && ITL.settings.useNativeTranslation === true) {
+          syncYouTubeCaptionTrack();
+        }
 
         if (ITL.history && typeof ITL.history.ensureOverlay === 'function') {
           ITL.history.ensureOverlay();
@@ -564,6 +614,7 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   ITL.applySettings = applySettings;
   ITL.applySettingsPatch = applySettingsPatch;
+  ITL.syncYouTubeCaptionTrack = syncYouTubeCaptionTrack;
 
   // Hydrate persisted settings immediately at script load in browser context
   if (typeof module === 'undefined') {
@@ -584,6 +635,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     module.exports = {
       applySettings,
       applySettingsPatch,
+      syncYouTubeCaptionTrack,
       shortcuts: ITL.shortcuts
     };
   }

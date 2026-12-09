@@ -181,7 +181,20 @@ document.addEventListener('DOMContentLoaded', () => {
   const glossaryImportFile = document.getElementById('glossaryImportFile');
   let customGlossaryList = [];
   let isBuiltinGlossaryOpen = false;
+  const openGlossaryPacks = {};
   let wuwaGlossaryEnabled = true;
+  let genshinGlossaryEnabled = false;
+  let hsrGlossaryEnabled = false;
+  let zzzGlossaryEnabled = false;
+  let arknightsGlossaryEnabled = false;
+  function syncGlossaryPackVars(src) {
+    if (!src || typeof src !== 'object') return;
+    if (src.wuwaGlossaryEnabled !== undefined) wuwaGlossaryEnabled = src.wuwaGlossaryEnabled !== false;
+    if (src.genshinGlossaryEnabled !== undefined) genshinGlossaryEnabled = src.genshinGlossaryEnabled !== false;
+    if (src.hsrGlossaryEnabled !== undefined) hsrGlossaryEnabled = src.hsrGlossaryEnabled !== false;
+    if (src.zzzGlossaryEnabled !== undefined) zzzGlossaryEnabled = src.zzzGlossaryEnabled !== false;
+    if (src.arknightsGlossaryEnabled !== undefined) arknightsGlossaryEnabled = src.arknightsGlossaryEnabled !== false;
+  }
 
   // Per-Channel Auto Profile & Full Backup Elements
   const toggleChannelListBtn = document.getElementById('toggleChannelListBtn');
@@ -441,7 +454,6 @@ document.addEventListener('DOMContentLoaded', () => {
       setColorModeUI('gradient');
       const currentTheme = subtitleThemeSelect ? subtitleThemeSelect.value : 'default';
       updateThemePreview(currentTheme, color || (customColorPicker ? customColorPicker.value : '#ffffff'));
-      if (items.wuwaGlossaryEnabled !== undefined) wuwaGlossaryEnabled = items.wuwaGlossaryEnabled !== false;
     refreshAllCustomSelects();
       return;
     }
@@ -598,7 +610,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (minHoldTimeSelect && s.minHoldTime !== undefined) minHoldTimeSelect.value = s.minHoldTime;
     if (translationQualitySelect && s.translationQuality !== undefined) translationQualitySelect.value = s.translationQuality;
     if (subtitleDelayMsSelect && s.subtitleDelayMs !== undefined) subtitleDelayMsSelect.value = String(s.subtitleDelayMs);
-    if (items.wuwaGlossaryEnabled !== undefined) wuwaGlossaryEnabled = items.wuwaGlossaryEnabled !== false;
     refreshAllCustomSelects();
 
     // Presets saved from the Invisible theme carry their Outline & Shadow; built-in presets keep the user's current FX
@@ -714,7 +725,7 @@ document.addEventListener('DOMContentLoaded', () => {
     customGlossaryList = Array.isArray(items.customGlossary) ? items.customGlossary.slice() : [];
     channelProfilesMap = (items.channelProfiles && typeof items.channelProfiles === 'object') ? Object.assign({}, items.channelProfiles) : {};
     disabledChannelsList = Array.isArray(items.disabledChannels) ? items.disabledChannels.slice() : [];
-    wuwaGlossaryEnabled = items.wuwaGlossaryEnabled !== false;
+    syncGlossaryPackVars(items);
     renderGlossaryDrawer();
     renderChannelProfileUI();
     refreshDualOptionsUI();
@@ -737,7 +748,6 @@ document.addEventListener('DOMContentLoaded', () => {
     invisibleFx = pickInvisibleFx(items);
     updateThemePreview(items.subtitleTheme, items.fontColor, items.bgOpacity, items.bgBlur);
     updatePresetUI(items.activePreset);
-    if (items.wuwaGlossaryEnabled !== undefined) wuwaGlossaryEnabled = items.wuwaGlossaryEnabled !== false;
     refreshAllCustomSelects();
   }
 
@@ -1153,12 +1163,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (targetLangSelect) {
         if (checked) {
           targetLangSelect.value = 'match-yt';
-          if (items.wuwaGlossaryEnabled !== undefined) wuwaGlossaryEnabled = items.wuwaGlossaryEnabled !== false;
     refreshAllCustomSelects();
         } else {
           chrome.storage.local.get({ targetLang: 'id' }, (res) => {
             targetLangSelect.value = (res && res.targetLang) ? res.targetLang : 'id';
-            if (items.wuwaGlossaryEnabled !== undefined) wuwaGlossaryEnabled = items.wuwaGlossaryEnabled !== false;
     refreshAllCustomSelects();
           });
         }
@@ -1267,7 +1275,6 @@ document.addEventListener('DOMContentLoaded', () => {
         if (useNativeTranslationCheckbox) useNativeTranslationCheckbox.checked = true;
         if (translateModeSelect) translateModeSelect.value = 'default';
         refreshDualOptionsUI();
-        if (items.wuwaGlossaryEnabled !== undefined) wuwaGlossaryEnabled = items.wuwaGlossaryEnabled !== false;
     refreshAllCustomSelects();
         chrome.storage.local.set(payload);
         notifyActiveTab(payload);
@@ -1296,7 +1303,6 @@ document.addEventListener('DOMContentLoaded', () => {
             targetLangSelect.value = realLang;
             payload.targetLang = realLang;
             refreshDualOptionsUI();
-            if (items.wuwaGlossaryEnabled !== undefined) wuwaGlossaryEnabled = items.wuwaGlossaryEnabled !== false;
     refreshAllCustomSelects();
             chrome.storage.local.set(payload);
             notifyActiveTab(payload);
@@ -1371,8 +1377,14 @@ document.addEventListener('DOMContentLoaded', () => {
       : customGlossaryList;
 
     const customSet = new Set(customGlossaryList.map((it) => it.source.toLowerCase()));
-    const builtinList = (commonApi && Array.isArray(commonApi.BUILTIN_GENERAL_GLOSSARY) && Array.isArray(commonApi.BUILTIN_WUWA_GLOSSARY))
-      ? (wuwaGlossaryEnabled ? [...commonApi.BUILTIN_GENERAL_GLOSSARY, ...commonApi.BUILTIN_WUWA_GLOSSARY] : commonApi.BUILTIN_GENERAL_GLOSSARY)
+    const builtinList = (commonApi && typeof commonApi.getMergedGlossaryEntries === 'function')
+      ? commonApi.getMergedGlossaryEntries([], {
+          includeWuwa: wuwaGlossaryEnabled,
+          includeGenshin: genshinGlossaryEnabled,
+          includeHsr: hsrGlossaryEnabled,
+          includeZzz: zzzGlossaryEnabled,
+          includeArknights: arknightsGlossaryEnabled
+        })
       : ((commonApi && Array.isArray(commonApi.BUILTIN_GLOSSARY_ENTRIES)) ? commonApi.BUILTIN_GLOSSARY_ENTRIES : []);
     const filteredBuiltin = builtinList.filter((it) => {
       if (customSet.has(it.source.toLowerCase())) return false;
@@ -1461,58 +1473,118 @@ document.addEventListener('DOMContentLoaded', () => {
         const body = document.createElement('div');
         body.className = 'gd-builtin-body';
 
-        const packBar = document.createElement('div');
-        packBar.className = 'gd-pack-bar';
-        const packLabel = document.createElement('span');
-        packLabel.textContent = 'Wuthering Waves Pack';
-        const packPill = document.createElement('button');
-        packPill.type = 'button';
-        packPill.className = 'gd-pack-pill' + (wuwaGlossaryEnabled ? ' is-on' : '');
-        packPill.textContent = wuwaGlossaryEnabled ? 'ON' : 'OFF';
-        packPill.addEventListener('click', () => {
-          wuwaGlossaryEnabled = !wuwaGlossaryEnabled;
-          chrome.storage.local.set({ wuwaGlossaryEnabled });
-          notifyActiveTab({ wuwaGlossaryEnabled });
-          renderGlossaryDrawer();
-        });
-        packBar.appendChild(packLabel);
-        packBar.appendChild(packPill);
-        body.appendChild(packBar);
+        const packStateMap = {
+          wuwaGlossaryEnabled: { get: () => wuwaGlossaryEnabled, set: (v) => { wuwaGlossaryEnabled = v; } },
+          genshinGlossaryEnabled: { get: () => genshinGlossaryEnabled, set: (v) => { genshinGlossaryEnabled = v; } },
+          hsrGlossaryEnabled: { get: () => hsrGlossaryEnabled, set: (v) => { hsrGlossaryEnabled = v; } },
+          zzzGlossaryEnabled: { get: () => zzzGlossaryEnabled, set: (v) => { zzzGlossaryEnabled = v; } },
+          arknightsGlossaryEnabled: { get: () => arknightsGlossaryEnabled, set: (v) => { arknightsGlossaryEnabled = v; } }
+        };
+        const registry = (commonApi && Array.isArray(commonApi.GLOSSARY_PACK_REGISTRY)) ? commonApi.GLOSSARY_PACK_REGISTRY : [];
+        const packGroups = registry.map((reg) => ({
+          id: reg.id,
+          label: reg.label,
+          entries: reg.entries || [],
+          key: reg.key || null,
+          get: reg.key && packStateMap[reg.key] ? packStateMap[reg.key].get : null,
+          set: reg.key && packStateMap[reg.key] ? packStateMap[reg.key].set : null
+        }));
 
-        filteredBuiltin.forEach((entry) => {
-          const row = document.createElement('div');
-          row.className = 'gd-item';
+        packGroups.forEach((p) => {
+          const groupEntries = p.entries.filter((it) => {
+            if (customSet.has(it.source.toLowerCase())) return false;
+            if (!q) return true;
+            return it.source.toLowerCase().includes(q) || it.target.toLowerCase().includes(q);
+          });
+          if (q && groupEntries.length === 0) return;
 
-          const textWrap = document.createElement('div');
-          textWrap.className = 'gd-item-text';
-          const srcSpan = document.createElement('span');
-          srcSpan.className = 'gd-src';
-          srcSpan.textContent = entry.source;
-          const arrSpan = document.createElement('span');
-          arrSpan.className = 'gd-arrow';
-          arrSpan.textContent = '→';
-          const tgtSpan = document.createElement('span');
-          tgtSpan.className = 'gd-tgt';
-          tgtSpan.textContent = entry.target;
-
-          textWrap.appendChild(srcSpan);
-          textWrap.appendChild(arrSpan);
-          textWrap.appendChild(tgtSpan);
-          textWrap.addEventListener('click', () => {
-            if (glossarySourceInput) glossarySourceInput.value = entry.source;
-            if (glossaryTargetInput) {
-              glossaryTargetInput.value = entry.target;
-              if (typeof glossaryTargetInput.focus === 'function') glossaryTargetInput.focus();
-            }
+          const isPackOpen = Boolean(openGlossaryPacks[p.id]) || Boolean(q);
+          const packBar = document.createElement('div');
+          const isPackOn = !p.key || p.get();
+          packBar.className = 'gd-pack-bar' + (isPackOn ? '' : ' is-off');
+          packBar.addEventListener('click', () => {
+            openGlossaryPacks[p.id] = !openGlossaryPacks[p.id];
+            renderGlossaryDrawer();
           });
 
-          const badge = document.createElement('span');
-          badge.className = 'gd-builtin-badge';
-          badge.textContent = 'Built-in';
+          const packLabel = document.createElement('span');
+          packLabel.textContent = `${isPackOpen ? '▾' : '▸'} ${p.label} (${groupEntries.length})`;
+          packBar.appendChild(packLabel);
 
-          row.appendChild(textWrap);
-          row.appendChild(badge);
-          body.appendChild(row);
+          if (p.key) {
+            const packPill = document.createElement('button');
+            packPill.type = 'button';
+            const isOn = p.get();
+            packPill.className = 'gd-pack-pill' + (isOn ? ' is-on' : '');
+            packPill.textContent = isOn ? 'ON' : 'OFF';
+            packPill.addEventListener('click', (e) => {
+              e.stopPropagation();
+              const nextVal = !p.get();
+              p.set(nextVal);
+              const patch = { [p.key]: nextVal };
+              chrome.storage.local.set(patch);
+              notifyActiveTab(patch);
+              renderGlossaryDrawer();
+            });
+            packBar.appendChild(packPill);
+          }
+
+          body.appendChild(packBar);
+
+          if (isPackOpen && groupEntries.length > 0) {
+            const itemsWrap = document.createElement('div');
+            itemsWrap.className = 'gd-pack-items';
+            const maxVisible = (q || openGlossaryPacks[p.id] === 'all') ? groupEntries.length : 120;
+            const visibleEntries = groupEntries.slice(0, maxVisible);
+            visibleEntries.forEach((entry) => {
+              const row = document.createElement('div');
+              row.className = 'gd-item';
+
+              const textWrap = document.createElement('div');
+              textWrap.className = 'gd-item-text';
+              const srcSpan = document.createElement('span');
+              srcSpan.className = 'gd-src';
+              srcSpan.textContent = entry.source;
+              const arrSpan = document.createElement('span');
+              arrSpan.className = 'gd-arrow';
+              arrSpan.textContent = '→';
+              const tgtSpan = document.createElement('span');
+              tgtSpan.className = 'gd-tgt';
+              tgtSpan.textContent = entry.target;
+
+              textWrap.appendChild(srcSpan);
+              textWrap.appendChild(arrSpan);
+              textWrap.appendChild(tgtSpan);
+              textWrap.addEventListener('click', () => {
+                if (glossarySourceInput) glossarySourceInput.value = entry.source;
+                if (glossaryTargetInput) {
+                  glossaryTargetInput.value = entry.target;
+                  if (typeof glossaryTargetInput.focus === 'function') glossaryTargetInput.focus();
+                }
+              });
+
+              const badge = document.createElement('span');
+              badge.className = 'gd-builtin-badge';
+              badge.textContent = 'Built-in';
+
+              row.appendChild(textWrap);
+              row.appendChild(badge);
+              itemsWrap.appendChild(row);
+            });
+            if (groupEntries.length > visibleEntries.length) {
+              const moreBtn = document.createElement('button');
+              moreBtn.type = 'button';
+              moreBtn.className = 'gd-pack-bar';
+              moreBtn.style.justifyContent = 'center';
+              moreBtn.textContent = `+ Show all ${groupEntries.length} items (or use search)`;
+              moreBtn.addEventListener('click', () => {
+                openGlossaryPacks[p.id] = 'all';
+                renderGlossaryDrawer();
+              });
+              itemsWrap.appendChild(moreBtn);
+            }
+            body.appendChild(itemsWrap);
+          }
         });
 
         box.appendChild(body);

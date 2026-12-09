@@ -47,6 +47,145 @@ function parseGoogleTranslateResponse(json) {
   };
 }
 
+function parseClients5Response(json, fallbackSl = '') {
+  if (!json) return { translation: "", romaji: "", sourceLang: fallbackSl };
+  if (Array.isArray(json)) {
+    if (Array.isArray(json[0]) && typeof json[0][0] === 'string') {
+      return { translation: json[0][0].trim(), romaji: "", sourceLang: json[0][1] || fallbackSl };
+    }
+    if (typeof json[0] === 'string') {
+      return { translation: json[0].trim(), romaji: "", sourceLang: fallbackSl };
+    }
+  }
+  if (json.sentences && Array.isArray(json.sentences)) {
+    const trans = json.sentences.map(s => (s && s.trans) ? s.trans : '').join('').trim();
+    return { translation: trans, romaji: "", sourceLang: json.src || fallbackSl };
+  }
+  return { translation: "", romaji: "", sourceLang: fallbackSl };
+}
+
+const RATE_LIMIT_COOLDOWN_MS = 5 * 60 * 1000;
+const COOLDOWN_STORAGE_KEY = 'itlMirrorCooldowns';
+const mirrorCooldownUntil = new Map();
+let cooldownHydrated = false;
+
+async function hydrateMirrorCooldowns() {
+  if (cooldownHydrated) return;
+  cooldownHydrated = true;
+  try {
+    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.session && typeof chrome.storage.session.get === 'function') {
+      const data = await chrome.storage.session.get(COOLDOWN_STORAGE_KEY);
+      const saved = data && data[COOLDOWN_STORAGE_KEY];
+      if (saved && typeof saved === 'object') {
+        const now = Date.now();
+        for (const [id, until] of Object.entries(saved)) {
+          if (typeof until === 'number' && until > now) {
+            mirrorCooldownUntil.set(id, until);
+          }
+        }
+      }
+    }
+  } catch (e) {}
+}
+
+function persistMirrorCooldowns() {
+  try {
+    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.session && typeof chrome.storage.session.set === 'function') {
+      const now = Date.now();
+      const obj = {};
+      for (const [id, until] of mirrorCooldownUntil.entries()) {
+        if (until > now) obj[id] = until;
+      }
+      chrome.storage.session.set({ [COOLDOWN_STORAGE_KEY]: obj }).catch(() => {});
+    }
+  } catch (e) {}
+}
+
+function markMirrorCooldown(mirrorId, nowTs = Date.now()) {
+  mirrorCooldownUntil.set(mirrorId, nowTs + RATE_LIMIT_COOLDOWN_MS);
+  persistMirrorCooldowns();
+}
+
+function resetMirrorCooldowns() {
+  mirrorCooldownUntil.clear();
+  cooldownHydrated = false;
+}
+
+const TRANSLATE_MIRRORS = [
+  {
+    id: 'googleapis-gtx',
+    supportsRomaji: true,
+    buildUrl: (sl, tl, dtParams, q) =>
+      `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${tl}&${dtParams}&q=${q}`,
+    parse: (json) => parseGoogleTranslateResponse(json)
+  },
+  {
+    id: 'clients5-dict',
+    supportsRomaji: false,
+    buildUrl: (sl, tl, _dtParams, q) =>
+      `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=${encodeURIComponent(sl)}&tl=${tl}&q=${q}`,
+    parse: (json, sl) => parseClients5Response(json, sl === 'auto' ? '' : sl)
+  },
+  {
+    id: 'google-gtx',
+    supportsRomaji: true,
+    buildUrl: (sl, tl, dtParams, q) =>
+      `https://translate.google.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${tl}&${dtParams}&q=${q}`,
+    parse: (json) => parseGoogleTranslateResponse(json)
+  }
+];
+
+function getOrderedMirrorCandidates(needRomaji, now = Date.now()) {
+  const orderedBase = (needRomaji === false)
+    ? [...TRANSLATE_MIRRORS]
+    : [
+        ...TRANSLATE_MIRRORS.filter(m => m.supportsRomaji),
+        ...TRANSLATE_MIRRORS.filter(m => !m.supportsRomaji)
+      ];
+
+  const active = orderedBase.filter(m => (mirrorCooldownUntil.get(m.id) || 0) <= now);
+  if (active.length > 0) return active;
+
+  return [...orderedBase].sort((a, b) => (mirrorCooldownUntil.get(a.id) || 0) - (mirrorCooldownUntil.get(b.id) || 0));
+}
+
+async function fetchWithMirrorFallback(text, targetLang, needRomaji, sourceLang) {
+  await hydrateMirrorCooldowns();
+  const sl = (typeof sourceLang === 'string' && sourceLang.trim()) ? sourceLang.trim() : 'auto';
+  const dtParams = (needRomaji === false) ? 'dt=t' : 'dt=t&dt=rm';
+  const q = encodeURIComponent(text);
+  const candidates = getOrderedMirrorCandidates(needRomaji, Date.now());
+
+  let lastError = 'All translation mirrors failed';
+  for (const mirror of candidates) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3500);
+    try {
+      const res = await fetch(mirror.buildUrl(sl, targetLang, dtParams, q), { signal: controller.signal });
+      if (res.status === 429 || res.status === 403) {
+        markMirrorCooldown(mirror.id);
+        lastError = `HTTP ${res.status} (${mirror.id})`;
+        continue;
+      }
+      if (!res.ok) {
+        lastError = `HTTP ${res.status} (${mirror.id})`;
+        continue;
+      }
+      const json = await res.json();
+      const parsed = mirror.parse(json, sl);
+      if (parsed && parsed.translation) {
+        return { success: true, ...parsed, mirror: mirror.id };
+      }
+      lastError = `Empty response (${mirror.id})`;
+    } catch (err) {
+      lastError = (err && err.message) ? err.message : String(err);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+  return { success: false, error: lastError };
+}
+
 if (typeof chrome !== 'undefined' && chrome.commands && chrome.commands.onCommand) {
   chrome.commands.onCommand.addListener((command) => {
     if (command !== 'toggle_subtitle') return;
@@ -64,28 +203,20 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
   chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request.action === 'fetchTranslation') {
       const { text, targetLang, needRomaji, sourceLang } = request;
-      const sl = (typeof sourceLang === 'string' && sourceLang.trim()) ? sourceLang.trim() : 'auto';
-      const dtParams = (needRomaji === false) ? 'dt=t' : 'dt=t&dt=rm';
-      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sl)}&tl=${targetLang}&${dtParams}&q=${encodeURIComponent(text)}`;
-      
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4000);
-      fetch(url, { signal: controller.signal })
-        .then(res => { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
-        .then(json => {
-          const parsed = parseGoogleTranslateResponse(json);
-          sendResponse({ success: true, ...parsed });
-        })
-        .finally(() => clearTimeout(timeoutId))
-        .catch(error => {
-          sendResponse({ success: false, error: error.message });
-        });
-        
+      fetchWithMirrorFallback(text, targetLang, needRomaji, sourceLang)
+        .then(result => sendResponse(result))
+        .catch(error => sendResponse({ success: false, error: error.message }));
       return true; // Indicates async response
     }
   });
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { parseGoogleTranslateResponse };
+  module.exports = {
+    parseGoogleTranslateResponse,
+    parseClients5Response,
+    getOrderedMirrorCandidates,
+    markMirrorCooldown,
+    resetMirrorCooldowns
+  };
 }

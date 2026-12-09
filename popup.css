@@ -1484,6 +1484,24 @@ button:active {
   background: rgba(255, 255, 255, 0.04);
   font-size: 11px;
   color: #e2e8f0;
+  cursor: pointer;
+  user-select: none;
+}
+.gd-pack-bar:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.gd-pack-bar.is-off {
+  opacity: 0.55;
+}
+.gd-pack-bar.is-off:hover {
+  opacity: 0.85;
+}
+.gd-pack-items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-left: 8px;
+  border-left: 2px solid rgba(255, 255, 255, 0.08);
 }
 .gd-pack-pill {
   width: auto !important;

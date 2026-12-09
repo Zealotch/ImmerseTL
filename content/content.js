@@ -60,6 +60,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (ITL.channelProfile && typeof ITL.channelProfile.syncForCurrentChannel === 'function') {
       ITL.channelProfile.syncForCurrentChannel();
     }
+    if (typeof ITL.syncYouTubeCaptionTrack === 'function') {
+      ITL.syncYouTubeCaptionTrack();
+    }
   }
 
   function ensureCaptionReady() {
