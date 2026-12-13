@@ -11,6 +11,8 @@ window.ImmerseTL = window.ImmerseTL || {};
   let tbBtnFontInc = null;
   let tbBtnMode = null;
   let tbBtnLock = null;
+  let rateLimitPillEl = null;
+  let rateLimitDismissedUntil = 0;
   let isOverlayHovered = false;
   let clearTimeoutId = null;
   let currentText = "";
@@ -18,7 +20,94 @@ window.ImmerseTL = window.ImmerseTL || {};
   let lastCueTime = 0;
   let lastDetectedSourceLang = null;
   let lastTransData = null;
+  let cueScheduleSeq = 0;
+  let lastRenderedSeq = 0;
+  let lastRenderedHtml = "";
+  let lastAppliedThemeClass = "";
+  let rollingHeightHoldTimer = null;
+  let nativeCoalesceTimer = null;
+  let lastNativeRenderTs = 0;
+  const NATIVE_LIVE_COALESCE_MS = 110;
+  let consecutivePureForeignLeaks = 0;
+  let lastLeakedNativeText = "";
+  let lastNativeTrackHealTs = 0;
+  const NATIVE_TRACK_HEAL_COOLDOWN_MS = 15000;
   let controlsObserver = null;
+
+  function syncTextElementBaseClasses(theme, wordGlow) {
+    if (!currentTextElement) return;
+    const nextThemeClass = (theme && theme !== 'default') ? ('theme-' + theme) : '';
+    if (currentTextElement.classList && typeof currentTextElement.classList.add === 'function') {
+      currentTextElement.classList.add('yt-smart-translate-text');
+      const existingClasses = (typeof currentTextElement.classList[Symbol.iterator] === 'function')
+        ? Array.from(currentTextElement.classList)
+        : String(currentTextElement.className || '').split(/\s+/).filter(Boolean);
+      for (const cls of existingClasses) {
+        if (cls.startsWith('theme-') && cls !== nextThemeClass) {
+          currentTextElement.classList.remove(cls);
+        }
+      }
+      if (lastAppliedThemeClass && lastAppliedThemeClass !== nextThemeClass) {
+        currentTextElement.classList.remove(lastAppliedThemeClass);
+      }
+      if (nextThemeClass) currentTextElement.classList.add(nextThemeClass);
+      lastAppliedThemeClass = nextThemeClass;
+      if (wordGlow) currentTextElement.classList.add('word-glow-active');
+      else currentTextElement.classList.remove('word-glow-active');
+    } else {
+      currentTextElement.className = 'yt-smart-translate-text' + (nextThemeClass ? ' ' + nextThemeClass : '') + (wordGlow ? ' word-glow-active' : '');
+      lastAppliedThemeClass = nextThemeClass;
+    }
+  }
+
+  function setSubtitleHtmlIfChanged(html) {
+    if (!currentTextElement) return false;
+    if (lastRenderedHtml === html && Boolean(currentTextElement.innerHTML)) {
+      return false;
+    }
+    if (currentTextElement._typewriterInterval) {
+      clearInterval(currentTextElement._typewriterInterval);
+      currentTextElement._typewriterInterval = null;
+    }
+    currentTextElement.innerHTML = html;
+    lastRenderedHtml = html;
+    return true;
+  }
+
+  function stabilizeRollingHeight(isRollingUpdate) {
+    if (!isRollingUpdate || !overlayElement || !overlayElement.style) return;
+    try {
+      const rect = typeof overlayElement.getBoundingClientRect === 'function'
+        ? overlayElement.getBoundingClientRect()
+        : null;
+      const h = rect && Number.isFinite(rect.height) ? Math.round(rect.height) : 0;
+      if (h > 24 && h <= 160) {
+        overlayElement.style.minHeight = `${h}px`;
+        if (rollingHeightHoldTimer) clearTimeout(rollingHeightHoldTimer);
+        rollingHeightHoldTimer = setTimeout(() => {
+          rollingHeightHoldTimer = null;
+          if (overlayElement && overlayElement.style) {
+            overlayElement.style.minHeight = '';
+          }
+        }, 1200);
+      }
+    } catch (e) {}
+  }
+
+  function clearRollingHeightHold() {
+    if (rollingHeightHoldTimer) {
+      clearTimeout(rollingHeightHoldTimer);
+      rollingHeightHoldTimer = null;
+    }
+    if (nativeCoalesceTimer) {
+      clearTimeout(nativeCoalesceTimer);
+      nativeCoalesceTimer = null;
+    }
+    if (overlayElement && overlayElement.style) {
+      overlayElement.style.minHeight = '';
+    }
+    lastRenderedHtml = "";
+  }
   const CONTROLS_AVOIDANCE_MARGIN_PX = 12;
   const DEFAULT_CONTROLS_HEIGHT_PX = 52;
   const FONT_STEP_PX = 2;
@@ -57,6 +146,70 @@ window.ImmerseTL = window.ImmerseTL || {};
         chrome.storage.local.set(patch);
       }
     } catch (e) {}
+  }
+
+  function setRateLimitBanner(visible) {
+    if (!visible || (ITL.settings && ITL.settings.useNativeTranslation === true)) {
+      if (rateLimitPillEl && typeof rateLimitPillEl.remove === 'function') {
+        rateLimitPillEl.remove();
+      }
+      rateLimitPillEl = null;
+      return;
+    }
+    if (Date.now() < rateLimitDismissedUntil) return;
+    if (!overlayElement || typeof document === 'undefined' || typeof document.createElement !== 'function') return;
+
+    if (!rateLimitPillEl || (rateLimitPillEl.isConnected === false)) {
+      const existing = overlayElement.querySelector ? overlayElement.querySelector('.itl-rate-limit-pill') : null;
+      if (existing && typeof existing.remove === 'function') existing.remove();
+
+      const pill = document.createElement('div');
+      pill.id = 'itl-rate-limit-pill';
+      pill.className = 'itl-rate-limit-pill';
+      if (typeof pill.addEventListener === 'function') {
+        ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick'].forEach((evName) => {
+          pill.addEventListener(evName, (e) => {
+            if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+          });
+        });
+      }
+
+      const labelSpan = document.createElement('span');
+      labelSpan.className = 'itl-rl-text';
+      labelSpan.textContent = getUiText('rateLimitPill', '⚠️ Translate limited');
+
+      const switchBtn = document.createElement('button');
+      switchBtn.type = 'button';
+      switchBtn.className = 'itl-rl-switch';
+      switchBtn.textContent = getUiText('rateLimitSwitchBtn', 'Switch to YT Instant');
+      if (typeof switchBtn.addEventListener === 'function') {
+        switchBtn.addEventListener('click', (e) => {
+          if (e && typeof e.preventDefault === 'function') e.preventDefault();
+          if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+          persistToolbarPatch({ useNativeTranslation: true });
+          setRateLimitBanner(false);
+        });
+      }
+
+      const dismissBtn = document.createElement('button');
+      dismissBtn.type = 'button';
+      dismissBtn.className = 'itl-rl-dismiss';
+      dismissBtn.textContent = '✕';
+      if (typeof dismissBtn.addEventListener === 'function') {
+        dismissBtn.addEventListener('click', (e) => {
+          if (e && typeof e.preventDefault === 'function') e.preventDefault();
+          if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+          rateLimitDismissedUntil = Date.now() + (3 * 60 * 1000);
+          setRateLimitBanner(false);
+        });
+      }
+
+      pill.appendChild(labelSpan);
+      pill.appendChild(switchBtn);
+      pill.appendChild(dismissBtn);
+      overlayElement.appendChild(pill);
+      rateLimitPillEl = pill;
+    }
   }
 
   function updateMiniToolbarPlacement() {
@@ -129,6 +282,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     return cfg.translateMode || 'default';
   }
 
+  let lastToolbarStateKey = '';
+
   function syncMiniToolbar() {
     const s = ITL.settings || {};
     const limits = getFontLimits();
@@ -138,6 +293,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     const isDual = (activeMode === 'dual' && !s.useNativeTranslation);
     const inShortsMode = isOverlayInShortsMode();
     const isLocked = inShortsMode ? Boolean(s.isShortsPositionLocked) : Boolean(s.isPositionLocked);
+    const toolbarEnabled = s.showHoverToolbar !== false;
+    const uiLang = s.uiLang || 'en';
+    const nextStateKey = `${fontSize}|${limits.min}|${limits.max}|${isDual ? 1 : 0}|${isLocked ? 1 : 0}|${toolbarEnabled ? 1 : 0}|${uiLang}`;
 
     if (overlayElement) {
       if (isLocked) {
@@ -147,9 +305,8 @@ window.ImmerseTL = window.ImmerseTL || {};
       }
     }
 
-    if (!miniToolbarEl) return;
-
-    const toolbarEnabled = s.showHoverToolbar !== false;
+    if (!miniToolbarEl || nextStateKey === lastToolbarStateKey) return;
+    lastToolbarStateKey = nextStateKey;
     if (miniToolbarEl.style) {
       miniToolbarEl.style.display = toolbarEnabled ? '' : 'none';
     }
@@ -212,6 +369,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         if (existingTb && typeof existingTb.remove === 'function') {
           existingTb.remove();
         }
+        lastToolbarStateKey = '';
         miniToolbarEl = document.createElement('div');
         miniToolbarEl.id = 'itl-mini-toolbar';
         miniToolbarEl.className = 'itl-mini-toolbar';
@@ -234,7 +392,6 @@ window.ImmerseTL = window.ImmerseTL || {};
             if (e && typeof e.preventDefault === 'function') e.preventDefault();
             if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
             const limits = getFontLimits();
-            const inShorts = isOverlayInShortsMode();
             const cur = getActiveFontSize();
             const next = Math.max(limits.min, cur - FONT_STEP_PX);
             if (next !== cur) {
@@ -264,7 +421,6 @@ window.ImmerseTL = window.ImmerseTL || {};
             if (e && typeof e.preventDefault === 'function') e.preventDefault();
             if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
             const limits = getFontLimits();
-            const inShorts = isOverlayInShortsMode();
             const cur = getActiveFontSize();
             const next = Math.min(limits.max, cur + FONT_STEP_PX);
             if (next !== cur) {
@@ -293,16 +449,22 @@ window.ImmerseTL = window.ImmerseTL || {};
             if (e && typeof e.preventDefault === 'function') e.preventDefault();
             if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
             const inShorts = isOverlayInShortsMode();
-            const curIsDual = Boolean(getActiveTranslateMode() === 'dual' && !(ITL.settings && ITL.settings.useNativeTranslation));
+            const wasNative = Boolean(ITL.settings && ITL.settings.useNativeTranslation);
+            const curIsDual = Boolean(getActiveTranslateMode() === 'dual' && !wasNative);
             if (curIsDual) {
               persistToolbarPatch(inShorts ? { shortsTranslateMode: 'default' } : { translateMode: 'default', activePreset: 'custom' });
             } else {
               const needsFreshRomaji = Boolean(
+                !wasNative &&
                 currentText &&
                 (!lastTransData || (ITL.settings && ITL.settings.dualTopTrack !== 'original' && !lastTransData.romaji))
               );
-              if (needsFreshRomaji) {
+              if (wasNative || needsFreshRomaji) {
                 lastTransData = null;
+                if (wasNative && !/[\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af]/.test(currentText || '')) {
+                  currentText = "";
+                  lastCueText = "";
+                }
                 if (ITL.translator && typeof ITL.translator.clearCache === 'function') {
                   ITL.translator.clearCache();
                 }
@@ -390,7 +552,7 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function updateControlsAvoidance() {
     if (!overlayElement || typeof document === 'undefined') return;
-    if (overlayElement.classList && overlayElement.classList.contains('itl-shorts-mode')) {
+    if ((overlayElement.classList && overlayElement.classList.contains('itl-shorts-mode')) || (ITL.settings && ITL.settings.isFreeFloating === true)) {
       overlayElement.style.setProperty('--controls-offset-y', '0px');
       return;
     }
@@ -420,7 +582,22 @@ window.ImmerseTL = window.ImmerseTL || {};
       currentOffsetY
     });
 
-    overlayElement.style.setProperty('--controls-offset-y', nextOffset + 'px');
+    if (nextOffset !== currentOffsetY) {
+      overlayElement.style.setProperty('--controls-offset-y', nextOffset + 'px');
+    }
+  }
+
+  let controlsAvoidanceRaf = null;
+  function scheduleControlsAvoidance() {
+    if (typeof requestAnimationFrame !== 'function') {
+      updateControlsAvoidance();
+      return;
+    }
+    if (controlsAvoidanceRaf) return;
+    controlsAvoidanceRaf = requestAnimationFrame(() => {
+      controlsAvoidanceRaf = null;
+      updateControlsAvoidance();
+    });
   }
 
   function attachControlsObserver() {
@@ -435,7 +612,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
     observedControlsPlayer = player;
     controlsObserver = new MutationObserver(() => {
-      updateControlsAvoidance();
+      scheduleControlsAvoidance();
     });
     controlsObserver.observe(player, { attributes: true, attributeFilter: ['class'] });
     updateControlsAvoidance();
@@ -462,7 +639,17 @@ window.ImmerseTL = window.ImmerseTL || {};
       document.documentElement.classList.remove('immerselt-custom-subtitles-disabled');
       document.documentElement.classList.add('immerselt-custom-subtitles-enabled');
     } else {
+      if (currentTextElement && currentTextElement._typewriterInterval) {
+        clearInterval(currentTextElement._typewriterInterval);
+        currentTextElement._typewriterInterval = null;
+      }
       currentText = "";
+      lastCueText = "";
+      lastCueTime = 0;
+      lastTransData = null;
+      lastNativeRenderTs = 0;
+      lastRenderedSeq = cueScheduleSeq;
+      clearRollingHeightHold();
       isOverlayHovered = false;
       if (overlayElement) {
         overlayElement.classList.remove('itl-has-caption');
@@ -577,20 +764,17 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
   }
 
-  function applyEmotionClasses(text) {
+  function applyEmotionClasses(text, isRollingUpdate = false) {
     if (!currentTextElement) return;
+    const EMO_CLASSES = ['emotion-shout', 'emotion-sad', 'emotion-sing', 'emotion-flirt'];
     if (!ITL.settings || !ITL.settings.emotionDetection) {
       currentTextElement.classList.remove('emotion-shout', 'emotion-sad', 'emotion-sing', 'emotion-flirt');
       return;
     }
-    
-    // Clear previous
-    currentTextElement.classList.remove('emotion-shout', 'emotion-sad', 'emotion-sing', 'emotion-flirt');
-    
+
     const rawHint = (ITL.captionSource && ITL.captionSource.lastRawCaptionHint) || '';
     const combined = rawHint ? `${text} ${rawHint}` : text;
 
-    // Re-trigger animation by doing a small reflow hack
     let newClass = '';
     if (/[♪♫♬♩]/.test(combined)) {
       newClass = 'emotion-sing';
@@ -601,9 +785,20 @@ window.ImmerseTL = window.ImmerseTL || {};
     } else if (/~/.test(text)) {
       newClass = 'emotion-flirt';
     }
-    
+
+    // Smooth rolling continuity: if the exact same emotion class is already active during a
+    // rolling continuation, keep it undisturbed without tearing it down or forcing layout reflow.
+    if (isRollingUpdate && newClass && currentTextElement.classList.contains(newClass)) {
+      for (const cls of EMO_CLASSES) {
+        if (cls !== newClass) currentTextElement.classList.remove(cls);
+      }
+      return;
+    }
+
+    currentTextElement.classList.remove('emotion-shout', 'emotion-sad', 'emotion-sing', 'emotion-flirt');
+
     if (newClass) {
-      // Force reflow
+      // Force reflow only when entering a new cue or switching emotion class
       void currentTextElement.offsetWidth;
       currentTextElement.classList.add(newClass);
     }
@@ -625,7 +820,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     const rawHint = (ITL.captionSource && ITL.captionSource.lastRawCaptionHint) || '';
     const combined = rawHint ? `${text} ${rawHint}` : text;
     const seenSfx = new Set();
-    const ignoredMusicRegex = /^(?:music(?:\s+playing)?|upbeat\s+music|dramatic\s+music|instrumental\s+music|音楽)$/i;
+    const MAX_ACTIVE_SFX = 3;
+    const ignoredMusicRegex = /^(?:(?:upbeat|dramatic|instrumental|background|soft|loud|gentle)?\s*music(?:\s+playing)?|singing|foreign|speaking\s+foreign\s+language|音楽|BGM|음악|배경\s*음악|박수|웃음|환호|노래|효과음|musik|tepuk\s+tangan|tertawa)$/i;
 
     // Match text inside brackets [], (), （）, or **
     const regex = /\[([^\]]+)\]|\*([^*]+)\*|\(([^)]+)\)|（([^）]+)）/g;
@@ -636,6 +832,10 @@ window.ImmerseTL = window.ImmerseTL || {};
         const upperKey = sfxText.toUpperCase();
         if (seenSfx.has(upperKey)) continue;
         seenSfx.add(upperKey);
+
+        while (sfxLayer.children && sfxLayer.children.length >= MAX_ACTIVE_SFX && sfxLayer.firstChild) {
+          sfxLayer.removeChild(sfxLayer.firstChild);
+        }
 
         const sfxEl = document.createElement('div');
         sfxEl.className = 'manga-sfx-text';
@@ -725,6 +925,11 @@ window.ImmerseTL = window.ImmerseTL || {};
         : 'theme';
 
       overlayElement.style.setProperty('--itl-sub-max-width', `${subMaxWidth}%`);
+      const subMaxLines = (s.subtitleMaxLines === '2' || s.subtitleMaxLines === '3') ? s.subtitleMaxLines : 'auto';
+      overlayElement.classList.remove('itl-clamp-2', 'itl-clamp-3');
+      if (subMaxLines !== 'auto') {
+        overlayElement.classList.add('itl-clamp-' + subMaxLines);
+      }
       overlayElement.classList.remove('itl-align-left', 'itl-align-center', 'itl-align-right');
       overlayElement.classList.add('itl-align-' + subAlign);
       overlayElement.classList.remove('itl-radius-sharp', 'itl-radius-rounded', 'itl-radius-pill');
@@ -784,11 +989,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     syncMiniToolbar();
     
     if (currentTextElement) {
-      const themeClass = (subtitleTheme && subtitleTheme !== 'default') ? ' theme-' + subtitleTheme : '';
-      const glowClass = (s.wordGlowEnabled !== false) ? ' word-glow-active' : '';
-      // Settings updates are not new subtitle cues, so never attach the
-      // entrance class here. It is only attached by triggerCueAnimation().
-      currentTextElement.className = 'yt-smart-translate-text' + themeClass + glowClass;
+      // Settings updates are not new subtitle cues, so update base theme/glow
+      // classes non-destructively without wiping active emotions or animations.
+      syncTextElementBaseClasses(subtitleTheme, s.wordGlowEnabled !== false);
       currentTextElement.style.setProperty('color', effectiveFontColor, 'important');
       
       const dualTrans = currentTextElement.querySelector('.yt-dual-translation');
@@ -895,7 +1098,14 @@ window.ImmerseTL = window.ImmerseTL || {};
   }
 
   function observeCompactContainer(container) {
-    if (typeof ResizeObserver !== 'function' || !container || container === document.body) return;
+    if (typeof ResizeObserver !== 'function' || !container || container === document.body) {
+      if (compactResizeObserver) {
+        compactResizeObserver.disconnect();
+        compactResizeObserver = null;
+      }
+      observedCompactContainer = null;
+      return;
+    }
     if (observedCompactContainer === container) return;
     if (compactResizeObserver) {
       compactResizeObserver.disconnect();
@@ -934,7 +1144,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       acceptNode: function(node) {
         const p = node.parentNode;
         if (!p || p.nodeName === 'SCRIPT' || p.nodeName === 'STYLE') return NodeFilter.FILTER_REJECT;
-        if (typeof p.closest === 'function' && p.closest('.itl-mini-toolbar, .itl-speaker-badge, .yt-auto-emoji')) {
+        if (typeof p.closest === 'function' && p.closest('.itl-mini-toolbar, .itl-rate-limit-pill, .itl-speaker-badge, .yt-auto-emoji')) {
           return NodeFilter.FILTER_REJECT;
         }
         return NodeFilter.FILTER_ACCEPT;
@@ -947,11 +1157,18 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (node.nodeValue && node.nodeValue.trim() !== '') textNodes.push(node);
     }
 
+    const graphemeSegmenter = (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function')
+      ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+      : null;
+
     const chars = [];
     textNodes.forEach(textNode => {
       const text = textNode.nodeValue;
       const fragment = document.createDocumentFragment();
-      for (const char of Array.from(text)) {
+      const units = graphemeSegmenter
+        ? Array.from(graphemeSegmenter.segment(text), (seg) => seg.segment)
+        : Array.from(text);
+      for (const char of units) {
         if (char.trim() === '') {
           fragment.appendChild(document.createTextNode(char));
         } else {
@@ -992,6 +1209,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       overlayElement = existingOverlay;
       currentTextElement = overlayElement.querySelector('.yt-smart-translate-text');
     } else {
+      lastAppliedThemeClass = "";
       overlayElement = document.createElement('div');
       overlayElement.id = 'yt-smart-translate-overlay';
       container.appendChild(overlayElement);
@@ -1001,7 +1219,6 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
 
     if (ITL.settings && overlayElement && overlayElement.style && typeof overlayElement.style.setProperty === 'function') {
-      const inShorts = isShortsPage();
       const offset = getActiveDragOffset(ITL.settings);
       overlayElement.style.setProperty('--drag-x', offset.x + 'px');
       overlayElement.style.setProperty('--drag-y', offset.y + 'px');
@@ -1070,9 +1287,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
 
     currentText = text;
-    if (isNewCue) {
-      lastCueTime = Date.now();
-    }
+    // Always advance lastCueTime on incoming speech updates so continuous rolling speech
+    // does not falsely trigger isNewCue every 1.5s while the speaker is still talking.
+    lastCueTime = Date.now();
     lastCueText = text;
 
     if (!currentTextElement || isDetached(currentTextElement)) {
@@ -1109,10 +1326,8 @@ window.ImmerseTL = window.ImmerseTL || {};
       : rawFontColor;
     const wordGlow = ITL.settings ? (ITL.settings.wordGlowEnabled !== false) : true;
 
-    // Guarantee theme class on currentTextElement always matches active theme before rendering HTML
-    const activeThemeClass = (theme && theme !== 'default') ? ' theme-' + theme : '';
-    const activeGlowClass = wordGlow ? ' word-glow-active' : '';
-    currentTextElement.className = 'yt-smart-translate-text' + activeThemeClass + activeGlowClass;
+    // Update theme & glow classes non-destructively (never wipe running animations or emotions via className=)
+    syncTextElementBaseClasses(theme, wordGlow);
     currentTextElement.style.setProperty('color', fontColor, 'important');
 
     const targetLang = ITL.settings ? ITL.settings.targetLang : 'id';
@@ -1157,10 +1372,44 @@ window.ImmerseTL = window.ImmerseTL || {};
       return Boolean(na && na === nb);
     };
 
+    const getLiveClampCharsPerLine = () => {
+      const s = ITL.settings || {};
+      const maxWidthPct = (typeof s.subtitleMaxWidth === 'number' && Number.isFinite(s.subtitleMaxWidth)) ? s.subtitleMaxWidth : 80;
+      const fontSizePx = getActiveFontSize() || 28;
+      const fontWeight = Number(s.fontWeight) || 700;
+      const letterSpacingPx = Math.max(0, Number(s.letterSpacing) || 0);
+      let containerWidthPx = 960;
+      try {
+        const container = getTargetContainer();
+        if (container && typeof container.getBoundingClientRect === 'function') {
+          const rect = container.getBoundingClientRect();
+          if (rect && rect.width > 200) containerWidthPx = rect.width;
+        }
+      } catch (e) {}
+      const cssMaxWidthPx = Math.min(containerWidthPx * (maxWidthPct / 100), containerWidthPx * 0.95, 980);
+      const boxWidthPx = Math.max(240, cssMaxWidthPx - 52);
+      const avgCharPx = (fontSizePx * (fontWeight >= 700 ? 0.62 : 0.57)) + letterSpacingPx;
+      return Math.max(20, Math.min(82, Math.floor(boxWidthPx / avgCharPx)));
+    };
+
+    const applyLiveLineClamp = (txt, limitOverride) => {
+      const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+      const maxLines = limitOverride !== undefined
+        ? limitOverride
+        : (ITL.settings && ITL.settings.subtitleMaxLines ? ITL.settings.subtitleMaxLines : 'auto');
+      if (maxLines !== '2' && maxLines !== '3' && maxLines !== 2 && maxLines !== 3) return txt;
+      if (commonApi && typeof commonApi.clampLiveSubtitleLines === 'function') {
+        return commonApi.clampLiveSubtitleLines(txt, maxLines, getLiveClampCharsPerLine());
+      }
+      return txt;
+    };
+
     const renderTransData = (transData) => {
       if (transData && transData.isFallback) {
-        const fallbackTarget = `${safeRaw} ${FALLBACK_BADGE_HTML}`;
-        const initialHtml = renderModeInitial('default', safeRaw, fallbackTarget);
+        const clampedFallback = applyLiveLineClamp(displayText);
+        const safeClampedFallback = highlightFn(clampedFallback, wordGlow);
+        const fallbackTarget = `${safeClampedFallback} ${FALLBACK_BADGE_HTML}`;
+        const initialHtml = renderModeInitial('default', safeClampedFallback, fallbackTarget);
         if (ITL.themeRenderer && typeof ITL.themeRenderer.renderFinalSubtitle === 'function') {
           return ITL.themeRenderer.renderFinalSubtitle(initialHtml, displayText, theme, { fontColor });
         }
@@ -1168,7 +1417,8 @@ window.ImmerseTL = window.ImmerseTL || {};
       }
 
       let finalHtml = "";
-      const safeTrans = highlightFn(transData.translation, wordGlow, true);
+      const clampedTransText = applyLiveLineClamp(transData.translation);
+      const safeTrans = highlightFn(clampedTransText, wordGlow, true);
       const localBadgeHtml = (transData && transData.isLocalFallback)
         ? `<span class="itl-fallback-badge" style="display:inline-block; margin-left:6px; font-size:0.7em; opacity:0.65; vertical-align:middle;" title="${(typeof window !== 'undefined' && window.ImmerseTL_Locales && activeUiLang) ? window.ImmerseTL_Locales.t('tipLocalBadge', activeUiLang) : 'Translated locally via Chrome'}">${(typeof window !== 'undefined' && window.ImmerseTL_Locales && activeUiLang) ? window.ImmerseTL_Locales.t('localBadge', activeUiLang) : '[Local]'}</span>`
         : '';
@@ -1189,7 +1439,8 @@ window.ImmerseTL = window.ImmerseTL || {};
             );
 
         if (resolved && resolved.text) {
-          const safeRef = highlightFn(resolved.text, wordGlow, false);
+          const clampedRefText = applyLiveLineClamp(resolved.text);
+          const safeRef = highlightFn(clampedRefText, wordGlow, false);
           finalHtml = renderModeInitial('dual', safeRef, safeTransWithBadge);
         } else {
           // Source & target are identical (e.g. EN -> EN): render 1 clean line instead of twin duplicates
@@ -1205,55 +1456,187 @@ window.ImmerseTL = window.ImmerseTL || {};
       return finalHtml;
     };
 
-    if (ITL.settings && ITL.settings.useNativeTranslation) {
-      let nativeDisplayText = displayText;
-      let nativeSafeRaw = safeRaw;
-      const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
-      if (ITL.settings.glossaryEnabled !== false && commonApi && typeof commonApi.applyGlossaryPostTranslate === 'function') {
-        const mergedGlossary = typeof commonApi.getMergedGlossaryEntries === 'function'
-          ? commonApi.getMergedGlossaryEntries(ITL.settings.customGlossary, {
-              includeWuwa: ITL.settings.wuwaGlossaryEnabled !== false,
-              includeGenshin: ITL.settings.genshinGlossaryEnabled !== false,
-              includeHsr: ITL.settings.hsrGlossaryEnabled !== false,
-              includeZzz: ITL.settings.zzzGlossaryEnabled !== false,
-              includeArknights: ITL.settings.arknightsGlossaryEnabled !== false
-            })
-          : (ITL.settings.customGlossary || []);
-        if (mergedGlossary.length > 0) {
-          nativeDisplayText = commonApi.applyGlossaryPostTranslate(nativeDisplayText, mergedGlossary, []);
-          nativeSafeRaw = String(nativeDisplayText).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const isRollingOverlayMatch = (sentText, liveText) => {
+      if (!sentText || !liveText) return false;
+      if (sentText === liveText) return true;
+      if (sentText.length >= 6 && liveText.startsWith(sentText)) return true;
+      // Suffix-to-prefix rolling window match (YouTube Live drops words from the left while translation is in flight)
+      const a = sentText.trim().toLowerCase();
+      const b = liveText.trim().toLowerCase();
+      if (a.length >= 6 && b.length >= 6) {
+        const maxChar = Math.min(a.length, b.length, 20);
+        for (let c = maxChar; c >= 4; c--) {
+          if (a.endsWith(b.slice(0, c))) return true;
         }
       }
-      // Bypass Google Translate: always render 1 clean line (never duplicate raw text twice)
-      const initialHtml = renderModeInitial('default', nativeSafeRaw, nativeSafeRaw);
-      
-      if (ITL.themeRenderer && typeof ITL.themeRenderer.renderFinalSubtitle === 'function') {
-        currentTextElement.innerHTML = ITL.themeRenderer.renderFinalSubtitle(initialHtml, nativeDisplayText, theme, { fontColor });
-      } else {
-        currentTextElement.innerHTML = initialHtml;
+      return false;
+    };
+
+    if (ITL.settings && ITL.settings.useNativeTranslation) {
+      let nativeDisplayText = String(displayText || '').replace(/\s*>>\s*/g, ' ').trim();
+      if (ITL.translator && typeof ITL.translator.postProcessTranslation === 'function') {
+        const cleanedNative = ITL.translator.postProcessTranslation(nativeDisplayText);
+        if (cleanedNative) nativeDisplayText = cleanedNative;
       }
-      
-      applyEmotionClasses(displayText);
-      if (isNewCue) {
-        triggerCueAnimation();
-        spawnMangaSFX(displayText);
-        if (ITL.settings && (ITL.settings.typewriterEffect || ITL.settings.animationLevel === 'typewriter')) applyTypewriterEffect(currentTextElement);
+      if (ITL.channelProfile && typeof ITL.channelProfile.observeCaptionForAutoPack === 'function') {
+        ITL.channelProfile.observeCaptionForAutoPack(nativeDisplayText, { silent: true });
       }
-      currentTextElement.style.opacity = '1';
-      currentTextElement.style.transform = 'translateY(0)';
-      markCaptionVisible();
-      if (ITL.history) ITL.history.update(displayText);
+      const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+      if (ITL.settings.glossaryEnabled !== false && commonApi && typeof commonApi.applyGlossaryPostTranslate === 'function') {
+        const packOpts = typeof commonApi.resolveGlossaryPackOptions === 'function'
+          ? commonApi.resolveGlossaryPackOptions(ITL.settings, ITL.autoDetectedPacks)
+          : {
+              includeWuwa: ITL.settings.wuwaGlossaryEnabled !== false,
+              includeGenshin: ITL.settings.genshinGlossaryEnabled === true,
+              includeHsr: ITL.settings.hsrGlossaryEnabled === true,
+              includeZzz: ITL.settings.zzzGlossaryEnabled === true,
+              includeArknights: ITL.settings.arknightsGlossaryEnabled === true
+            };
+        const mergedGlossary = typeof commonApi.getMergedGlossaryEntries === 'function'
+          ? commonApi.getMergedGlossaryEntries(ITL.settings.customGlossary, packOpts)
+          : (ITL.settings.customGlossary || []);
+        if (mergedGlossary.length > 0) {
+          nativeDisplayText = commonApi.applyGlossaryPostTranslate(nativeDisplayText, mergedGlossary, [], { pass: 'post' });
+        }
+      }
+
+      const renderNativeClean = (finalNativeText, animateCue, isRollingUpdate = false) => {
+        const clampedNativeText = applyLiveLineClamp(finalNativeText);
+        const nativeSafeRaw = highlightFn(clampedNativeText, wordGlow);
+        // Bypass Google Translate: always render 1 clean line (never duplicate raw text twice)
+        const initialHtml = renderModeInitial('default', nativeSafeRaw, nativeSafeRaw);
+
+        const nextHtml = (ITL.themeRenderer && typeof ITL.themeRenderer.renderFinalSubtitle === 'function')
+          ? ITL.themeRenderer.renderFinalSubtitle(initialHtml, clampedNativeText, theme, { fontColor })
+          : initialHtml;
+        if (isRollingUpdate && nextHtml !== lastRenderedHtml) stabilizeRollingHeight(true);
+        const htmlChanged = setSubtitleHtmlIfChanged(nextHtml);
+
+        applyEmotionClasses(clampedNativeText, isRollingUpdate);
+        if (animateCue && htmlChanged && !isRollingUpdate) {
+          triggerCueAnimation();
+          spawnMangaSFX(clampedNativeText);
+          if (ITL.settings && (ITL.settings.typewriterEffect || ITL.settings.animationLevel === 'typewriter')) applyTypewriterEffect(currentTextElement);
+        }
+        currentTextElement.style.opacity = '1';
+        currentTextElement.style.transform = 'translateY(0)';
+        markCaptionVisible();
+        lastNativeRenderTs = Date.now();
+        if (htmlChanged && ITL.history) ITL.history.update(finalNativeText);
+      };
+
+      // Smart Foreign-Leak Auto-Rescue + Self-Healing Track Guard in YT Instant mode:
+      // 1) Rescues leaked raw CJK/Hangul chunks when YouTube Auto-Translate hiccups on react streams (0 calls on normal EN/ID cues).
+      // 2) If 3 consecutive distinct cues are 100% pure foreign (0-1 Latin chars), auto-heals YouTube's CC Auto-Translate track once per 15s cooldown.
+      const baseTarget = String(targetLang || '').toLowerCase().split('-')[0];
+      const isLatinTarget = /^(?:en|id|ms|es|fr|de|pt|it|vi|tl|nl|pl|tr)$/.test(baseTarget);
+      const foreignLeakMatches = isLatinTarget ? nativeDisplayText.match(/[\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af]/g) : null;
+      const hasForeignLeak = Boolean(foreignLeakMatches && foreignLeakMatches.length >= 2 && ITL.translator && ITL.translationTrigger);
+
+      if (!hasForeignLeak) {
+        consecutivePureForeignLeaks = 0;
+        lastLeakedNativeText = "";
+      } else if (!bypassSchedule) {
+        const latinCount = (nativeDisplayText.match(/[A-Za-z]/g) || []).length;
+        if (foreignLeakMatches.length >= 3 && latinCount < 2) {
+          if (nativeDisplayText !== lastLeakedNativeText) {
+            lastLeakedNativeText = nativeDisplayText;
+            consecutivePureForeignLeaks++;
+            const nowTs = Date.now();
+            if (consecutivePureForeignLeaks >= 3 && (nowTs - lastNativeTrackHealTs) >= NATIVE_TRACK_HEAL_COOLDOWN_MS) {
+              lastNativeTrackHealTs = nowTs;
+              consecutivePureForeignLeaks = 0;
+              if (typeof ITL.syncYouTubeCaptionTrack === 'function') {
+                ITL.syncYouTubeCaptionTrack(true);
+              }
+            }
+          }
+        } else {
+          consecutivePureForeignLeaks = 0;
+          lastLeakedNativeText = "";
+        }
+      }
+
+      if (hasForeignLeak) {
+        if (nativeCoalesceTimer) {
+          clearTimeout(nativeCoalesceTimer);
+          nativeCoalesceTimer = null;
+        }
+        const cachedRescue = (typeof ITL.translator.getCachedTranslation === 'function')
+          ? ITL.translator.getCachedTranslation(nativeDisplayText, targetLang)
+          : null;
+        if (cachedRescue && cachedRescue.translation) {
+          lastRenderedSeq = ++cueScheduleSeq;
+          renderNativeClean(cachedRescue.translation, isNewCue, !isNewCue);
+          return;
+        }
+        if (!bypassSchedule) {
+          if (!currentTextElement.innerHTML) {
+            renderNativeClean(nativeDisplayText, isNewCue, false);
+          }
+          const reqSeq = ++cueScheduleSeq;
+          ITL.translationTrigger.scheduleTranslation({
+            text: nativeDisplayText,
+            targetLang: targetLang,
+            delay: 0,
+            onResult: (transData) => {
+              if (!currentText || !currentTextElement || (ITL.settings && ITL.settings.isSubtitleOverlayEnabled === false) || ITL.isChannelMuted) return;
+              const isRolling = isRollingOverlayMatch(text, currentText) && text !== currentText;
+              if (!isRollingOverlayMatch(text, currentText) && reqSeq <= lastRenderedSeq) return;
+              lastRenderedSeq = Math.max(lastRenderedSeq, reqSeq);
+              const rescuedText = (transData && transData.translation) ? transData.translation : nativeDisplayText;
+              renderNativeClean(rescuedText, isNewCue || !isRolling, isRolling);
+            },
+            onError: () => {
+              if (!currentText || !currentTextElement || (ITL.settings && ITL.settings.isSubtitleOverlayEnabled === false) || ITL.isChannelMuted) return;
+              if (isRollingOverlayMatch(text, currentText)) {
+                renderNativeClean(nativeDisplayText, isNewCue, false);
+              }
+            }
+          });
+        }
+        return;
+      }
+
+      lastRenderedSeq = ++cueScheduleSeq;
+      const nowNativeTs = Date.now();
+      const sinceNativePaint = nowNativeTs - lastNativeRenderTs;
+      // Micro-coalesce rapid mid-sentence YT Instant live revisions (<110ms) so text glides smoothly
+      // instead of jittering 6-8x/sec, while new cues and forced rerenders paint at 0ms immediately.
+      if (!isNewCue && !forceRerender && lastNativeRenderTs > 0 && sinceNativePaint < NATIVE_LIVE_COALESCE_MS) {
+        if (nativeCoalesceTimer) clearTimeout(nativeCoalesceTimer);
+        const queuedText = nativeDisplayText;
+        const waitMs = Math.max(16, NATIVE_LIVE_COALESCE_MS - sinceNativePaint);
+        nativeCoalesceTimer = setTimeout(() => {
+          nativeCoalesceTimer = null;
+          if (!ITL.settings || !ITL.settings.useNativeTranslation || !currentTextElement) return;
+          renderNativeClean(queuedText, false, true);
+        }, waitMs);
+        return;
+      }
+      if (nativeCoalesceTimer) {
+        clearTimeout(nativeCoalesceTimer);
+        nativeCoalesceTimer = null;
+      }
+      renderNativeClean(nativeDisplayText, isNewCue, !isNewCue);
       return;
     }
 
+    if (nativeCoalesceTimer) {
+      clearTimeout(nativeCoalesceTimer);
+      nativeCoalesceTimer = null;
+    }
     const hasValidLastTrans = !!(lastTransData && lastTransData.text === displayText && lastTransData.targetLang === targetLang);
 
     if (cachedTrans) {
+      lastRenderedSeq = ++cueScheduleSeq;
       lastTransData = { ...cachedTrans, text: displayText, targetLang: targetLang };
-      currentTextElement.innerHTML = renderTransData(cachedTrans);
+      const nextCachedHtml = renderTransData(cachedTrans);
+      if (!isNewCue && nextCachedHtml !== lastRenderedHtml) stabilizeRollingHeight(true);
+      const htmlChanged = setSubtitleHtmlIfChanged(nextCachedHtml);
       const renderedText = cachedTrans.translation || displayText;
-      applyEmotionClasses(renderedText);
-      if (isNewCue) {
+      applyEmotionClasses(renderedText, !isNewCue);
+      if (isNewCue && htmlChanged) {
         triggerCueAnimation();
         spawnMangaSFX(renderedText);
         if (ITL.settings && (ITL.settings.typewriterEffect || ITL.settings.animationLevel === 'typewriter')) applyTypewriterEffect(currentTextElement);
@@ -1263,7 +1646,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       markCaptionVisible();
       if (ITL.history) ITL.history.update(displayText, cachedTrans);
     } else if (hasValidLastTrans && forceRerender) {
-      currentTextElement.innerHTML = renderTransData(lastTransData);
+      setSubtitleHtmlIfChanged(renderTransData(lastTransData));
       applyEmotionClasses(lastTransData.translation || displayText);
       currentTextElement.style.opacity = '1';
       currentTextElement.style.transform = 'translateY(0)';
@@ -1284,26 +1667,31 @@ window.ImmerseTL = window.ImmerseTL || {};
 
     // 2. Debounce the translation fetch (400ms)
     if (!bypassSchedule && ITL.translationTrigger && !cachedTrans && !hasValidLastTrans) {
+      const reqSeq = ++cueScheduleSeq;
       ITL.translationTrigger.scheduleTranslation({
         text: displayText,
         targetLang: targetLang,
         delay: 0,
         onResult: (transData) => {
           const isCompactPreview = Boolean(overlayElement && overlayElement.classList && overlayElement.classList.contains('itl-compact-player'));
-          const isRollingContinuation = Boolean(currentText && text && text.length >= 6 && currentText.startsWith(text));
+          const isRollingContinuation = isRollingOverlayMatch(text, currentText);
           const isCompactContinuation = Boolean(isCompactPreview && currentText && text && text.startsWith(currentText));
-          if (text !== currentText && !isRollingContinuation && !isCompactContinuation) return;
+          const isFresherUnrendered = Boolean(currentText && reqSeq > lastRenderedSeq);
+          if (text !== currentText && !isRollingContinuation && !isCompactContinuation && !isFresherUnrendered) return;
           // Do not overwrite an already-rendered longer continuation of the same rolling sentence
-          if (isRollingContinuation && lastTransData && lastTransData.text && lastTransData.text.startsWith(text) && lastTransData.text.length > text.length) {
+          if (isRollingContinuation && lastTransData && lastTransData.text && lastTransData.text.startsWith(displayText) && lastTransData.text.length > displayText.length) {
             return;
           }
+          lastRenderedSeq = Math.max(lastRenderedSeq, reqSeq);
           lastTransData = { ...transData, text: displayText, targetLang: targetLang };
-          currentTextElement.innerHTML = renderTransData(transData);
+          const isRollingUpdate = isRollingContinuation && text !== currentText;
+          if (isRollingUpdate) stabilizeRollingHeight(true);
+          const htmlChanged = setSubtitleHtmlIfChanged(renderTransData(transData));
           const renderedText = transData.translation || displayText;
-          applyEmotionClasses(renderedText);
-          if (isNewCue) triggerCueAnimation();
-          spawnMangaSFX(renderedText);
-          if (ITL.settings && (ITL.settings.typewriterEffect || ITL.settings.animationLevel === 'typewriter')) applyTypewriterEffect(currentTextElement);
+          applyEmotionClasses(renderedText, isRollingUpdate);
+          if (isNewCue && htmlChanged && !isRollingUpdate) triggerCueAnimation();
+          if (htmlChanged && !isRollingUpdate) spawnMangaSFX(renderedText);
+          if (htmlChanged && !isRollingUpdate && ITL.settings && (ITL.settings.typewriterEffect || ITL.settings.animationLevel === 'typewriter')) applyTypewriterEffect(currentTextElement);
           
           currentTextElement.style.opacity = '1';
           currentTextElement.style.transform = 'translateY(0)';
@@ -1312,10 +1700,11 @@ window.ImmerseTL = window.ImmerseTL || {};
           if (ITL.history) ITL.history.update(displayText, transData);
         },
         onError: () => {
-          if (text === currentText) {
+          if (isRollingOverlayMatch(text, currentText) || (currentText && reqSeq > lastRenderedSeq)) {
+            lastRenderedSeq = Math.max(lastRenderedSeq, reqSeq);
             // Smart Fallback: Store plain text + isFallback flag so subsequent re-renders never double-escape badge HTML
             lastTransData = { translation: displayText, sourceLang: 'auto', romaji: '', text: displayText, targetLang: targetLang, isFallback: true };
-            currentTextElement.innerHTML = renderTransData(lastTransData);
+            setSubtitleHtmlIfChanged(renderTransData(lastTransData));
             applyEmotionClasses(displayText);
             if (isNewCue) triggerCueAnimation();
             spawnMangaSFX(displayText);
@@ -1338,12 +1727,23 @@ window.ImmerseTL = window.ImmerseTL || {};
     lastCueText = "";
     lastCueTime = 0;
     lastTransData = null;
+    lastRenderedSeq = cueScheduleSeq;
+    consecutivePureForeignLeaks = 0;
+    lastLeakedNativeText = "";
+    lastNativeRenderTs = 0;
+    clearRollingHeightHold();
     if (currentTextElement) {
       currentTextElement.style.opacity = '0';
       currentTextElement.innerHTML = '';
     }
     if (overlayElement && overlayElement.classList) {
       overlayElement.classList.remove('itl-has-caption');
+    }
+    const sfxLayer = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+      ? document.getElementById('itl-manga-sfx-layer')
+      : null;
+    if (sfxLayer) {
+      sfxLayer.innerHTML = '';
     }
   }
 
@@ -1378,7 +1778,13 @@ window.ImmerseTL = window.ImmerseTL || {};
     lastCueText = "";
     lastCueTime = 0;
     lastTransData = null;
+    lastRenderedSeq = cueScheduleSeq;
+    consecutivePureForeignLeaks = 0;
+    lastLeakedNativeText = "";
+    lastNativeRenderTs = 0;
+    clearRollingHeightHold();
     isOverlayHovered = false;
+    lastAppliedThemeClass = "";
     let existingOverlay = document.getElementById('yt-smart-translate-overlay');
     if (existingOverlay) {
       existingOverlay.remove();
@@ -1391,6 +1797,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     tbBtnFontInc = null;
     tbBtnMode = null;
     tbBtnLock = null;
+    rateLimitPillEl = null;
   }
 
   ITL.overlay = {
@@ -1399,9 +1806,13 @@ window.ImmerseTL = window.ImmerseTL || {};
     updatePositioningMode: updatePositioningMode,
     applyThemeAndStyles: applyThemeAndStyles,
     syncMiniToolbar: syncMiniToolbar,
+    setRateLimitBanner: setRateLimitBanner,
+    _resetRateLimitDismissForTest: () => { rateLimitDismissedUntil = 0; },
+    _resetNativeHealForTest: () => { consecutivePureForeignLeaks = 0; lastLeakedNativeText = ""; lastNativeTrackHealTs = 0; },
     isHovered: isHovered,
     updateCustomSubtitle: updateCustomSubtitle,
     updateControlsAvoidance: updateControlsAvoidance,
+    syncPlayerState: () => { if (overlayElement) syncCompactPlayerState(getTargetContainer()); },
     calculateControlsOffset: calculateControlsOffset,
     softHide: softHideOverlay,
     clear: clearOverlay,

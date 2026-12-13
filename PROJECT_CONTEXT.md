@@ -4,6 +4,45 @@
 
 ---
 
+## 0. STATUS TERBARU (Diperbarui 2026-12-13) — BACA INI DULU
+> Bagian 2, 5, 6, 8-10 di bawah adalah **ARSIP era v2.2.x** (sebagian sudah selesai / berubah). Sumber kebenaran status = bagian 0 ini.
+
+### 0.1 Repo & Versi
+- Path: `C:\PROJECT\Extensions\ImmerseTL` | Branch aktif: `main` (v2.6.0 dirilis, hasil merge dari `refactor/popup-modular`).
+- `manifest.json` & `package.json`: **`2.6.0`**. Footer popup dinamis dari `manifest.json` (fallback statis `v2.6.0`).
+- Kebijakan versi: hanya minor bersih (`2.4.0`, `2.5.0`, `2.6.0`), tanpa patch `.1`.
+- `package.json` name `immersetl`. README badge tes = 361.
+- **Test terakhir: `npm test` = 361/361 lulus, 0 gagal** (Bagian B + Batch 1–4 selesai).
+
+### 0.2 Yang SUDAH selesai di v2.6.0-dev (ringkas)
+- **Modular popup:** `popup.js` + `popup/popup-core|preview|glossary|presets|channels.js`.
+- **Rate-limit pill** + tombol "Switch to YT Instant"; YT Instant (auto sync track YouTube, self-healing track guard, foreign-leak auto-rescue, micro-coalesce 110ms).
+- **Glossary:** 5 pack game (WuWa, Genshin, HSR, ZZZ, Arknights) accordion per pack; **Auto-Detect Game Pack** (`captionKeywords` vs `keywords`); WuWa KR/JP/EN/ID diperluas (spasi Hangul & titik tengah JP fleksibel, whitelist proper-noun Eropa, token `ZXQ` untuk Jinhsi/Shorekeeper dll); +260 istilah literal-rescue EN/ID.
+- **Smart Max Visible Lines** (`Auto/2/3`, clamp 980px-52px, `text-wrap: normal` saat clamp).
+- **Akurasi terjemahan:** session source-lang lock, Dual-mode context unlock, natural-noun glossary injection, `postProcessTranslation`, `cleanAsrNoise`, 48 slang KR/JP (`normalizeStreamSlang`), `injectClauseBoundaries`, deteksi Han CN vs JP, rescue `zh-CN↔ja`, **Bilingual Pre-Segmenter**, MAX_CJK 56.
+- **Optimasi:** cache HTML row history O(1) + window 200, glossary memoized, FIFO delay queue (16), Ad-Break Auto-Shield, hidden-tab skip, Live Anti-Burst Coalescing, adaptive hide-grace (1100ms live / 500ms VOD).
+- **Round 2 re-audit (15 fix):** const `glossaryChanged`→`let`; `validateSettings` kini menyimpan 5 key Shorts (`shortsFontSize`, `shortsTranslateMode`, `isShortsPositionLocked`, `shortsDragX/Y`); History tetap di `fullscreenElement`; `isActiveDualMode()` (Dual Shorts tak mencemari `/watch` & mati saat YT Instant); klik History tidak ganda; kontras speaker Medieval/Metaphor dibalik benar; `clearDelayQueue` saat seek; `yt-track-bridge` zh-Hant↔zh-Hans + prioritas `vssId`; `.itl-wuwa-speaker` masuk selector compact/Shorts; rate-limit pill naik saat toolbar hover.
+- **Round 3 (12 fix):** `channelProfile.cleanup()` reset `isChannelMuted`; unmute sinkron caption; mute hentikan delay queue + ambient glow; Shorts memprioritaskan reel aktif (channel/metadata/History `fixed`); preset share-code ITL2-P hydrate default + built-in preset reset `textGradient`; `typewriterEffect` lama otomatis off saat `animationLevel` bukan typewriter; `cue-stabilizer` tidak looping tanpa henti saat pause; drag capture di `handleElement` + rollback saat `pointercancel`; History minimize konsisten; background hanya probe 1 mirror bila semua cooldown + guard `request`; import glossary JSON beri toast; optgroup kosong disembunyikan; footer versi dinamis.
+- **Round 4 Bagian A (6 fix):** slider Font Size popup mereset override Theater/Fullscreen & ikut `shortsFontSize` bila tab Shorts; kontras `.gd-pack-pill.is-on` + border `.gd-auto-detect-bar`; `applySettings()` memanggil `channelProfile.syncForCurrentChannel(0,true)` setelah storage siap; `overlay.syncPlayerState()` dipanggil heartbeat saat Free-Floating (font Theater↔Normal); fallback `[Local]` Chrome kini pre-pass glossary (token ZXQ); metadata package/README.
+- Audit statis bersih: paritas `locales.js` 5 bahasa + `_locales`, semua `getElementById` popup valid, `DEFAULT_SETTINGS`↔`validateSettings` identik, brace CSS seimbang, tak ada konflik/duplikat glossary (satu catatan minor di 0.4).
+- Test regresi ada di `tests/v26-*.test.js` (deep-bugfixes, seamless-streaming, optimizations, accuracy-priority1/2/3, multilingual-react, polish) + `tests/glossary-guard.test.js`.
+
+### 0.3 Rencana tersisa
+- **Bagian B & Rilis `v2.6.0`:** Selesai penuh (tombol `▼ Latest`, tombol `📋` salin baris, pelestarian honorifik, audit & optimasi Batch 1–4, rilis GitHub `v2.6.0`).
+
+### 0.4 Catatan minor / utang kecil
+- Glossary WuWa: konflik `금주성`→`Jinzhou` vs `금주 성`→`Jinzhou City` sudah diselesaikan (`Jinzhou`).
+- `e2e.test.js` (puppeteer, `headless:false`) tidak ikut `npm test`; belum diperbarui untuk v2.6.
+- Item Snip OCR / `translation-quality.js` (bagian 8-10 arsip) **belum diverifikasi ulang** terhadap arah produk terbaru; konfirmasi dulu sebelum dilanjutkan.
+
+### 0.5 Aturan kerja & larangan ide berulang
+- Balasan Indonesia, ringkas; kode hemat; **jangan `npm test`/build/`git status|diff` otomatis**; Windows PowerShell; circuit breaker 2x gagal berturut-turut → stop & laporkan.
+- **JANGAN usulkan lagi:** terjemah Live Chat/Super Chat (sudah ada `TransChat`), toggle Basic/Advanced, Fullscreen Quick Controls/Command Strip, Click-a-Word Lookup, Snap Subtitle Frame, atau apa pun yang sudah ada di 0.2.
+- Jaga: SVG ID tema harus deterministik (`itl-wuwa-fade-left`, `itl-p5-bubble-path`); mock `classList` tes tak iterable → guard `Symbol.iterator`; mode Subtle memakai `.anim-level-subtle .anim-cue-in` (jangan ganti kelas).
+- Dokumen audit lengkap ada di folder artifact percakapan (`reaudit_final_v26.md`, `deep_bughunt_round3_v26.md`, `reaudit_round4_and_improvements.md`).
+
+---
+
 ## 1. Project Identity & Stack
 - **Name:** **ImmerseTL**
 - **Local Path:** `C:\PROJECT\Extensions\ImmerseTL`
@@ -14,7 +53,7 @@
 
 ---
 
-## 2. Current State (Ready for `v2.2.0` Release)
+## 2. (ARSIP v2.2.0) Current State — sudah usang, lihat Bagian 0
 - **Last Pushed Release:** `v2.1.0` (commit `d40cf72`, tag `v2.1.0`).
 - **Current Working Tree (Uncommitted `v2.2.0` work):**
   1. **Popup Modularization (Stage 1):** Extracted `popup/popup-core.js` (anti-flash accent, `normalizeUiAccent`, `updateRangeFill`, `createCustomSelectManager`) and `popup/popup-preview.js` (`replayAnimationPreview`, `initFeaturePreviewStage`) from `popup.js` with automatic Node `require()` fallback for unit tests.
@@ -59,7 +98,7 @@
 
 ---
 
-## 5. Immediate Next Steps (for New Conversation)
+## 5. (ARSIP) Immediate Next Steps v2.2.0 — sudah usang, lihat Bagian 0.3
 1. **Release `v2.2.0`** (when user requests):
    - Bump `2.1.0` → `2.2.0` in `manifest.json`, `package.json`, `popup.html`, `README.md`.
    - Run `npm test` (confirm 275/275 pass).

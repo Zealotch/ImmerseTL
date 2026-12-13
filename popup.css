@@ -1515,9 +1515,9 @@ button:active {
   cursor: pointer;
 }
 .gd-pack-pill.is-on {
-  background: var(--accent-soft, rgba(255, 51, 51, 0.22));
-  border-color: var(--accent-color, #ff3333);
-  color: #ffffff;
+  background: rgba(var(--accent-rgb), 0.28);
+  border-color: var(--accent);
+  color: var(--accent-soft);
 }
 
 .gd-add-row {
@@ -2470,3 +2470,19 @@ button:active {
 @font-face { font-family: 'ITL Cinzel'; src: url('assets/fonts/Cinzel.woff2') format('woff2'); font-weight: 700; font-display: swap; }
 @font-face { font-family: 'ITL Bangers'; src: url('assets/fonts/Bangers.woff2') format('woff2'); font-display: swap; }
 @font-face { font-family: 'ITL Fredoka'; src: url('assets/fonts/Fredoka.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+
+.gd-auto-badge {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.5);
+}
+
+.gd-auto-detect-bar {
+  cursor: default;
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+}

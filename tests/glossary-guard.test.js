@@ -104,4 +104,85 @@ test('Phase 1 Audit Fixes: Glossary Guard, Mirror Romaji Priority, Track Sync & 
     assert.strictEqual(invalidated, 1);
     assert.strictEqual(retranslated, 1);
   });
+
+  await t.test('RATELIMIT 1: background.js reports rateLimited=true on HTTP 429 & locales cover all 5 languages', async () => {
+    const bg = require('../background.js');
+    bg.resetMirrorCooldowns();
+    const origFetch = global.fetch;
+    global.fetch = async () => ({ status: 429, ok: false });
+    try {
+      const res = await bg.fetchWithMirrorFallback('テスト', 'en', false, 'ja');
+      assert.strictEqual(res.success, false);
+      assert.strictEqual(res.rateLimited, true);
+    } finally {
+      global.fetch = origFetch;
+      bg.resetMirrorCooldowns();
+    }
+
+    const locales = require('../locales.js');
+    for (const lang of locales.SUPPORTED_UI_LANGS) {
+      assert.ok(locales.UI_DICT[lang].rateLimitPill, `${lang}.rateLimitPill missing`);
+      assert.ok(locales.UI_DICT[lang].rateLimitSwitchBtn, `${lang}.rateLimitSwitchBtn missing`);
+    }
+  });
+
+  await t.test('MODULAR POPUP: popup-glossary, popup-channels, popup-presets export factories & load in popup.html', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const html = fs.readFileSync(path.join(__dirname, '../popup.html'), 'utf8');
+    for (const modFile of ['popup/popup-glossary.js', 'popup/popup-channels.js', 'popup/popup-presets.js']) {
+      assert.ok(html.includes(`<script src="${modFile}"></script>`), `${modFile} not loaded in popup.html`);
+    }
+    const g = require('../popup/popup-glossary.js');
+    const c = require('../popup/popup-channels.js');
+    const p = require('../popup/popup-presets.js');
+    assert.strictEqual(typeof g.initGlossary, 'function');
+    assert.strictEqual(typeof c.initChannelsAndBackup, 'function');
+    assert.strictEqual(typeof p.initPresets, 'function');
+  });
+
+  await t.test('YT INSTANT RESCUE: Post-pass fixes EN & ID literal YouTube Auto-Translate mistranslations', () => {
+    const enOut = common.applyGlossaryPostTranslate(
+      'The Vagrant used Resonance Release with Sound Skeleton on Black Coast and Coast Guard in Adversity Tower',
+      glossaries.BUILTIN_WUWA_GLOSSARY,
+      []
+    );
+    assert.strictEqual(
+      enOut,
+      'The Rover used Resonance Liberation with Echo on Black Shores and Shorekeeper in Tower of Adversity'
+    );
+
+    const idOut = common.applyGlossaryPostTranslate(
+      'Si Pengembara memakai Kerangka Suara di Pantai Gelap bersama Penjaga Pesisir di Menara Kesengsaraan',
+      glossaries.BUILTIN_WUWA_GLOSSARY,
+      []
+    );
+    assert.strictEqual(
+      idOut,
+      'Rover memakai Echo di Black Shores bersama Shorekeeper di Tower of Adversity'
+    );
+  });
+
+  await t.test('WUWA KR/JP FLEXIBLE ASR: Matches spaceless Korean, dotless Japanese, Constellation/Jué, Hsin/Jinhsi & pull slang', () => {
+    const wuwa = glossaries.BUILTIN_WUWA_GLOSSARY;
+
+    // 1. Spaceless Korean ASR matches spaced entries automatically (488 entries fixed!)
+    assert.strictEqual(common.applyGlossaryPostTranslate('수호신용의별자리와 용의별자리 그리고 공명체인과 검은해안', wuwa, []), 'Sentinel Jué와 Jué 그리고 Resonance Chain과 Black Shores');
+    assert.strictEqual(common.applyGlossaryPostTranslate('공명해방 쓰고 역경의탑이랑 명가의폐허 클리어', wuwa, []), 'Resonance Liberation 쓰고 Tower of Adversity이랑 Whimpering Wastes 클리어');
+
+    // 2. Dotless Japanese ASR matches middle-dot (・) entries automatically (53 entries fixed!)
+    assert.strictEqual(common.applyGlossaryPostTranslate('歳主角とカルロッタモンテリとリュークヘルセン', wuwa, []), 'Sentinel JuéとCarlotta MontelliとLuuk Herssen');
+    assert.strictEqual(common.applyGlossaryPostTranslate('歳主 角 こんし ちょうり さいしゅ', wuwa, []), 'Sentinel Jué Jinhsi Changli Sentinel');
+
+    // 3. Constellation / Hsin / KR pull slang rescues
+    assert.strictEqual(common.applyGlossaryPostTranslate('별자리 6돌', wuwa, []), 'S6');
+    assert.strictEqual(common.applyGlossaryPostTranslate('별자리와 6돌 명전 반천 확천', wuwa, []), 'Resonance Chain와 S6 S0R1 50/50 Pity Guaranteed Pity');
+    assert.strictEqual(common.applyGlossaryPostTranslate('Dragon Constellation and Hsin met Konstelasi Naga', wuwa, []), 'Jué and Jinhsi met Jué');
+
+    // 4. Jinhsi & Shorekeeper (on id) stay ZXQ-protected in Pre-Pass so Google NMT cannot mangle Jinhsi -> Hsin
+    const preId = common.applyGlossaryPreTranslate('금희가 파수인을 만났어', wuwa, { pass: 'pre', naturalNouns: true, targetLang: 'id' });
+    assert.ok(!preId.maskedText.includes('Jinhsi'), 'Jinhsi must use ZXQ token so NMT cannot corrupt to Hsin');
+    assert.ok(!preId.maskedText.includes('Shorekeeper'), 'Shorekeeper must use ZXQ token on Indonesian target');
+    assert.strictEqual(preId.tokens.length, 2);
+  });
 });

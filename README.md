@@ -6,21 +6,30 @@
 
 **Custom YouTube Subtitle Overlay — 100% Free, No API Keys, Works Everywhere on YouTube**
 
-[![Version](https://img.shields.io/badge/version-2.4.0-ff3333?style=for-the-badge)](https://github.com/Zealotch/ImmerseTL/releases)
+[![Version](https://img.shields.io/badge/version-2.6.0-ff3333?style=for-the-badge)](https://github.com/Zealotch/ImmerseTL/releases)
 [![Chrome MV3](https://img.shields.io/badge/Chrome-Manifest%20V3-1e1e24?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/Zealotch/ImmerseTL/releases)
 [![No API Key](https://img.shields.io/badge/100%25%20Free-No%20API%20Key-10b981?style=for-the-badge)](#)
 [![Languages](https://img.shields.io/badge/UI-EN%20%7C%20ID%20%7C%20JA%20%7C%20KO%20%7C%20ZH-3b82f6?style=for-the-badge)](#)
-[![Unit Tests](https://img.shields.io/badge/tests-296%20passing-22c55e?style=for-the-badge)](#development--testing)
+[![Unit Tests](https://img.shields.io/badge/tests-361%20passing-22c55e?style=for-the-badge)](#development--testing)
 
 A lightweight Chrome extension that replaces YouTube's default caption box with a customizable subtitle overlay. Built for watching VTuber streams, anime clips, RPG playthroughs, podcasts, and Shorts — with dual-language lines, custom glossaries, game-style themes, and instant translation.
 
-[What's New](#-whats-new-in-v22) • [Features](#-core-features) • [19 Themes](#-19-built-in-themes) • [Guides](#-how-to-use) • [Install](#-installation) • [FAQ](#-faq)
+[What's New](#whats-new-in-v26) • [Features](#-core-features) • [19 Themes](#-19-built-in-themes) • [Guides](#-how-to-use) • [Install](#-installation) • [FAQ](#-faq)
 
 </div>
 
 ---
 
-## What's New in v2.4
+## What's New in v2.6
+
+- **History Upgrades:** Floating `▼ Latest` pill when scrolled up, plus per-row `📋` Copy button (copies Dual Romaji + translation or Single/Raw text).
+- **Honorific Preservation:** Preserves Japanese & Korean honorifics (`-san`, `-chan`, `-kun`, `-sama`, `-senpai`, `-sensei`, `-nim`, `-ssi`, `さん`, `ちゃん`, `くん`, `様`, `先輩`, `先生`, `님`, `씨`, `선배`) across glossary/translation passes.
+- **5 Game Glossary Packs + Auto-Detect:** Accordion packs for **Wuthering Waves**, **Genshin Impact**, **Honkai: Star Rail**, **Zenless Zone Zero**, and **Arknights**, with automatic game pack detection and +260 EN/ID literal-rescue terms.
+- **YT Instant Sync & Rate-Limit Pill:** Auto-syncs YouTube CC tracks, self-heals stale tracks, rescues foreign-script leaks, and surfaces a quick "Switch to YT Instant" pill when rate-limited.
+- **Smart Max Visible Lines & Bilingual Pre-Segmenter:** `Auto / 2 / 3` line clamping, session source-language lock, 48 KR/JP stream slang normalizations, and Han CN vs JP script detection.
+- **Performance & Reliability Overhaul:** O(1) history row caching, compiled glossary regexes, parallel mixed-script rescue, rAF-coalesced observers, Shorts/Live/Fullscreen stability fixes, and modular `popup/` architecture.
+
+### v2.4
 
 - **Speed & Seamlessness Overhaul:** Adaptive cue timers by quality mode (`Fast` 90/260ms, `Balanced` 220/450ms, `Accurate` 350/650ms), skipped `&dt=rm` in Single mode, in-flight request deduplication, and rolling continuation enabled across all player modes.
 - **Mixed-Script Rescue:** Automatically detects and rescues untranslated CJK/Hangul fragments inside mixed-language react/livestream cues on both Standalone and Context translation paths.

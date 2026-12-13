@@ -874,5 +874,32 @@
   },
   "btnUnmuteChannel": {
     "message": "🔊 Unmute"
+  },
+  "lblSubMaxLines": {
+    "message": "Max Lines"
+  },
+  "maxLinesAuto": {
+    "message": "Auto (Unlimited)"
+  },
+  "maxLines2": {
+    "message": "2 Lines (Live Clamp)"
+  },
+  "maxLines3": {
+    "message": "3 Lines (Live Clamp)"
+  },
+  "lblAutoDetectPack": {
+    "message": "Auto-Detect Game Pack"
+  },
+  "btnHistoryLatest": {
+    "message": "Latest"
+  },
+  "tipHistoryLatest": {
+    "message": "Jump to latest subtitle"
+  },
+  "tipHistoryCopy": {
+    "message": "Copy line"
+  },
+  "tipHistoryCopied": {
+    "message": "Copied!"
   }
 }

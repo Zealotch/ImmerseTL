@@ -136,7 +136,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     return Boolean(
       ITL.settings &&
       ITL.settings.ambientGlowEnabled === true &&
-      ITL.settings.isSubtitleOverlayEnabled !== false
+      ITL.settings.isSubtitleOverlayEnabled !== false &&
+      !ITL.isChannelMuted
     );
   }
 
@@ -154,11 +155,37 @@ window.ImmerseTL = window.ImmerseTL || {};
     return true;
   }
 
+  function resolveActiveVideo() {
+    if (typeof document === 'undefined') return null;
+    if (typeof document.querySelector === 'function') {
+      const prioritySelectors = [
+        'ytd-reel-video-renderer[is-active] video',
+        '.html5-video-player.playing-mode video',
+        '#movie_player video'
+      ];
+      for (const sel of prioritySelectors) {
+        const cand = document.querySelector(sel);
+        if (cand && !cand.paused && !cand.ended && cand.readyState >= 2 && (cand.videoWidth || 0) > 0) {
+          return cand;
+        }
+      }
+    }
+    if (typeof document.querySelectorAll === 'function') {
+      const videos = document.querySelectorAll('video');
+      for (const v of videos) {
+        if (v && !v.paused && !v.ended && v.readyState >= 2 && (v.videoWidth || 0) > 0) {
+          return v;
+        }
+      }
+    }
+    return typeof document.querySelector === 'function' ? document.querySelector('video') : null;
+  }
+
   function sampleOnce() {
     if (!isAmbientEnabled() || securityBlocked) return null;
     if (typeof document === 'undefined' || document.hidden) return null;
 
-    const video = typeof document.querySelector === 'function' ? document.querySelector('video') : null;
+    const video = resolveActiveVideo();
     if (!video || video.paused || video.ended || video.readyState < 2) return null;
 
     const vw = video.videoWidth || 0;
@@ -179,6 +206,10 @@ window.ImmerseTL = window.ImmerseTL || {};
     } catch (e) {
       // Cross-origin or DRM-protected stream: disable silently for current video
       securityBlocked = true;
+      if (samplerIntervalId) {
+        clearInterval(samplerIntervalId);
+        samplerIntervalId = null;
+      }
       clearGlowStyle();
       return null;
     }
@@ -189,7 +220,8 @@ window.ImmerseTL = window.ImmerseTL || {};
       return null;
     }
 
-    if (rgbStr !== lastAppliedRgb) {
+    const needsApply = rgbStr !== lastAppliedRgb || (overlayEl.classList && !overlayEl.classList.contains('ambient-glow-active'));
+    if (needsApply) {
       lastAppliedRgb = rgbStr;
       if (overlayEl.style && typeof overlayEl.style.setProperty === 'function') {
         overlayEl.style.setProperty('--ambient-rgb', rgbStr);
@@ -212,6 +244,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         clearInterval(samplerIntervalId);
         samplerIntervalId = null;
       }
+      securityBlocked = false;
       clearGlowStyle();
     }
   }
