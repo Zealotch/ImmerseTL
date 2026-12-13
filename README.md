@@ -12,9 +12,9 @@
 [![Languages](https://img.shields.io/badge/UI-EN%20%7C%20ID%20%7C%20JA%20%7C%20KO%20%7C%20ZH-3b82f6?style=for-the-badge)](#)
 [![Unit Tests](https://img.shields.io/badge/tests-361%20passing-22c55e?style=for-the-badge)](#development--testing)
 
-A lightweight Chrome extension that replaces YouTube's default caption box with a customizable subtitle overlay. Built for watching VTuber streams, anime clips, RPG playthroughs, podcasts, and Shorts — with dual-language lines, custom glossaries, game-style themes, and instant translation.
+A fast, zero-bloat Chrome extension that replaces YouTube's default caption box with a customizable subtitle overlay. Built for everyday YouTube viewing — livestreams, podcasts, documentaries, tutorials, anime, films, and Shorts — with instant translation, dual-language lines, interactive transcripts, custom glossaries, and 19 visual themes.
 
-[What's New](#whats-new-in-v26) • [Features](#-core-features) • [19 Themes](#-19-built-in-themes) • [Guides](#-how-to-use) • [Install](#-installation) • [FAQ](#-faq)
+[What's New](#whats-new-in-v26) • [Everything ImmerseTL Offers](#everything-immersetl-offers) • [19 Themes](#19-built-in-themes) • [How to Use](#how-to-use) • [Install](#installation) • [Shortcuts](#shortcuts--controls) • [FAQ](#faq)
 
 </div>
 
@@ -22,95 +22,104 @@ A lightweight Chrome extension that replaces YouTube's default caption box with 
 
 ## What's New in v2.6
 
-- **History Upgrades:** Floating `▼ Latest` pill when scrolled up, plus per-row `📋` Copy button (copies Dual Romaji + translation or Single/Raw text).
-- **Honorific Preservation:** Preserves Japanese & Korean honorifics (`-san`, `-chan`, `-kun`, `-sama`, `-senpai`, `-sensei`, `-nim`, `-ssi`, `さん`, `ちゃん`, `くん`, `様`, `先輩`, `先生`, `님`, `씨`, `선배`) across glossary/translation passes.
-- **5 Game Glossary Packs + Auto-Detect:** Accordion packs for **Wuthering Waves**, **Genshin Impact**, **Honkai: Star Rail**, **Zenless Zone Zero**, and **Arknights**, with automatic game pack detection and +260 EN/ID literal-rescue terms.
-- **YT Instant Sync & Rate-Limit Pill:** Auto-syncs YouTube CC tracks, self-heals stale tracks, rescues foreign-script leaks, and surfaces a quick "Switch to YT Instant" pill when rate-limited.
-- **Smart Max Visible Lines & Bilingual Pre-Segmenter:** `Auto / 2 / 3` line clamping, session source-language lock, 48 KR/JP stream slang normalizations, and Han CN vs JP script detection.
-- **Performance & Reliability Overhaul:** O(1) history row caching, compiled glossary regexes, parallel mixed-script rescue, rAF-coalesced observers, Shorts/Live/Fullscreen stability fixes, and modular `popup/` architecture.
+- **History Panel Upgrades:** Floating **`▼ Latest`** pill appears when scrolled up from live captions to jump back down, plus a per-row **`📋` Copy** button (copies Dual Romaji + translation or Single/Raw text).
+- **Honorific Preservation:** Keeps Japanese & Korean honorifics (`-san`, `-chan`, `-kun`, `-sama`, `-senpai`, `-sensei`, `-nim`, `-ssi`, `さん`, `ちゃん`, `くん`, `様`, `先輩`, `先生`, `님`, `씨`, `선배`) intact across translation and glossary passes.
+- **YT Instant Sync & Rate-Limit Pill:** Automatically syncs YouTube CC tracks, self-heals stale tracks, rescues untranslated foreign-script leaks, and offers a 1-click **"Switch to YT Instant"** pill if translation is temporarily rate-limited.
+- **Smart Max Visible Lines & Bilingual Pre-Segmenter:** `Auto / 2 / 3` line clamping for fast livestreams, session source-language lock, Han CN vs JP script detection, and parallel mixed-language cue segmentation.
+- **Modular Glossaries & Auto-Detect Packs:** Searchable glossary drawer with optional auto-detected specialty packs (including 5 toggleable game lore packs) and +260 EN/ID literal-rescue terms.
+- **Performance & Reliability Overhaul:** O(1) history row caching, compiled glossary matchers, rAF-coalesced observers, Shorts/Live/Fullscreen stability fixes, and modular `popup/` architecture.
 
-### v2.4
-
-- **Speed & Seamlessness Overhaul:** Adaptive cue timers by quality mode (`Fast` 90/260ms, `Balanced` 220/450ms, `Accurate` 350/650ms), skipped `&dt=rm` in Single mode, in-flight request deduplication, and rolling continuation enabled across all player modes.
-- **Mixed-Script Rescue:** Automatically detects and rescues untranslated CJK/Hangul fragments inside mixed-language react/livestream cues on both Standalone and Context translation paths.
-- **Deep 500+ WuWa Glossary (CN/JP/KR) + Pack Toggle:** Expanded built-in Wuthering Waves lore, regions, bosses, and combat terms across Chinese, Japanese, and Korean with RegExp memoization and a live **Wuthering Waves Pack (`ON`/`OFF`)** toggle.
-- **Livestream & Long-Video Reliability:** Multi-window `.caption-window` support, detached/stale overlay self-heal, **Auto-Resume Refresh Timestamp**, `Alt + C` shortcut with anti double-toggle, KR/ID/ZH/EN audio-tag & settings-banner filtering, and **Muted Channels** list UI.
-
-### v2.3 — Translation Quality & Channel Controls
-
-- **Translation Quality Overhaul:** Choose **Balanced (Default)**, **Fast (Live)**, or **Accurate (VOD Context)** with 2-sentence context, ASR noise cleaning (`[Music]`, `♪`, filler stutters), **Context Script-Switch Guard** for multilingual react videos, and **Smart Fragment Smoothing**.
-- **Built-in Gaming/Gacha/WuWa Glossary:** 69 built-in JP/CN terms (`鳴潮`/`meichou` → `Wuthering Waves`, Resonator, Echo, Shorekeeper, etc.) inside a collapsible **Built-in** drawer, active in both Google Translate and **Match YouTube CC (Instant)**.
-- **Timing & Channel Controls:** **Min Display Hold Time** (`1.5s / 2.5s`), **Subtitle Display Delay** (`+0.25s / +0.5s / +1.0s`), and per-channel **Mute / Unmute** (`🚫 Mute`).
-- **Style & Polish:** 5 bundled OFL Game & Anime fonts (`PressStart2P`, `Orbitron`, `Cinzel`, `Bangers`, `Fredoka`), 5 new text gradients (`Emerald`, `Sunset`, `Amethyst`, `Aurora`, `Chrome`), **RPG Typewriter** animation, **Copy Debug Info** button, long dropdown scroll/keyboard nav, cold refresh recovery, and Fullscreen position reset fix.
-
-### v2.2 — Textures, Animations & Per-Mode Sizing
-
-- **Subtitle Textures:** Subtle box overlays — Grain, Scanline, Paper, or Grid.
-- **4 New Animations:** Drop-in, Zoom-fade, Type-snap, and Glow-reveal (16 animations total).
-- **Solid | ✨ Gradient switcher:** One unified control for Subtitle Text Color with 5 exclusive gradients.
-- **Font size per player mode:** Normal, Theater, Fullscreen, and Shorts remember their own size (Fullscreen defaults to +25%).
-- **Independent Fullscreen position:** Dragged position in Fullscreen is saved separately; **Reset Position** now resets it too.
-- **Fixes:** Text Gradient on the Invisible theme no longer turns dark with Outline & Shadow on.
-- **Under the hood:** Popup code split into `popup/` modules.
-
-### v2.1 — Style Pack
-- **4 New Themes:** JRPG 16-Bit, Holo-Pop (VTuber), Editorial (A24 Minimal), and Lo-Fi Chalkboard (19 themes total).
-- **UI Accent Colors**, **Layout & Shape** controls, **Dual hierarchy**, 3 kinetic animations, and a **Live Feature Preview**.
-
-### v2.0
-
-- **Works on every YouTube player:** Regular Watch videos, Fullscreen, Live Streams, **YouTube Shorts**, **Miniplayer**, and **Home/Search Inline Previews**.
-- **Separate Shorts controls:** Your font size (`px`), Single/Dual mode, drag position, and position lock in Shorts are saved separately from regular/Fullscreen videos.
-- **Typography Studio & Gradients:** Pick custom font families (or type any local font installed on your PC), tweak font weight & letter spacing, apply 5 text gradients (emojis stay full-color), and auto-color speaker names.
-- **3 New Themes:** Added **Visual Novel Classic**, **Sci-Fi Terminal**, and **Manga Speech Bubble** (15 themes total).
-- **Shareable Preset & Glossary Codes:** Share your exact subtitle style (`ITL2-P:...`) or glossary (`ITL2-G:...`) as a single copy-paste code.
-- **Offline/Rate-Limit Fallback:** If Google Translate temporarily rate-limits your connection, ImmerseTL automatically falls back to Chrome's built-in local `Translator` API (`[Local]`).
-- **Faster & Steadier Subtitles:** Quicker cue stabilization, `Match YouTube CC (Instant)` mode, and flicker-free handling for creator-uploaded manual subtitles.
+> Looking for earlier releases? See the full changelog on [GitHub Releases](https://github.com/Zealotch/ImmerseTL/releases).
 
 ---
 
-## Core Features
+## Everything ImmerseTL Offers
 
-| Feature | What it actually does |
+| Area | What You Get |
 | :--- | :--- |
-| **Dual Subtitles** | Shows two lines at once: Japanese Romaji or Original CC on top, and your translated language below. You can flip the order (**Translation on Top**) or blur the translation (**Blur-to-Reveal**) for listening practice. |
-| **YouTube Shorts & Preview Support** | Automatically adapts layout for vertical Shorts and small hover/miniplayer windows. Shorts keeps its own font size, drag position, Single/Dual toggle, and lock state. |
-| **Mini Hover Toolbar** | Hover over the subtitle right on the video to change font size (`A−` / `A+`), switch `Single ↔ Dual`, or lock/unlock position (`🔒`) without opening the popup. |
-| **Custom Glossary** | Fix character names or recurring mistranslations (e.g. `漂泊者` / `bleacher` → `Rover`). Add entries in 1 click (`+📖`) straight from Subtitle History, or import/export as JSON. |
-| **Typography & Styling** | Control font family, weight (`400–900`), letter spacing, text gradients, speaker name colors, plus dedicated outline & shadow sliders for the **Invisible** theme. |
-| **Per-Channel Auto Profile** | Pin a theme, language, and Dual mode to a specific YouTube channel (`📌 Pin`). Other channels automatically return to your default settings. |
-| **Subtitle History & Export** | Draggable transcript box with search, clickable `▶ MM:SS` timestamps to jump back to any line, and export to `.TXT`, `.SRT`, or `.JSON`. |
-| **Share Codes & Full Backup** | Share styles/glossaries with short codes (`ITL2-P:` / `ITL2-G:`), or back up all settings, presets, glossaries, and pinned channels into a single `.json` file. |
-| **5 UI Languages** | Switch the extension interface live between **English**, **Bahasa Indonesia**, **日本語**, **한국어**, and **简体中文**. |
+| **Translation Engine** | Free instant translation (no API keys), 3 quality modes (`Fast`, `Balanced`, `Accurate`), YouTube CC Instant mode, local Chrome fallback, multilingual & mixed-script rescue, and honorific preservation. |
+| **Reading Comfort** | Dual-language subtitles (`Auto` / `Romaji` / `Original CC`), **Translation on Top**, **Blur-to-Reveal**, Smart Max Visible Lines (`Auto / 2 / 3`), display hold/delay, and Ad-Break Auto-Shield. |
+| **Every YouTube Player** | Watch, Theater, Fullscreen, Live Streams, Shorts, Miniplayer & Inline Previews — with independent font size, drag position, lock (`🔒`), **Free-Floating Mode**, and a **Mini Hover Toolbar**. |
+| **Visual Studio** | **19 built-in themes**, 7 Quick Presets + unlimited Custom Presets, custom/local fonts + 5 bundled fonts, 10 text gradients, 4 box textures, 16 animations, Emotion styling, Manga SFX & Ambient Glow. |
+| **Glossaries** | 2-pass Custom Glossary, 1-click `+📖` capture from History, JSON import/export, plus optional Auto-Detect specialty packs. |
+| **Transcript History** | Draggable panel with instant search, clickable `▶ MM:SS` jump timestamps, floating `▼ Latest` button, per-row `📋` Copy, and `.TXT` / `.SRT` / `.JSON` export. |
+| **Controls & Portability** | Per-channel Auto Profile (`📌 Pin`), Muted Channels (`🚫 Mute`), shareable preset/glossary codes (`ITL2-P:` / `ITL2-G:`), full `.JSON` backup/restore, and 5 UI languages. |
+
+### 1. Smart Translation & Accuracy Engine
+- **100% Free, Zero API Keys:** Translates YouTube captions directly using Google Translate's public web endpoint with multi-mirror resilience.
+- **Automatic Fallbacks:** If Google Translate rate-limits your network, ImmerseTL seamlessly falls back to Chrome's built-in local `Translator` API (`[Local]`), surfaces a quick **"Switch to YT Instant"** pill, or displays the clean original caption (`[Original]`) so subtitles never freeze or go blank.
+- **Match YouTube CC (Instant):** Displays YouTube's caption track with zero translation delay — ideal when you only want custom styling, themes, or transcripts on captions already in your language — complete with automatic CC track syncing and self-healing.
+- **3 Translation Quality Modes:** Switch between **Fast (Live)** for minimal latency, **Balanced (Default)** for everyday viewing, or **Accurate (VOD Context)** with 2-sentence rolling context.
+- **Multilingual & Mixed-Script Intelligence:**
+  - **Bilingual Pre-Segmenter & Mixed-Script Rescue:** Detects and translates mixed JP+CN, KR+CN, or KR+JP cues cleanly without dropping half the sentence.
+  - **Session Source-Language Lock & Han CN/JP Detection:** Prevents random language misdetection mid-video.
+  - **ASR Noise & Audio-Tag Filtering:** Automatically cleans `[Music]`, `♪`, filler stutters, and YouTube settings banners across EN/JP/KR/ID/ZH.
+  - **Honorific Preservation & Stream Slang Normalization:** Keeps JP/KR honorifics intact and normalizes common conversational slang.
+
+### 2. Dual Subtitles & Reading Comfort
+- **Dual-Language Lines:** Show **Auto** (Romaji for Japanese, Original CC for other languages), **Romaji**, or **Original Caption (CC)** alongside your translated line.
+- **Flexible Layout:** Flip line order with **Translation on Top** or enable **Blur-to-Reveal** (translation stays blurred until hover) for active listening practice.
+- **Smart Max Visible Lines:** Cap live captions to `Auto`, `2`, or `3` lines so rapid speech never floods the screen.
+- **Timing & Sync Controls:** Fine-tune **Min Display Hold Time** (`1.5s / 2.5s`) and **Subtitle Display Delay** (`+0.25s / +0.5s / +1.0s`).
+- **Ad-Break Auto-Shield & Auto-Resume:** Automatically hides stale captions during YouTube ads and remembers your playback timestamp across page refreshes on long videos.
+
+### 3. Works Everywhere on YouTube (Per-Mode Memory)
+- **Full Player Coverage:** Works across **Watch**, **Theater**, **Fullscreen**, **Live Streams**, **YouTube Shorts**, **Miniplayer**, and **Home/Search Inline Previews**.
+- **Independent Sizing per Mode:** Normal, Theater, Fullscreen (defaults to `+25%`), and Shorts each remember their own font size.
+- **Independent Drag Position & Lock:** Drag subtitles anywhere inside the player — or anywhere on screen with **Free-Floating Mode**. Watch, Fullscreen, and Shorts keep separate saved positions and lock states (`🔒`).
+- **Mini Hover Toolbar:** Hover over the subtitle directly on the video to adjust font size (`A−` / `A+`), toggle `Single ↔ Dual`, or lock/unlock position without opening the popup.
+
+### 4. Visual Studio: 19 Themes, Typography & Effects
+- **19 Built-in Themes + 7 Quick Presets + Unlimited Custom Presets:** From clean minimalist glass and cinema styles to bold comic, terminal, chalkboard, and RPG dialogue frames.
+- **Typography Studio:** Pick from curated presets, **5 bundled OFL fonts** (`PressStart2P`, `Orbitron`, `Cinzel`, `Bangers`, `Fredoka`), or any local font installed on your PC; adjust font weight (`400–900`) and letter spacing.
+- **Solid | ✨ Gradient Text Colors:** Unified text color switcher with 10 built-in gradients (emojis stay full-color), auto-colored speaker names, and dedicated **Outline & Shadow** sliders on the **Invisible** theme.
+- **Textures & Kinetic Effects:** 4 subtle box textures (**Grain**, **Scanline**, **Paper**, **Grid**), **16 subtitle animations** (including RPG Typewriter), **Emotion-Aware Styling**, **Manga SFX**, **Dynamic Video Ambient Glow** synced to video colors, and automatic `prefers-reduced-motion` support.
+- **Live Preview & UI Accent Colors:** Preview themes, textures, and animations live inside the popup with customizable popup accent colors.
+
+### 5. Custom Glossary & Optional Built-in Packs
+- **2-Pass Custom Glossary:** Runs both before and after translation so names, technical jargon, brand terms, and recurring mistranslations always come out right.
+- **1-Click Glossary Capture:** Add any word or phrase straight from Subtitle History with `+📖`, or manage, search, import, and export entries in the Glossary Drawer.
+- **Optional Built-in Specialty Packs:** Includes toggleable packs (with **Auto-Detect** so they only activate on matching videos) for Wuthering Waves, Genshin Impact, Honkai: Star Rail, Zenless Zone Zero, and Arknights.
+
+### 6. Interactive Subtitle History & Transcript Export
+- **Draggable Transcript Panel:** Review live and past lines in a floating, minimizable panel without leaving the video.
+- **Fast Navigation & Copy:** Instant keyword search, clickable **`▶ MM:SS`** timestamps to jump straight to any line, floating **`▼ Latest`** button when scrolled up, and per-row **`📋` Copy** button (Dual or Single/Raw).
+- **Multi-Format Export:** Export full transcripts to **`.TXT`**, **`.SRT`**, or **`.JSON`** in one click.
+
+### 7. Per-Channel Automation, Portability & Localization
+- **Per-Channel Auto Profile (`📌 Pin`):** Pin a specific theme, target language, and Dual mode to any YouTube channel; other channels automatically revert to your defaults.
+- **Muted Channels (`🚫 Mute`):** Silence custom subtitles on specific channels and manage your muted list anytime.
+- **Share Codes & Full Backup:** Share styles (`ITL2-P:...`) or glossaries (`ITL2-G:...`) as copy-paste codes, or back up and restore all settings, presets, glossaries, and pinned channels in one `.json` file.
+- **5 UI Languages & Diagnostics:** Switch the interface live between **English**, **Bahasa Indonesia**, **日本語**, **한국어**, and **简体中文**, plus 1-click **Copy Debug Info** for troubleshooting.
 
 ---
 
 ## 19 Built-in Themes
 
 <details>
-<summary><strong>Click to see all 19 themes & presets</strong></summary>
+<summary><strong>Click to see all 19 built-in themes</strong></summary>
 
 | Theme | Style |
 | :--- | :--- |
 | **Standard (Glass)** | Clean dark frosted box with adjustable opacity and blur |
 | **Invisible** | No box background — includes dedicated **Text Outline & Shadow** controls (thickness, color, opacity, blur, X/Y offset, strength) |
+| **Cinema** | Classic widescreen movie subtitle look |
+| **Editorial (A24 Minimal)** | Clean, refined minimalist typography |
+| **Neon Glow** | Cyberpunk glow synced to your text color |
+| **Retro VHS** | Analog monospace TV style |
+| **Sci-Fi Terminal** | Monospace HUD frame with subtle terminal glow |
+| **Lo-Fi Chalkboard** | Warm chalk-on-board classroom aesthetic |
+| **Sakura** | Soft translucent pink frame |
+| **Nature** | Calm dark-green frosted panel |
+| **Gaming HUD** | Tactical blue-accented frame |
 | **Comic Heist (Persona 5)** | Bold skewed red/black comic frame with 3D shadow |
 | **Wuthering Waves** | Minimalist sharp dividers with diamond accents |
 | **Metaphor: ReFantazio** | Angled RPG dialogue box with a separate speaker nameplate |
 | **Fantasy Scroll (Medieval)** | Parchment box with ornate corners and automatic dark text |
-| **Visual Novel Classic** *(v2.0)* | Classic JRPG/VN text box with speaker tab |
-| **Sci-Fi Terminal** *(v2.0)* | Monospace HUD frame with subtle terminal glow |
-| **Manga Speech Bubble** *(v2.0)* | Halftone comic bubble with dark ink text |
-| **Cinema** | Classic movie subtitle look |
-| **Neon Glow** | Cyberpunk glow synced to your text color |
-| **Retro VHS** | Analog monospace TV style |
-| **Gaming HUD** | Tactical blue-accented frame |
-| **Sakura** | Soft translucent pink frame |
-| **Nature** | Calm dark-green frosted panel |
-| **JRPG 16-Bit** *(v2.1)* | Pixel-style retro RPG dialogue box |
-| **Holo-Pop (VTuber)** *(v2.1)* | Bright holographic pop frame with Dark/Light preview |
-| **Editorial (A24 Minimal)** *(v2.1)* | Clean, minimal cinematic text |
-| **Lo-Fi Chalkboard** *(v2.1)* | Chalk-on-board classroom look |
+| **Visual Novel Classic** | Classic narrative text box with speaker tab |
+| **Manga Speech Bubble** | Halftone comic bubble with dark ink text |
+| **JRPG 16-Bit** | Pixel-style retro RPG dialogue box |
+| **Holo-Pop (VTuber)** | Bright holographic pop frame with Dark/Light preview |
 
 Also includes **7 one-click Quick Presets** plus unlimited **Custom Presets** you can save and share.
 
@@ -132,7 +141,7 @@ Also includes **7 one-click Quick Presets** plus unlimited **Custom Presets** yo
    - **Translation on Top:** Puts the translated line above the reference line.
    - **Blur-to-Reveal:** Blurs the translation until you hover over it.
 
-> **Tip:** Make sure YouTube's own CC menu is set to the video's original language (not YouTube Auto-translate to the same target language), otherwise both lines would be identical and collapse to 1 line.
+> **Tip:** Keep YouTube's native CC menu on the video's original language (not YouTube Auto-translate to the same target language) so Dual Mode has two distinct lines to display.
 
 </details>
 
@@ -141,32 +150,44 @@ Also includes **7 one-click Quick Presets** plus unlimited **Custom Presets** yo
 
 - Hover over the subtitle inside any YouTube Short to show the compact toolbar.
 - Adjust **`A−` / `A+`**, toggle **`Single ↔ Dual`**, drag the subtitle where you want it, and click **`🔒`** to lock it.
-- None of those changes will overwrite your regular Watch or Fullscreen subtitle size, position, or lock state.
+- Shorts settings never overwrite your regular Watch, Theater, or Fullscreen size, position, or lock state.
 
 </details>
 
 <details>
-<summary><strong>3. Fixing Mistranslated Names (Custom Glossary)</strong></summary>
+<summary><strong>3. Fixing Mistranslated Names & Terms (Custom Glossary)</strong></summary>
 
-ImmerseTL runs a 2-pass glossary (before and after translation) so character names and terms stay consistent:
-- **Fast way:** Turn on **Subtitle History**, hover a line (or highlight a word), and click **`+📖`**.
-- **Full manager:** Open Popup → **General** → **Manage** next to Custom Glossary to search, edit, delete, or share/export.
+ImmerseTL runs a 2-pass glossary (before and after translation) so names, jargon, and terms stay consistent:
+- **Fast way:** Turn on **Subtitle History**, hover any line (or highlight a word), and click **`+📖`**.
+- **Full manager:** Open Popup → **General** → **Manage** next to Custom Glossary to search, edit, delete, toggle optional built-in packs, or share/export.
 
 </details>
 
 <details>
-<summary><strong>4. Sharing Your Style or Glossary (Share Codes)</strong></summary>
+<summary><strong>4. Subtitle History, Copy & Export</strong></summary>
+
+- Toggle **Subtitle History** from the popup to open the floating transcript box.
+- Click any **`▶ MM:SS`** badge to jump back to that exact moment in the video.
+- Click **`📋`** on any row to copy that line (copies both lines in Dual Mode).
+- When scrolled up reading earlier lines, click **`▼ Latest`** to snap back to live captions.
+- Export the full transcript anytime as **`.TXT`**, **`.SRT`**, or **`.JSON`**.
+
+</details>
+
+<details>
+<summary><strong>5. Sharing Your Style or Glossary (Share Codes)</strong></summary>
 
 - **Share a style:** Go to **Theme** tab → click **Share** next to Quick Presets to copy an `ITL2-P:...` code.
 - **Share a glossary:** Open **Custom Glossary** → click **Share** to copy an `ITL2-G:...` code.
-- **Import either one:** Click **Import Code** and paste the code — ImmerseTL auto-detects whether it's a preset or a glossary.
+- **Import either one:** Click **Import Code** and paste — ImmerseTL auto-detects whether it's a preset or a glossary.
 
 </details>
 
 <details>
-<summary><strong>5. Pinning Settings per Channel & Full Backup</strong></summary>
+<summary><strong>6. Pinning Settings, Muting Channels & Full Backup</strong></summary>
 
-- **Channel Auto Profile:** Open a video from a channel → **General** tab → click **`📌 Pin`**. Next time you watch that channel, your pinned style and language load automatically.
+- **Channel Auto Profile:** Open a video from any channel → **General** tab → click **`📌 Pin`**. Next time you visit that channel, your pinned style and language load automatically.
+- **Mute Channel:** Click **`🚫 Mute`** to keep ImmerseTL inactive on a specific channel (manage muted channels from the popup anytime).
 - **Full Backup:** Go to **System** tab → **Export Backup** to save everything into one `.json` file, or **Import Backup** to restore on another browser.
 
 </details>
@@ -177,12 +198,12 @@ ImmerseTL runs a 2-pass glossary (before and after translation) so character nam
 
 Install directly in Chrome, Edge, or Brave in under a minute:
 
-1. Download **`ImmerseTL-v2.2.0.zip`** from the [**Releases**](https://github.com/Zealotch/ImmerseTL/releases) page.
+1. Download **`ImmerseTL-v2.6.0.zip`** from the [**Releases**](https://github.com/Zealotch/ImmerseTL/releases) page.
 2. Unzip it into a permanent folder (for example `Documents/ImmerseTL`).
 3. Open `chrome://extensions/` in your browser.
 4. Turn on **Developer mode** (top-right switch).
-5. Click **Load unpacked** and pick the extracted folder.
-6. Pin **ImmerseTL**, open any YouTube video with **CC** turned on, and you're set.
+5. Click **Load unpacked** and select the extracted folder.
+6. Pin **ImmerseTL**, open any YouTube video with **CC** turned on, and you're ready to go.
 
 ---
 
@@ -190,10 +211,10 @@ Install directly in Chrome, Edge, or Brave in under a minute:
 
 | Action | How |
 | :--- | :--- |
-| **Switch Custom ↔ Original YouTube CC** | `Alt + S` *(change anytime in `chrome://extensions/shortcuts`)* |
+| **Switch Custom ↔ Original YouTube CC** | `Alt + C` *(customize anytime in `chrome://extensions/shortcuts`)* |
 | **Quick Resize / Single↔Dual / Lock** | Hover over the subtitle to open the **Mini Hover Toolbar** |
 | **Move Subtitles** | Drag & drop inside the video (or anywhere on screen with **Free-Floating Mode**) |
-| **Jump to a Line** | Click any `▶ MM:SS` timestamp in **Subtitle History** |
+| **Jump to / Copy a Line** | Click `▶ MM:SS` to seek or `📋` to copy inside **Subtitle History** |
 
 ---
 
@@ -202,21 +223,21 @@ Install directly in Chrome, Edge, or Brave in under a minute:
 <details>
 <summary><strong>Why does a video with no CC button not show subtitles?</strong></summary>
 
-ImmerseTL reads YouTube's caption track without paid speech-to-text AI servers. If a video or livestream has no CC track enabled by YouTube/the creator, there is no text source to translate.
+ImmerseTL reads YouTube's caption track locally without paid speech-to-text AI servers. If a video or livestream has no CC track enabled by YouTube or the creator, there is no text source to translate.
 
 </details>
 
 <details>
 <summary><strong>What is "Match YouTube CC (Instant)"?</strong></summary>
 
-Selecting **Match YouTube CC (Instant)** in Target Language (or turning on **Bypass Google**) displays YouTube's caption text immediately with zero translation delay — great if you only want custom styling/themes on captions that are already in your language.
+Selecting **Match YouTube CC (Instant)** in Target Language (or enabling **Bypass Google**) displays YouTube's caption text immediately with zero translation delay — great if you only want custom themes, typography, or transcript tools on captions already in your language.
 
 </details>
 
 <details>
 <summary><strong>Why did a subtitle show a `[Local]` or `[Original]` badge?</strong></summary>
 
-If Google Translate temporarily rate-limits requests, ImmerseTL first tries Chrome's built-in local `Translator` API (`[Local]`). If that isn't available for the language pair, it cleanly shows the original caption (`[Original]`) instead of freezing or going blank.
+If Google Translate temporarily rate-limits requests, ImmerseTL first tries Chrome's built-in local `Translator` API (`[Local]`) and offers a 1-click **"Switch to YT Instant"** pill. If local translation isn't available for that language pair, it cleanly displays the original caption (`[Original]`) instead of freezing or going blank.
 
 </details>
 
@@ -224,11 +245,11 @@ If Google Translate temporarily rate-limits requests, ImmerseTL first tries Chro
 
 ## Development & Testing
 
-Zero-bundler Chrome Manifest V3 extension with an automated Node.js unit test suite (**242 tests**):
+Zero-bundler Chrome Manifest V3 extension (vanilla JS/CSS/HTML) with an automated Node.js unit test suite (**361 tests**):
 
 ```bash
 # Run all unit tests (Node.js 18+)
 npm test
 ```
 
-> **Privacy & Limits:** ImmerseTL runs locally in your browser and only sends caption text to Google Translate's public web endpoint (`translate.googleapis.com`) when translation is enabled. No accounts, no tracking, no paid API keys.
+> **Privacy & Limits:** ImmerseTL runs 100% locally in your browser and only sends caption text to Google Translate's public web endpoint (`translate.googleapis.com`) when translation is enabled. No accounts, no analytics, no tracking, and no paid API keys.

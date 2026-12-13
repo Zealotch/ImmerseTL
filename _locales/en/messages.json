@@ -3,7 +3,7 @@
     "message": "ImmerseTL"
   },
   "extDesc": {
-    "message": "Custom YouTube subtitle overlay with instant translation, Dual Mode, 19 themes, and built-in gaming/gacha glossaries."
+    "message": "Custom YouTube subtitle overlay with instant translation, Dual Mode, 19 themes, and custom glossaries for Watch, Live & Shorts."
   },
   "cmdToggleSubtitle": {
     "message": "Toggle Subtitle Visibility"
