@@ -16,6 +16,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
 
   /* Default settings variables */
@@ -1279,7 +1280,7 @@
 /* =========================================
    DYNAMIC VIDEO AMBIENT GLOW SYSTEM
    ========================================= */
-#yt-smart-translate-overlay.ambient-glow-active .yt-smart-translate-text:not(.theme-invisible):not(.theme-comicHeist):not(.theme-metaphor):not(.theme-medieval):not(.theme-wuwa) {
+#yt-smart-translate-overlay.ambient-glow-active .yt-smart-translate-text:not(.theme-invisible):not(.theme-comicHeist):not(.theme-metaphor):not(.theme-medieval):not(.theme-wuwa):not(.theme-vnClassic):not(.theme-scifiTerminal):not(.theme-mangaBubble) {
   border-color: rgba(var(--ambient-rgb, 255, 255, 255), 0.55) !important;
   box-shadow:
     0 4px 28px rgba(0, 0, 0, 0.55),
@@ -1291,6 +1292,9 @@
 #yt-smart-translate-overlay.ambient-glow-active .yt-smart-translate-text.theme-comicHeist,
 #yt-smart-translate-overlay.ambient-glow-active .yt-smart-translate-text.theme-metaphor,
 #yt-smart-translate-overlay.ambient-glow-active .yt-smart-translate-text.theme-medieval,
+#yt-smart-translate-overlay.ambient-glow-active .yt-smart-translate-text.theme-vnClassic,
+#yt-smart-translate-overlay.ambient-glow-active .yt-smart-translate-text.theme-scifiTerminal,
+#yt-smart-translate-overlay.ambient-glow-active .yt-smart-translate-text.theme-mangaBubble,
 #yt-smart-translate-overlay.ambient-glow-active .yt-smart-translate-text.theme-invisible {
   filter: drop-shadow(0 0 14px rgba(var(--ambient-rgb, 255, 255, 255), 0.75))
           drop-shadow(0 0 28px rgba(var(--ambient-rgb, 255, 255, 255), 0.4));
@@ -1312,6 +1316,14 @@
   margin-bottom: 3px;
 }
 
+.yt-history-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.yt-history-copy-btn,
 .yt-history-glossary-btn {
   opacity: 0;
   padding: 1px 6px;
@@ -1322,18 +1334,62 @@
   font-size: 10px;
   font-weight: 700;
   cursor: pointer;
-  transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
+  transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
+.yt-history-line:hover .yt-history-copy-btn,
+.yt-history-copy-btn:focus-visible,
+.yt-history-copy-btn.copied,
 .yt-history-line:hover .yt-history-glossary-btn,
 .yt-history-glossary-btn:focus-visible {
   opacity: 1;
+}
+
+.yt-history-copy-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+}
+
+.yt-history-copy-btn.copied {
+  background: rgba(34, 197, 94, 0.25);
+  border-color: rgba(74, 222, 128, 0.65);
+  color: #bbf7d0;
 }
 
 .yt-history-glossary-btn:hover {
   background: rgba(255, 51, 51, 0.25);
   border-color: rgba(255, 85, 85, 0.65);
   color: #ffffff;
+}
+
+.yt-history-latest-btn {
+  position: absolute;
+  bottom: 10px;
+  right: 12px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 85, 85, 0.55);
+  background: rgba(20, 20, 28, 0.92);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.yt-history-latest-btn:hover {
+  background: rgba(255, 51, 51, 0.88);
+  transform: translateY(-1px);
+}
+
+#yt-smart-translate-history.minimized .yt-history-latest-btn {
+  display: none !important;
 }
 
 .yt-history-glossary-form {
@@ -1995,23 +2051,25 @@
   display: none !important;
 }
 
-#yt-smart-translate-overlay.itl-compact-player .itl-p5-box,
+#yt-smart-translate-overlay.itl-compact-player .itl-p5-dialog,
 #yt-smart-translate-overlay.itl-compact-player .itl-metaphor-box,
 #yt-smart-translate-overlay.itl-compact-player .itl-medieval-box,
 #yt-smart-translate-overlay.itl-compact-player .itl-vn-box,
 #yt-smart-translate-overlay.itl-compact-player .itl-scifi-box,
 #yt-smart-translate-overlay.itl-compact-player .itl-manga-bubble,
-#yt-smart-translate-overlay.itl-compact-player .itl-wuwa-box {
+#yt-smart-translate-overlay.itl-compact-player .itl-wuwa-container {
   padding: 5px 10px !important;
   border-width: 1.5px !important;
 }
 
-#yt-smart-translate-overlay.itl-compact-player .itl-p5-speaker,
+#yt-smart-translate-overlay.itl-compact-player .itl-p5-content,
 #yt-smart-translate-overlay.itl-compact-player .itl-metaphor-speaker,
 #yt-smart-translate-overlay.itl-compact-player .itl-medieval-speaker,
 #yt-smart-translate-overlay.itl-compact-player .itl-vn-speaker,
 #yt-smart-translate-overlay.itl-compact-player .itl-scifi-speaker,
-#yt-smart-translate-overlay.itl-compact-player .itl-manga-speaker {
+#yt-smart-translate-overlay.itl-compact-player .itl-manga-speaker,
+#yt-smart-translate-overlay.itl-compact-player .itl-wuwa-content,
+#yt-smart-translate-overlay.itl-compact-player .itl-wuwa-speaker {
   font-size: 0.65em !important;
   padding: 1px 6px !important;
   margin-bottom: 2px !important;
@@ -2042,30 +2100,37 @@
 #yt-smart-translate-overlay.itl-shorts-mode .itl-mini-toolbar {
   padding: 2px 6px;
   gap: 3px;
-  transform: scale(0.88);
+  transform: translateX(-50%) translateY(4px) scale(0.88);
+}
+
+#yt-smart-translate-overlay.itl-shorts-mode:hover .itl-mini-toolbar,
+#yt-smart-translate-overlay.itl-shorts-mode .itl-mini-toolbar:hover {
+  transform: translateX(-50%) translateY(0) scale(0.88);
 }
 
 #yt-smart-translate-overlay.itl-shorts-mode #itl-manga-sfx-layer {
   display: none !important;
 }
 
-#yt-smart-translate-overlay.itl-shorts-mode .itl-p5-box,
+#yt-smart-translate-overlay.itl-shorts-mode .itl-p5-dialog,
 #yt-smart-translate-overlay.itl-shorts-mode .itl-metaphor-box,
 #yt-smart-translate-overlay.itl-shorts-mode .itl-medieval-box,
 #yt-smart-translate-overlay.itl-shorts-mode .itl-vn-box,
 #yt-smart-translate-overlay.itl-shorts-mode .itl-scifi-box,
 #yt-smart-translate-overlay.itl-shorts-mode .itl-manga-bubble,
-#yt-smart-translate-overlay.itl-shorts-mode .itl-wuwa-box {
+#yt-smart-translate-overlay.itl-shorts-mode .itl-wuwa-container {
   padding: 7px 12px !important;
   border-width: 2px !important;
 }
 
-#yt-smart-translate-overlay.itl-shorts-mode .itl-p5-speaker,
+#yt-smart-translate-overlay.itl-shorts-mode .itl-p5-content,
 #yt-smart-translate-overlay.itl-shorts-mode .itl-metaphor-speaker,
 #yt-smart-translate-overlay.itl-shorts-mode .itl-medieval-speaker,
 #yt-smart-translate-overlay.itl-shorts-mode .itl-vn-speaker,
 #yt-smart-translate-overlay.itl-shorts-mode .itl-scifi-speaker,
-#yt-smart-translate-overlay.itl-shorts-mode .itl-manga-speaker {
+#yt-smart-translate-overlay.itl-shorts-mode .itl-manga-speaker,
+#yt-smart-translate-overlay.itl-shorts-mode .itl-wuwa-content,
+#yt-smart-translate-overlay.itl-shorts-mode .itl-wuwa-speaker {
   font-size: 0.68em !important;
   padding: 2px 7px !important;
   margin-bottom: 3px !important;
@@ -2390,4 +2455,110 @@
   src: url('chrome-extension://__MSG_@@extension_id__/assets/fonts/Fredoka.woff2') format('woff2');
   font-weight: 600;
   font-display: swap;
+}
+
+/* Subtle non-intrusive Rate-Limit Pill */
+@keyframes itl-pill-in {
+  from { opacity: 0; transform: translate(-50%, 4px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.itl-rate-limit-pill {
+  position: absolute !important;
+  bottom: calc(100% + 8px) !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  animation: itl-pill-in 0.18s ease-out both;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 4px 10px !important;
+  border-radius: 999px !important;
+  background: rgba(18, 18, 22, 0.88) !important;
+  border: 1px solid rgba(251, 191, 36, 0.45) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  color: #fde68a !important;
+  font-family: system-ui, -apple-system, sans-serif !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  pointer-events: auto !important;
+  z-index: 2147483646 !important;
+  transition: bottom 0.16s ease !important;
+}
+
+#yt-smart-translate-overlay.itl-has-caption:has(.itl-mini-toolbar:not(.toolbar-below)):hover .itl-rate-limit-pill,
+#yt-smart-translate-overlay.itl-has-caption:has(.itl-mini-toolbar:not(.toolbar-below)):focus-within .itl-rate-limit-pill {
+  bottom: calc(100% + 40px) !important;
+}
+
+.itl-rate-limit-pill .itl-rl-switch {
+  background: rgba(251, 191, 36, 0.2) !important;
+  color: #fef3c7 !important;
+  border: 1px solid rgba(251, 191, 36, 0.5) !important;
+  border-radius: 999px !important;
+  padding: 2px 8px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  transition: background 0.15s ease !important;
+}
+
+.itl-rate-limit-pill .itl-rl-switch:hover {
+  background: rgba(251, 191, 36, 0.35) !important;
+}
+
+.itl-rate-limit-pill .itl-rl-dismiss {
+  background: transparent !important;
+  border: none !important;
+  color: rgba(255, 255, 255, 0.65) !important;
+  font-size: 11px !important;
+  cursor: pointer !important;
+  padding: 0 2px !important;
+  line-height: 1 !important;
+}
+
+.itl-rate-limit-pill .itl-rl-dismiss:hover {
+  color: #ffffff !important;
+}
+
+/* Smart Max Visible Lines visual safety guard (block flow preserves inline highlight/emoji/word-pop spans;
+   text-wrap: normal prevents text-wrap: balance from breaking 2-line captions early into 3 short lines) */
+.itl-clamp-2 .yt-smart-translate-text,
+.itl-clamp-3 .yt-smart-translate-text,
+.itl-clamp-2 .yt-single-translation,
+.itl-clamp-2 .yt-dual-translation,
+.itl-clamp-2 .yt-dual-romaji,
+.itl-clamp-3 .yt-single-translation,
+.itl-clamp-3 .yt-dual-translation,
+.itl-clamp-3 .yt-dual-romaji {
+  text-wrap: normal !important;
+}
+
+.itl-clamp-2 .yt-single-translation,
+.itl-clamp-2 .yt-dual-translation,
+.itl-clamp-2 .yt-dual-romaji {
+  display: block !important;
+  max-height: 3.1em !important;
+  overflow: hidden !important;
+}
+
+.itl-clamp-3 .yt-single-translation,
+.itl-clamp-3 .yt-dual-translation,
+.itl-clamp-3 .yt-dual-romaji {
+  display: block !important;
+  max-height: 4.55em !important;
+  overflow: hidden !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #yt-smart-translate-overlay,
+  .yt-smart-translate-text,
+  .itl-rate-limit-pill {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -1,0 +1,247 @@
+// popup/popup-presets.js - Built-in & Custom Presets + Share Code Import/Export
+
+(function () {
+  const root = (typeof window !== 'undefined') ? window : globalThis;
+  root.ImmerseTL_Popup = root.ImmerseTL_Popup || {};
+
+  function initPresets(deps) {
+    const {
+      commonApi,
+      PRESETS,
+      PRESET_ICONS,
+      tr,
+      showToast,
+      showCustomModal,
+      notifyActiveTab,
+      captureCurrentSettings,
+      applySettingsToUI,
+      refreshCustomSelects,
+      onImportGlossaryEntries,
+      elements = {}
+    } = deps || {};
+
+    const {
+      presetDropdown,
+      myPresetsGroup,
+      savePresetBtn,
+      sharePresetBtn,
+      importShareCodeBtn,
+      renamePresetBtn,
+      deletePresetBtn
+    } = elements;
+
+    let customPresets = {};
+
+    function populateCustomPresetsUI() {
+      if (!myPresetsGroup) return;
+      myPresetsGroup.innerHTML = '';
+      for (const [key, preset] of Object.entries(customPresets)) {
+        const option = document.createElement('option');
+        option.value = key;
+        option.textContent = `${preset.icon || '⭐'} ${preset.name}`;
+        myPresetsGroup.appendChild(option);
+      }
+      if (typeof refreshCustomSelects === 'function') {
+        refreshCustomSelects();
+      }
+    }
+
+    function updatePresetUI(presetKey) {
+      const nextKey = presetKey || 'custom';
+      let valueChanged = false;
+      if (presetDropdown) {
+        valueChanged = presetDropdown.value !== nextKey;
+        presetDropdown.value = nextKey;
+      }
+      if (deletePresetBtn && renamePresetBtn) {
+        if (presetKey && presetKey !== 'custom' && customPresets[presetKey]) {
+          deletePresetBtn.style.display = 'inline-flex';
+          renamePresetBtn.style.display = 'inline-flex';
+        } else {
+          deletePresetBtn.style.display = 'none';
+          renamePresetBtn.style.display = 'none';
+        }
+      }
+      if (valueChanged && typeof refreshCustomSelects === 'function') {
+        refreshCustomSelects();
+      }
+    }
+
+    function markAsCustomPreset() {
+      updatePresetUI('custom');
+      chrome.storage.local.set({ activePreset: 'custom' });
+      notifyActiveTab({ activePreset: 'custom' });
+    }
+
+    function applyPreset(presetKey) {
+      let preset = (PRESETS && PRESETS[presetKey]) ? PRESETS[presetKey] : null;
+      if (!preset && customPresets && customPresets[presetKey]) {
+        preset = customPresets[presetKey];
+      }
+      if (!preset) return;
+
+      const s = Object.assign({ textGradient: 'none' }, preset.settings);
+      delete s.fontSize;
+
+      if (typeof applySettingsToUI === 'function') {
+        applySettingsToUI(s);
+      }
+      updatePresetUI(presetKey);
+
+      const batchPayload = Object.assign({}, s, { activePreset: presetKey });
+      chrome.storage.local.set(batchPayload, () => {
+        notifyActiveTab(batchPayload, true);
+      });
+    }
+
+    if (presetDropdown) {
+      presetDropdown.addEventListener('change', (e) => {
+        const presetKey = e.target.value;
+        if (presetKey !== 'custom') {
+          applyPreset(presetKey);
+        }
+      });
+    }
+
+    if (savePresetBtn) {
+      savePresetBtn.addEventListener('click', () => {
+        showCustomModal({
+          type: 'prompt',
+          message: tr('promptPresetName') || 'Enter a name for the new preset:'
+        }, (name) => {
+          if (!name || !name.trim()) return;
+          const key = 'custom_' + Date.now();
+          const icons = Array.isArray(PRESET_ICONS) && PRESET_ICONS.length > 0 ? PRESET_ICONS : ['⭐'];
+          const randomIcon = icons[Math.floor(Math.random() * icons.length)];
+          const settings = typeof captureCurrentSettings === 'function' ? captureCurrentSettings(true) : {};
+          customPresets[key] = { key, name: name.trim(), icon: randomIcon, settings };
+          chrome.storage.local.set({ customPresets }, () => {
+            populateCustomPresetsUI();
+            applyPreset(key);
+          });
+        });
+      });
+    }
+
+    if (sharePresetBtn) {
+      sharePresetBtn.addEventListener('click', () => {
+        if (!commonApi || typeof commonApi.encodeShareCode !== 'function') return;
+        const presetKey = presetDropdown ? presetDropdown.value : 'custom';
+        const existing = customPresets[presetKey] || (PRESETS && PRESETS[presetKey]);
+        const payload = existing
+          ? { name: existing.name || presetKey, icon: existing.icon || '✨', settings: existing.settings || {} }
+          : {
+              name: 'Shared Style',
+              icon: '✨',
+              settings: typeof captureCurrentSettings === 'function' ? captureCurrentSettings(false) : {}
+            };
+        const code = commonApi.encodeShareCode('preset', payload);
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(code).catch(() => {});
+        }
+        showToast('✓ ' + (tr('msgCodeCopied') || 'Share code copied!'));
+      });
+    }
+
+    if (importShareCodeBtn) {
+      importShareCodeBtn.addEventListener('click', () => {
+        showCustomModal({
+          type: 'prompt',
+          message: tr('promptImportCode') || 'Paste an ImmerseTL Share Code (ITL2-P:... or ITL2-G:...):'
+        }, (rawCode) => {
+          if (!rawCode || !rawCode.trim() || !commonApi || typeof commonApi.decodeShareCode !== 'function') return;
+          const decoded = commonApi.decodeShareCode(rawCode);
+          if (!decoded.ok) {
+            showCustomModal({ type: 'alert', message: tr('msgCodeInvalid') || 'Invalid ImmerseTL share code.' }, () => {});
+            return;
+          }
+          if (decoded.kind === 'preset') {
+            const key = 'custom_' + Date.now();
+            const baseStyleDefaults = {};
+            const defs = (commonApi && commonApi.DEFAULT_SETTINGS) ? commonApi.DEFAULT_SETTINGS : {};
+            const presetStyleKeys = [
+              'subtitleTheme', 'fontColor', 'textGradient', 'bgOpacity', 'bgBlur',
+              'translateMode', 'dualTopTrack', 'dualSwapOrder', 'dualBlurTranslation', 'dualRefScale', 'dualRefColor',
+              'animationLevel', 'fontFamily', 'customFontName', 'fontWeight', 'letterSpacing',
+              'speakerColorEnabled', 'subtitleAlign', 'subtitleMaxWidth', 'subtitleMaxLines',
+              'subtitleRadius', 'subtitleTexture'
+            ];
+            presetStyleKeys.forEach((k) => { if (defs[k] !== undefined) baseStyleDefaults[k] = defs[k]; });
+            const mergedSettings = Object.assign(baseStyleDefaults, decoded.settings || {});
+            customPresets[key] = { key, name: decoded.name, icon: decoded.icon, settings: mergedSettings };
+            chrome.storage.local.set({ customPresets }, () => {
+              populateCustomPresetsUI();
+              applyPreset(key);
+              showToast('✓ ' + (tr('msgPresetCodeImported') || 'Preset imported & applied!'));
+            });
+          } else if (decoded.kind === 'glossary') {
+            if (typeof onImportGlossaryEntries === 'function') {
+              onImportGlossaryEntries(decoded.entries);
+            }
+            showToast('✓ ' + (tr('msgGlossaryCodeImported') || 'Glossary merged from code!'));
+          }
+        });
+      });
+    }
+
+    if (renamePresetBtn) {
+      renamePresetBtn.addEventListener('click', () => {
+        const key = presetDropdown ? presetDropdown.value : '';
+        if (key && customPresets[key]) {
+          showCustomModal({
+            type: 'prompt',
+            message: tr('promptRenamePreset') || 'Rename this preset:',
+            defaultValue: customPresets[key].name
+          }, (newName) => {
+            if (newName && newName.trim()) {
+              customPresets[key].name = newName.trim();
+              chrome.storage.local.set({ customPresets }, () => {
+                populateCustomPresetsUI();
+                updatePresetUI(key);
+              });
+            }
+          });
+        }
+      });
+    }
+
+    if (deletePresetBtn) {
+      deletePresetBtn.addEventListener('click', () => {
+        const key = presetDropdown ? presetDropdown.value : '';
+        if (key && customPresets[key]) {
+          showCustomModal({
+            type: 'confirm',
+            message: tr('confirmDeletePreset', { name: customPresets[key].name }) || `Delete preset "${customPresets[key].name}"?`
+          }, (confirmed) => {
+            if (confirmed) {
+              delete customPresets[key];
+              chrome.storage.local.set({ customPresets }, () => {
+                populateCustomPresetsUI();
+                markAsCustomPreset();
+              });
+            }
+          });
+        }
+      });
+    }
+
+    function setCustomPresets(next) {
+      customPresets = (next && typeof next === 'object') ? Object.assign({}, next) : {};
+      populateCustomPresetsUI();
+    }
+
+    return {
+      populateCustomPresetsUI,
+      updatePresetUI,
+      markAsCustomPreset,
+      applyPreset,
+      setCustomPresets,
+      getCustomPresets: () => Object.assign({}, customPresets)
+    };
+  }
+
+  root.ImmerseTL_Popup.initPresets = initPresets;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { initPresets };
+  }
+})();

@@ -4,8 +4,21 @@
 if (typeof require === 'function') {
   try {
     const rootRef = (typeof window !== 'undefined') ? window : globalThis;
-    if (!rootRef.ImmerseTL_Popup || !rootRef.ImmerseTL_Popup.core) require('./popup/popup-core.js');
-    if (!rootRef.ImmerseTL_Popup || !rootRef.ImmerseTL_Popup.preview) require('./popup/popup-preview.js');
+    rootRef.ImmerseTL_Popup = rootRef.ImmerseTL_Popup || {};
+    if (!rootRef.ImmerseTL_Popup.core) require('./popup/popup-core.js');
+    if (!rootRef.ImmerseTL_Popup.preview) require('./popup/popup-preview.js');
+    if (!rootRef.ImmerseTL_Popup.initGlossary) {
+      const m = require('./popup/popup-glossary.js');
+      if (m && m.initGlossary) rootRef.ImmerseTL_Popup.initGlossary = m.initGlossary;
+    }
+    if (!rootRef.ImmerseTL_Popup.initChannelsAndBackup) {
+      const m = require('./popup/popup-channels.js');
+      if (m && m.initChannelsAndBackup) rootRef.ImmerseTL_Popup.initChannelsAndBackup = m.initChannelsAndBackup;
+    }
+    if (!rootRef.ImmerseTL_Popup.initPresets) {
+      const m = require('./popup/popup-presets.js');
+      if (m && m.initPresets) rootRef.ImmerseTL_Popup.initPresets = m.initPresets;
+    }
   } catch (e) {}
 }
 
@@ -93,6 +106,17 @@ document.addEventListener('DOMContentLoaded', () => {
   applyUiLanguage('en');
   initCustomSelects();
 
+  // Keep footer version dynamically synced with manifest.json
+  try {
+    const footerEl = document.querySelector('.popup-footer');
+    const manifestVer = (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getManifest === 'function')
+      ? chrome.runtime.getManifest().version
+      : '';
+    if (footerEl && manifestVer) {
+      footerEl.textContent = `ImmerseTL v${manifestVer}`;
+    }
+  } catch (e) {}
+
   const PRESETS = (typeof window !== 'undefined' && window.ImmerseTL_Common) ? window.ImmerseTL_Common.PRESETS : {};
 
   // Quick Presets Elements
@@ -103,7 +127,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const importShareCodeBtn = document.getElementById('importShareCodeBtn');
   const renamePresetBtn = document.getElementById('renamePresetBtn');
   const deletePresetBtn = document.getElementById('deletePresetBtn');
-  let customPresets = {};
 
   const PRESET_ICONS = ['🔥', '✨', '💎', '🚀', '🔮', '🧩', '⚡', '🌙', '🌊', '🎨', '🌟', '❄️'];
 
@@ -141,6 +164,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const subtitleAlignGroup = document.getElementById('subtitleAlignGroup');
   const subtitleMaxWidthSlider = document.getElementById('subtitleMaxWidth');
   const subtitleMaxWidthVal = document.getElementById('subtitleMaxWidthVal');
+  const subtitleMaxLinesSelect = document.getElementById('subtitleMaxLines');
   const subtitleRadiusSelect = document.getElementById('subtitleRadius');
   const subtitleTextureSelect = document.getElementById('subtitleTexture');
   const minHoldTimeSelect = document.getElementById('minHoldTime');
@@ -179,22 +203,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const glossaryExportBtn = document.getElementById('glossaryExportBtn');
   const glossaryImportBtn = document.getElementById('glossaryImportBtn');
   const glossaryImportFile = document.getElementById('glossaryImportFile');
-  let customGlossaryList = [];
-  let isBuiltinGlossaryOpen = false;
-  const openGlossaryPacks = {};
-  let wuwaGlossaryEnabled = true;
-  let genshinGlossaryEnabled = false;
-  let hsrGlossaryEnabled = false;
-  let zzzGlossaryEnabled = false;
-  let arknightsGlossaryEnabled = false;
-  function syncGlossaryPackVars(src) {
-    if (!src || typeof src !== 'object') return;
-    if (src.wuwaGlossaryEnabled !== undefined) wuwaGlossaryEnabled = src.wuwaGlossaryEnabled !== false;
-    if (src.genshinGlossaryEnabled !== undefined) genshinGlossaryEnabled = src.genshinGlossaryEnabled !== false;
-    if (src.hsrGlossaryEnabled !== undefined) hsrGlossaryEnabled = src.hsrGlossaryEnabled !== false;
-    if (src.zzzGlossaryEnabled !== undefined) zzzGlossaryEnabled = src.zzzGlossaryEnabled !== false;
-    if (src.arknightsGlossaryEnabled !== undefined) arknightsGlossaryEnabled = src.arknightsGlossaryEnabled !== false;
-  }
 
   // Per-Channel Auto Profile & Full Backup Elements
   const toggleChannelListBtn = document.getElementById('toggleChannelListBtn');
@@ -220,9 +228,6 @@ document.addEventListener('DOMContentLoaded', () => {
       toastTimerId = null;
     }, 1800);
   }
-  let channelProfilesMap = {};
-  let disabledChannelsList = [];
-  let activeChannelInfo = null;
 
   function refreshDualOptionsUI() {
     if (!dualOptionsGroup || !dualOptionsGroup.classList) return;
@@ -512,69 +517,69 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Helper: Populate custom presets in dropdown
-  function populateCustomPresetsUI() {
-    if (!myPresetsGroup) return;
-    myPresetsGroup.innerHTML = '';
-    for (const [key, preset] of Object.entries(customPresets)) {
-      const option = document.createElement('option');
-      option.value = key;
-      option.textContent = `${preset.icon || '⭐'} ${preset.name}`;
-      myPresetsGroup.appendChild(option);
+  function capturePresetSettings(includeSaveExtras) {
+    const out = {
+      subtitleTheme: subtitleThemeSelect ? subtitleThemeSelect.value : 'default',
+      fontColor: (fontColorSelect && fontColorSelect.value === 'custom' && customColorPicker)
+        ? customColorPicker.value
+        : (fontColorSelect ? fontColorSelect.value : '#ffffff'),
+      bgOpacity: bgOpacitySlider ? parseInt(bgOpacitySlider.value, 10) : 60,
+      bgBlur: bgBlurSlider ? parseInt(bgBlurSlider.value, 10) : 8,
+      translateMode: translateModeSelect ? translateModeSelect.value : 'default',
+      dualTopTrack: dualTopTrackSelect ? dualTopTrackSelect.value : 'auto',
+      dualSwapOrder: dualSwapOrderCheckbox ? dualSwapOrderCheckbox.checked : false,
+      dualBlurTranslation: dualBlurTranslationCheckbox ? dualBlurTranslationCheckbox.checked : false,
+      dualRefScale: dualRefScaleSlider ? parseInt(dualRefScaleSlider.value, 10) : 82,
+      dualRefColor: dualRefColorSelect ? dualRefColorSelect.value : 'auto',
+      animationLevel: animationLevelSelect ? animationLevelSelect.value : 'full',
+      fontFamily: fontFamilySelect ? fontFamilySelect.value : 'default',
+      customFontName: customFontNameInput ? customFontNameInput.value.trim() : '',
+      fontWeight: fontWeightSlider ? parseInt(fontWeightSlider.value, 10) : 600,
+      letterSpacing: letterSpacingSlider ? parseFloat(letterSpacingSlider.value) : 0,
+      textGradient: textGradientSelect ? textGradientSelect.value : 'none',
+      speakerColorEnabled: speakerColorEnabledCheckbox ? speakerColorEnabledCheckbox.checked : true,
+      subtitleAlign: currentSubtitleAlign,
+      subtitleMaxWidth: subtitleMaxWidthSlider ? parseInt(subtitleMaxWidthSlider.value, 10) : 80,
+      subtitleMaxLines: subtitleMaxLinesSelect ? subtitleMaxLinesSelect.value : 'auto',
+      subtitleRadius: subtitleRadiusSelect ? subtitleRadiusSelect.value : 'theme',
+      subtitleTexture: subtitleTextureSelect ? subtitleTextureSelect.value : 'none'
+    };
+    if (subtitleThemeSelect && subtitleThemeSelect.value === 'invisible') {
+      Object.assign(out, pickInvisibleFx(currentInvisibleFx()));
     }
+    if (includeSaveExtras) {
+      out.minHoldTime = minHoldTimeSelect ? minHoldTimeSelect.value : 'off';
+      out.translationQuality = translationQualitySelect ? translationQualitySelect.value : 'balanced';
+      out.subtitleDelayMs = subtitleDelayMsSelect ? subtitleDelayMsSelect.value : '0';
+      out.isSubtitleOverlayEnabled = enableSubtitleCheckbox ? enableSubtitleCheckbox.checked : true;
+    }
+    return out;
   }
 
-  // Helper: Update Preset UI Active State
-  function updatePresetUI(presetKey) {
-    if (presetDropdown) {
-      presetDropdown.value = presetKey || 'custom';
+  function applyPresetSettingsToUI(s) {
+    if (s.bgOpacity !== undefined) {
+      if (bgOpacitySlider) { bgOpacitySlider.value = s.bgOpacity; updateRangeFill(bgOpacitySlider); }
+      if (bgOpacityInput) bgOpacityInput.value = s.bgOpacity;
     }
-    if (deletePresetBtn && renamePresetBtn) {
-      if (presetKey && presetKey !== 'custom' && customPresets[presetKey]) {
-        deletePresetBtn.style.display = 'inline-flex';
-        renamePresetBtn.style.display = 'inline-flex';
-      } else {
-        deletePresetBtn.style.display = 'none';
-        renamePresetBtn.style.display = 'none';
+    if (s.bgBlur !== undefined) {
+      if (bgBlurSlider) { bgBlurSlider.value = s.bgBlur; updateRangeFill(bgBlurSlider); }
+      if (bgBlurInput) bgBlurInput.value = s.bgBlur;
+    }
+    if (subtitleThemeSelect && s.subtitleTheme !== undefined) subtitleThemeSelect.value = s.subtitleTheme;
+    setColorState(s.fontColor, s.textGradient || 'none');
+    if (s.isSubtitleOverlayEnabled !== undefined) {
+      if (enableSubtitleCheckbox) enableSubtitleCheckbox.checked = s.isSubtitleOverlayEnabled;
+      updatePausedBannerUI(s.isSubtitleOverlayEnabled);
+    }
+    if (s.useNativeTranslation !== undefined) {
+      if (useNativeTranslationCheckbox) useNativeTranslationCheckbox.checked = s.useNativeTranslation === true;
+      if (s.useNativeTranslation === false && targetLangSelect && targetLangSelect.value === 'match-yt') {
+        chrome.storage.local.get({ targetLang: 'id' }, (res) => {
+          targetLangSelect.value = (res && res.targetLang && res.targetLang !== 'match-yt') ? res.targetLang : 'id';
+          refreshAllCustomSelects();
+        });
       }
     }
-  }
-
-  // Flag user manual changes as 'custom' preset
-  function markAsCustomPreset() {
-    updatePresetUI('custom');
-    chrome.storage.local.set({ activePreset: 'custom' });
-    notifyActiveTab({ activePreset: 'custom' });
-  }
-
-  // Apply full preset batch in 1 single payload
-  function applyPreset(presetKey) {
-    let preset = (PRESETS && PRESETS[presetKey]) ? PRESETS[presetKey] : null;
-    if (!preset && customPresets && customPresets[presetKey]) {
-      preset = customPresets[presetKey];
-    }
-    if (!preset) return;
-    
-    // Copy settings so we can safely remove fontSize
-    const s = Object.assign({}, preset.settings);
-    
-    // User requested font size to be preserved across theme/preset changes
-    delete s.fontSize;
-
-    // 1. Update UI controls simultaneously without triggering manual change hooks
-    if (bgOpacitySlider) { bgOpacitySlider.value = s.bgOpacity; updateRangeFill(bgOpacitySlider); }
-    if (bgOpacityInput) bgOpacityInput.value = s.bgOpacity;
-
-    if (bgBlurSlider) { bgBlurSlider.value = s.bgBlur; updateRangeFill(bgBlurSlider); }
-    if (bgBlurInput) bgBlurInput.value = s.bgBlur;
-
-    if (subtitleThemeSelect) subtitleThemeSelect.value = s.subtitleTheme;
-    setColorState(s.fontColor, s.textGradient || 'none');
-
-    if (enableSubtitleCheckbox) enableSubtitleCheckbox.checked = s.isSubtitleOverlayEnabled;
-    if (useNativeTranslationCheckbox && s.useNativeTranslation !== undefined) {
-      useNativeTranslationCheckbox.checked = s.useNativeTranslation === true;
-    }
-
     const translateModeEl = document.getElementById('translate-mode');
     if (translateModeEl && s.translateMode !== undefined) translateModeEl.value = s.translateMode;
     if (dualTopTrackSelect && s.dualTopTrack !== undefined) dualTopTrackSelect.value = s.dualTopTrack;
@@ -605,26 +610,144 @@ document.addEventListener('DOMContentLoaded', () => {
       updateRangeFill(subtitleMaxWidthSlider);
       if (subtitleMaxWidthVal) subtitleMaxWidthVal.textContent = `${s.subtitleMaxWidth}%`;
     }
+    if (subtitleMaxLinesSelect && s.subtitleMaxLines !== undefined) subtitleMaxLinesSelect.value = String(s.subtitleMaxLines);
     if (subtitleRadiusSelect && s.subtitleRadius !== undefined) subtitleRadiusSelect.value = s.subtitleRadius;
     if (subtitleTextureSelect && s.subtitleTexture !== undefined) subtitleTextureSelect.value = s.subtitleTexture;
     if (minHoldTimeSelect && s.minHoldTime !== undefined) minHoldTimeSelect.value = s.minHoldTime;
     if (translationQualitySelect && s.translationQuality !== undefined) translationQualitySelect.value = s.translationQuality;
     if (subtitleDelayMsSelect && s.subtitleDelayMs !== undefined) subtitleDelayMsSelect.value = String(s.subtitleDelayMs);
     refreshAllCustomSelects();
-
-    // Presets saved from the Invisible theme carry their Outline & Shadow; built-in presets keep the user's current FX
     Object.assign(invisibleFx, pickInvisibleFx(s));
-
     updateThemePreview(s.subtitleTheme, s.fontColor);
-    updatePresetUI(presetKey);
-
-    // 2. Atomically save entire preset payload to storage
-    const batchPayload = Object.assign({}, s, { activePreset: presetKey });
-    chrome.storage.local.set(batchPayload, () => {
-      // 3. Atomically notify tab in 1 message
-      notifyActiveTab(batchPayload, true);
-    });
   }
+
+  const glossaryCtl = (typeof popupModules.initGlossary === 'function')
+    ? popupModules.initGlossary({
+        commonApi,
+        tr,
+        showToast,
+        notifyActiveTab,
+        elements: {
+          glossaryEnabledCheckbox,
+          openGlossaryBtn,
+          glossaryCountBadge,
+          glossaryDrawer,
+          glossaryBackBtn,
+          glossarySourceInput,
+          glossaryTargetInput,
+          glossaryAddBtn,
+          glossarySearchInput,
+          glossaryListEl,
+          glossaryShareBtn,
+          glossaryExportBtn,
+          glossaryImportBtn,
+          glossaryImportFile
+        }
+      })
+    : { syncFromStorage: () => {}, renderGlossaryDrawer: () => {}, mergeImportedEntries: () => {}, setAutoDetectedPacks: () => {}, getCustomList: () => [], getPackFlags: () => ({}) };
+
+  const presetsCtl = (typeof popupModules.initPresets === 'function')
+    ? popupModules.initPresets({
+        commonApi,
+        PRESETS,
+        PRESET_ICONS,
+        tr,
+        showToast,
+        showCustomModal,
+        notifyActiveTab,
+        captureCurrentSettings: capturePresetSettings,
+        applySettingsToUI: applyPresetSettingsToUI,
+        refreshCustomSelects: refreshAllCustomSelects,
+        onImportGlossaryEntries: (entries) => glossaryCtl.mergeImportedEntries(entries),
+        elements: {
+          presetDropdown,
+          myPresetsGroup,
+          savePresetBtn,
+          sharePresetBtn,
+          importShareCodeBtn,
+          renamePresetBtn,
+          deletePresetBtn
+        }
+      })
+    : {
+        populateCustomPresetsUI: () => {},
+        updatePresetUI: () => {},
+        markAsCustomPreset: () => {
+          chrome.storage.local.set({ activePreset: 'custom' });
+          notifyActiveTab({ activePreset: 'custom' });
+        },
+        applyPreset: () => {},
+        setCustomPresets: () => {},
+        getCustomPresets: () => ({})
+      };
+
+  const channelsCtl = (typeof popupModules.initChannelsAndBackup === 'function')
+    ? popupModules.initChannelsAndBackup({
+        commonApi,
+        tr,
+        showToast,
+        showCustomModal,
+        notifyActiveTab,
+        getChannelSnapshot: () => ({
+          subtitleTheme: subtitleThemeSelect ? subtitleThemeSelect.value : 'default',
+          translateMode: translateModeSelect ? translateModeSelect.value : 'default',
+          dualTopTrack: dualTopTrackSelect ? dualTopTrackSelect.value : 'auto',
+          dualSwapOrder: dualSwapOrderCheckbox ? dualSwapOrderCheckbox.checked : false,
+          dualBlurTranslation: dualBlurTranslationCheckbox ? dualBlurTranslationCheckbox.checked : false,
+          dualRefScale: dualRefScaleSlider ? parseInt(dualRefScaleSlider.value, 10) : 82,
+          dualRefColor: dualRefColorSelect ? dualRefColorSelect.value : 'auto',
+          subtitleAlign: currentSubtitleAlign,
+          subtitleMaxWidth: subtitleMaxWidthSlider ? parseInt(subtitleMaxWidthSlider.value, 10) : 80,
+          subtitleMaxLines: subtitleMaxLinesSelect ? subtitleMaxLinesSelect.value : 'auto',
+          subtitleRadius: subtitleRadiusSelect ? subtitleRadiusSelect.value : 'theme',
+          subtitleTexture: subtitleTextureSelect ? subtitleTextureSelect.value : 'none',
+          minHoldTime: minHoldTimeSelect ? minHoldTimeSelect.value : 'off',
+          translationQuality: translationQualitySelect ? translationQualitySelect.value : 'balanced',
+          subtitleDelayMs: subtitleDelayMsSelect ? subtitleDelayMsSelect.value : '0',
+          targetLang: (targetLangSelect && targetLangSelect.value && targetLangSelect.value !== 'match-yt')
+            ? targetLangSelect.value
+            : lastStoredTargetLang,
+          useNativeTranslation: useNativeTranslationCheckbox ? useNativeTranslationCheckbox.checked : false,
+          fontColor: (fontColorSelect && fontColorSelect.value === 'custom' && customColorPicker)
+            ? customColorPicker.value
+            : (fontColorSelect ? fontColorSelect.value : '#ffffff'),
+          bgOpacity: bgOpacitySlider ? parseInt(bgOpacitySlider.value, 10) : 60,
+          bgBlur: bgBlurSlider ? parseInt(bgBlurSlider.value, 10) : 8,
+          glossaryEnabled: glossaryEnabledCheckbox ? glossaryEnabledCheckbox.checked : true,
+          ...(glossaryCtl && typeof glossaryCtl.getPackFlags === 'function' ? glossaryCtl.getPackFlags() : {})
+        }),
+        onAutoDetectedPacks: (packs) => {
+          if (glossaryCtl && typeof glossaryCtl.setAutoDetectedPacks === 'function') {
+            glossaryCtl.setAutoDetectedPacks(packs);
+          }
+        },
+        onBackupRestored: (restored) => {
+          presetsCtl.setCustomPresets(restored.customPresets || {});
+          chrome.storage.local.set(restored, () => {
+            syncPopupControls(restored);
+            notifyActiveTab(restored, true);
+            showToast(tr('msgBackupImported') || '✓ Backup restored!');
+          });
+        },
+        elements: {
+          toggleChannelListBtn,
+          channelCountBadge,
+          activeChannelLabel,
+          pinChannelBtn,
+          unpinChannelBtn,
+          muteChannelBtn,
+          channelPinnedList,
+          exportBackupBtn,
+          importBackupBtn,
+          backupImportFile
+        }
+      })
+    : { syncFromStorage: () => {}, renderChannelProfileUI: () => {}, queryActiveYouTubeChannel: () => {}, getChannelProfiles: () => ({}), getDisabledChannels: () => [] };
+
+  function populateCustomPresetsUI() { presetsCtl.populateCustomPresetsUI(); }
+  function updatePresetUI(presetKey) { presetsCtl.updatePresetUI(presetKey); }
+  function markAsCustomPreset() { presetsCtl.markAsCustomPreset(); }
+  function applyPreset(presetKey) { presetsCtl.applyPreset(presetKey); }
 
   function normalizeUiAccent(accent) {
     return typeof popupCore.normalizeUiAccent === 'function' ? popupCore.normalizeUiAccent(accent) : (accent || 'red');
@@ -701,6 +824,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const maxW = items.subtitleMaxWidth !== undefined ? items.subtitleMaxWidth : 80;
     if (subtitleMaxWidthSlider) { subtitleMaxWidthSlider.value = maxW; updateRangeFill(subtitleMaxWidthSlider); }
     if (subtitleMaxWidthVal) subtitleMaxWidthVal.textContent = `${maxW}%`;
+    if (subtitleMaxLinesSelect) subtitleMaxLinesSelect.value = String(items.subtitleMaxLines || 'auto');
     if (subtitleRadiusSelect) subtitleRadiusSelect.value = items.subtitleRadius || 'theme';
     if (subtitleTextureSelect) subtitleTextureSelect.value = items.subtitleTexture || 'none';
     if (minHoldTimeSelect) minHoldTimeSelect.value = items.minHoldTime || 'off';
@@ -722,12 +846,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (dualRefScaleVal) dualRefScaleVal.textContent = `${refScale}%`;
     if (dualRefColorSelect) dualRefColorSelect.value = items.dualRefColor || 'auto';
     if (glossaryEnabledCheckbox) glossaryEnabledCheckbox.checked = items.glossaryEnabled !== false;
-    customGlossaryList = Array.isArray(items.customGlossary) ? items.customGlossary.slice() : [];
-    channelProfilesMap = (items.channelProfiles && typeof items.channelProfiles === 'object') ? Object.assign({}, items.channelProfiles) : {};
-    disabledChannelsList = Array.isArray(items.disabledChannels) ? items.disabledChannels.slice() : [];
-    syncGlossaryPackVars(items);
-    renderGlossaryDrawer();
-    renderChannelProfileUI();
+    glossaryCtl.syncFromStorage(items);
+    channelsCtl.syncFromStorage(items);
     refreshDualOptionsUI();
     setColorState(items.fontColor, items.textGradient || 'none');
 
@@ -753,20 +873,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Load initial settings
   chrome.storage.local.get(window.ImmerseTL_Common.DEFAULT_SETTINGS, (items) => {
-    customPresets = items.customPresets || {};
-    populateCustomPresetsUI();
+    presetsCtl.setCustomPresets(items.customPresets || {});
     syncPopupControls(items);
   });
-
-  // Attach event listeners for preset logic
-  if (presetDropdown) {
-    presetDropdown.addEventListener('change', (e) => {
-      const presetKey = e.target.value;
-      if (presetKey !== 'custom') {
-        applyPreset(presetKey);
-      }
-    });
-  }
 
   if (emotionDetectionCheckbox) {
     emotionDetectionCheckbox.addEventListener('change', (e) => {
@@ -790,9 +899,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const modalInput = document.getElementById('modalInput');
   const modalBtnCancel = document.getElementById('modalBtnCancel');
   const modalBtnConfirm = document.getElementById('modalBtnConfirm');
+  let lastStoredTargetLang = 'id';
+  let activeModalCleanup = null;
   
   function showCustomModal(options, callback) {
+    if (typeof activeModalCleanup === 'function') {
+      activeModalCleanup();
+      activeModalCleanup = null;
+    }
     modalMessage.textContent = options.message;
+    if (modalBtnCancel) {
+      modalBtnCancel.style.display = (options.type === 'alert') ? 'none' : '';
+    }
     
     if (options.type === 'prompt') {
       modalInput.style.display = 'block';
@@ -810,13 +928,16 @@ document.addEventListener('DOMContentLoaded', () => {
     
     // Cleanup listeners
     const cleanup = () => {
+      activeModalCleanup = null;
       modalOverlay.classList.remove('show');
+      if (modalBtnCancel) modalBtnCancel.style.display = '';
       modalBtnConfirm.removeEventListener('click', onConfirm);
       modalBtnCancel.removeEventListener('click', onCancel);
       if (typeof document.removeEventListener === 'function') {
         document.removeEventListener('keydown', onKeyDown);
       }
     };
+    activeModalCleanup = cleanup;
     
     const onConfirm = () => {
       cleanup();
@@ -851,191 +972,36 @@ document.addEventListener('DOMContentLoaded', () => {
     document.addEventListener('keydown', onKeyDown);
   }
 
-  if (savePresetBtn) {
-    savePresetBtn.addEventListener('click', () => {
-      showCustomModal({
-        type: 'prompt',
-        message: tr('promptPresetName') || 'Enter a name for the new preset:'
-      }, (name) => {
-        if (!name || !name.trim()) return;
-        
-        const key = 'custom_' + Date.now();
-        const randomIcon = PRESET_ICONS[Math.floor(Math.random() * PRESET_ICONS.length)];
-        const newPreset = {
-          key: key,
-          name: name.trim(),
-          icon: randomIcon,
-          settings: {
-            subtitleTheme: subtitleThemeSelect.value,
-            fontColor: fontColorSelect.value === 'custom' ? customColorPicker.value : fontColorSelect.value,
-            bgOpacity: parseInt(bgOpacitySlider.value, 10),
-            bgBlur: parseInt(bgBlurSlider.value, 10),
-            translateMode: translateModeSelect ? translateModeSelect.value : 'default',
-            dualTopTrack: dualTopTrackSelect ? dualTopTrackSelect.value : 'auto',
-            dualSwapOrder: dualSwapOrderCheckbox ? dualSwapOrderCheckbox.checked : false,
-            dualBlurTranslation: dualBlurTranslationCheckbox ? dualBlurTranslationCheckbox.checked : false,
-            dualRefScale: dualRefScaleSlider ? parseInt(dualRefScaleSlider.value, 10) : 82,
-            dualRefColor: dualRefColorSelect ? dualRefColorSelect.value : 'auto',
-            animationLevel: animationLevelSelect ? animationLevelSelect.value : 'full',
-            fontFamily: fontFamilySelect ? fontFamilySelect.value : 'default',
-            customFontName: customFontNameInput ? customFontNameInput.value.trim() : '',
-            fontWeight: fontWeightSlider ? parseInt(fontWeightSlider.value, 10) : 600,
-            letterSpacing: letterSpacingSlider ? parseInt(letterSpacingSlider.value, 10) : 0,
-            textGradient: textGradientSelect ? textGradientSelect.value : 'none',
-            speakerColorEnabled: speakerColorEnabledCheckbox ? speakerColorEnabledCheckbox.checked : true,
-            subtitleAlign: currentSubtitleAlign,
-            subtitleMaxWidth: subtitleMaxWidthSlider ? parseInt(subtitleMaxWidthSlider.value, 10) : 80,
-            subtitleRadius: subtitleRadiusSelect ? subtitleRadiusSelect.value : 'theme',
-            subtitleTexture: subtitleTextureSelect ? subtitleTextureSelect.value : 'none',
-      minHoldTime: minHoldTimeSelect ? minHoldTimeSelect.value : 'off',
-      translationQuality: translationQualitySelect ? translationQualitySelect.value : 'balanced',
-      subtitleDelayMs: subtitleDelayMsSelect ? subtitleDelayMsSelect.value : '0',
-            isSubtitleOverlayEnabled: enableSubtitleCheckbox.checked
-          }
-        };
-        if (subtitleThemeSelect.value === 'invisible') {
-          Object.assign(newPreset.settings, pickInvisibleFx(currentInvisibleFx()));
-        }
-        
-        customPresets[key] = newPreset;
-        chrome.storage.local.set({ customPresets: customPresets }, () => {
-          populateCustomPresetsUI();
-          applyPreset(key);
-        });
-      });
-    });
-  }
-
-  if (sharePresetBtn) {
-    sharePresetBtn.addEventListener('click', () => {
-      if (!commonApi || typeof commonApi.encodeShareCode !== 'function') return;
-      const presetKey = presetDropdown ? presetDropdown.value : 'custom';
-      const existing = customPresets[presetKey] || (PRESETS && PRESETS[presetKey]);
-      const payload = existing
-        ? { name: existing.name || presetKey, icon: existing.icon || '✨', settings: existing.settings || {} }
-        : {
-            name: 'Shared Style',
-            icon: '✨',
-            settings: {
-              subtitleTheme: subtitleThemeSelect ? subtitleThemeSelect.value : 'default',
-              fontColor: (fontColorSelect && fontColorSelect.value === 'custom' && customColorPicker) ? customColorPicker.value : (fontColorSelect ? fontColorSelect.value : '#ffffff'),
-              bgOpacity: bgOpacitySlider ? parseInt(bgOpacitySlider.value, 10) : 60,
-              bgBlur: bgBlurSlider ? parseInt(bgBlurSlider.value, 10) : 8,
-              translateMode: translateModeSelect ? translateModeSelect.value : 'default',
-              dualTopTrack: dualTopTrackSelect ? dualTopTrackSelect.value : 'auto',
-              dualSwapOrder: dualSwapOrderCheckbox ? dualSwapOrderCheckbox.checked : false,
-              dualBlurTranslation: dualBlurTranslationCheckbox ? dualBlurTranslationCheckbox.checked : false,
-              dualRefScale: dualRefScaleSlider ? parseInt(dualRefScaleSlider.value, 10) : 82,
-              dualRefColor: dualRefColorSelect ? dualRefColorSelect.value : 'auto',
-              animationLevel: animationLevelSelect ? animationLevelSelect.value : 'full',
-              fontFamily: fontFamilySelect ? fontFamilySelect.value : 'default',
-              customFontName: customFontNameInput ? customFontNameInput.value.trim() : '',
-              fontWeight: fontWeightSlider ? parseInt(fontWeightSlider.value, 10) : 600,
-              letterSpacing: letterSpacingSlider ? parseInt(letterSpacingSlider.value, 10) : 0,
-              textGradient: textGradientSelect ? textGradientSelect.value : 'none',
-              speakerColorEnabled: speakerColorEnabledCheckbox ? speakerColorEnabledCheckbox.checked : true,
-              subtitleAlign: currentSubtitleAlign,
-              subtitleMaxWidth: subtitleMaxWidthSlider ? parseInt(subtitleMaxWidthSlider.value, 10) : 80,
-              subtitleRadius: subtitleRadiusSelect ? subtitleRadiusSelect.value : 'theme',
-              subtitleTexture: subtitleTextureSelect ? subtitleTextureSelect.value : 'none'
-            }
-          };
-      const code = commonApi.encodeShareCode('preset', payload);
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        navigator.clipboard.writeText(code).catch(() => {});
-      }
-      showToast('✓ ' + (tr('msgCodeCopied') || 'Share code copied!'));
-    });
-  }
-
-  if (importShareCodeBtn) {
-    importShareCodeBtn.addEventListener('click', () => {
-      showCustomModal({
-        type: 'prompt',
-        message: tr('promptImportCode') || 'Paste an ImmerseTL Share Code (ITL2-P:... or ITL2-G:...):'
-      }, (rawCode) => {
-        if (!rawCode || !rawCode.trim() || !commonApi || typeof commonApi.decodeShareCode !== 'function') return;
-        const decoded = commonApi.decodeShareCode(rawCode);
-        if (!decoded.ok) {
-          showCustomModal({ type: 'alert', message: tr('msgCodeInvalid') || 'Invalid ImmerseTL share code.' }, () => {});
-          return;
-        }
-        if (decoded.kind === 'preset') {
-          const key = 'custom_' + Date.now();
-          customPresets[key] = { key, name: decoded.name, icon: decoded.icon, settings: decoded.settings };
-          chrome.storage.local.set({ customPresets }, () => {
-            populateCustomPresetsUI();
-            applyPreset(key);
-            showToast('✓ ' + (tr('msgPresetCodeImported') || 'Preset imported & applied!'));
-          });
-        } else if (decoded.kind === 'glossary') {
-          customGlossaryList = (typeof commonApi.mergeGlossaryEntries === 'function')
-            ? commonApi.mergeGlossaryEntries(customGlossaryList, decoded.entries)
-            : decoded.entries;
-          saveGlossaryList();
-          showToast('✓ ' + (tr('msgGlossaryCodeImported') || 'Glossary merged from code!'));
-        }
-      });
-    });
-  }
-
-  if (glossaryShareBtn) {
-    glossaryShareBtn.addEventListener('click', () => {
-      if (!commonApi || typeof commonApi.encodeShareCode !== 'function') return;
-      const code = commonApi.encodeShareCode('glossary', customGlossaryList);
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        navigator.clipboard.writeText(code).catch(() => {});
-      }
-      showToast('✓ ' + (tr('msgCodeCopied') || 'Share code copied!'));
-    });
-  }
-
-  if (renamePresetBtn) {
-    renamePresetBtn.addEventListener('click', () => {
-      const key = presetDropdown.value;
-      if (key && customPresets[key]) {
-        showCustomModal({
-          type: 'prompt',
-          message: tr('promptRenamePreset') || 'Rename this preset:',
-          defaultValue: customPresets[key].name
-        }, (newName) => {
-          if (newName && newName.trim()) {
-            customPresets[key].name = newName.trim();
-            chrome.storage.local.set({ customPresets: customPresets }, () => {
-              populateCustomPresetsUI();
-              updatePresetUI(key);
-            });
-          }
-        });
-      }
-    });
-  }
-
-  if (deletePresetBtn) {
-    deletePresetBtn.addEventListener('click', () => {
-      const key = presetDropdown.value;
-      if (key && customPresets[key]) {
-        showCustomModal({
-          type: 'confirm',
-          message: tr('confirmDeletePreset', { name: customPresets[key].name }) || `Delete preset "${customPresets[key].name}"?`
-        }, (confirmed) => {
-          if (confirmed) {
-            delete customPresets[key];
-            chrome.storage.local.set({ customPresets: customPresets }, () => {
-              populateCustomPresetsUI();
-              markAsCustomPreset();
-            });
-          }
-        });
-      }
-    });
-  }
+  // --- PRESET & SHARE CODE HANDLERS (delegated to popup/popup-presets.js) ---
 
   // --- BIDIRECTIONAL CONTROLS SYNC ---
 
   // Helper function to bind slider + number input
   function bindNumericControl(slider, input, min, max, storageKey) {
     if (!slider || !input) return;
+
+    function commitNumeric(key, val) {
+      const payload = { [key]: val };
+      if (key === 'fontSize') {
+        payload.theaterFontSize = null;
+        payload.fullscreenFontSize = null;
+      }
+      const send = (p) => {
+        chrome.storage.local.set(p);
+        notifyActiveTab(p);
+      };
+      if (key === 'fontSize' && typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.query === 'function') {
+        try {
+          chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+            const url = (tabs && tabs[0] && tabs[0].url) ? tabs[0].url : '';
+            if (/youtube\.com\/shorts\//.test(url)) payload.shortsFontSize = val;
+            send(payload);
+          });
+          return;
+        } catch (e) {}
+      }
+      send(payload);
+    }
 
     // Slider -> Input
     slider.addEventListener('input', (e) => {
@@ -1046,8 +1012,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (storageKey === 'bgOpacity' || storageKey === 'bgBlur') {
         updateThemePreview(subtitleThemeSelect ? subtitleThemeSelect.value : 'default');
       }
-      chrome.storage.local.set({ [storageKey]: val });
-      notifyActiveTab({ [storageKey]: val });
+      commitNumeric(storageKey, val);
     });
 
     // Input -> Slider
@@ -1063,8 +1028,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (storageKey === 'bgOpacity' || storageKey === 'bgBlur') {
         updateThemePreview(subtitleThemeSelect ? subtitleThemeSelect.value : 'default');
       }
-      chrome.storage.local.set({ [storageKey]: val });
-      notifyActiveTab({ [storageKey]: val });
+      commitNumeric(storageKey, val);
     };
 
     input.addEventListener('input', handleInputChange);
@@ -1079,8 +1043,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (storageKey === 'bgOpacity' || storageKey === 'bgBlur') {
         updateThemePreview(subtitleThemeSelect ? subtitleThemeSelect.value : 'default');
       }
-      chrome.storage.local.set({ [storageKey]: val });
-      notifyActiveTab({ [storageKey]: val });
+      commitNumeric(storageKey, val);
     });
   }
 
@@ -1166,7 +1129,9 @@ document.addEventListener('DOMContentLoaded', () => {
     refreshAllCustomSelects();
         } else {
           chrome.storage.local.get({ targetLang: 'id' }, (res) => {
-            targetLangSelect.value = (res && res.targetLang) ? res.targetLang : 'id';
+            const resolved = (res && res.targetLang && res.targetLang !== 'match-yt') ? res.targetLang : 'id';
+            lastStoredTargetLang = resolved;
+            targetLangSelect.value = resolved;
     refreshAllCustomSelects();
           });
         }
@@ -1301,8 +1266,10 @@ document.addEventListener('DOMContentLoaded', () => {
           chrome.storage.local.get({ targetLang: 'id' }, (res) => {
             const realLang = (res && res.targetLang && res.targetLang !== 'match-yt') ? res.targetLang : 'id';
             targetLangSelect.value = realLang;
+            lastStoredTargetLang = realLang;
             payload.targetLang = realLang;
             refreshDualOptionsUI();
+            updateThemePreview();
     refreshAllCustomSelects();
             chrome.storage.local.set(payload);
             notifyActiveTab(payload);
@@ -1311,6 +1278,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
       refreshDualOptionsUI();
+      updateThemePreview();
       chrome.storage.local.set(payload);
       notifyActiveTab(payload);
     });
@@ -1329,6 +1297,7 @@ document.addEventListener('DOMContentLoaded', () => {
     dualSwapOrderCheckbox.addEventListener('change', (e) => {
       const checked = e.target.checked;
       markAsCustomPreset();
+      updateThemePreview();
       chrome.storage.local.set({ dualSwapOrder: checked });
       notifyActiveTab({ dualSwapOrder: checked });
     });
@@ -1365,336 +1334,19 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // --- CUSTOM GLOSSARY DRAWER ---
-  function renderGlossaryDrawer() {
-    if (glossaryCountBadge) glossaryCountBadge.textContent = String(customGlossaryList.length);
-    if (!glossaryListEl) return;
-    glossaryListEl.innerHTML = '';
-
-    const q = glossarySearchInput ? (glossarySearchInput.value || '').trim().toLowerCase() : '';
-    const filtered = q
-      ? customGlossaryList.filter((it) => it.source.toLowerCase().includes(q) || it.target.toLowerCase().includes(q))
-      : customGlossaryList;
-
-    const customSet = new Set(customGlossaryList.map((it) => it.source.toLowerCase()));
-    const builtinList = (commonApi && typeof commonApi.getMergedGlossaryEntries === 'function')
-      ? commonApi.getMergedGlossaryEntries([], {
-          includeWuwa: wuwaGlossaryEnabled,
-          includeGenshin: genshinGlossaryEnabled,
-          includeHsr: hsrGlossaryEnabled,
-          includeZzz: zzzGlossaryEnabled,
-          includeArknights: arknightsGlossaryEnabled
-        })
-      : ((commonApi && Array.isArray(commonApi.BUILTIN_GLOSSARY_ENTRIES)) ? commonApi.BUILTIN_GLOSSARY_ENTRIES : []);
-    const filteredBuiltin = builtinList.filter((it) => {
-      if (customSet.has(it.source.toLowerCase())) return false;
-      if (!q) return true;
-      return it.source.toLowerCase().includes(q) || it.target.toLowerCase().includes(q);
-    });
-
-    if (filtered.length === 0 && filteredBuiltin.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'gd-empty';
-      empty.textContent = tr('glossaryEmpty') || 'No glossary entries yet.';
-      glossaryListEl.appendChild(empty);
-      return;
-    }
-
-    if (filtered.length === 0 && !q) {
-      const empty = document.createElement('div');
-      empty.className = 'gd-empty';
-      empty.style.padding = '8px 4px';
-      empty.textContent = tr('glossaryEmpty') || 'No glossary entries yet.';
-      glossaryListEl.appendChild(empty);
-    }
-
-    filtered.forEach((entry) => {
-      const row = document.createElement('div');
-      row.className = 'gd-item';
-
-      const textWrap = document.createElement('div');
-      textWrap.className = 'gd-item-text';
-      const srcSpan = document.createElement('span');
-      srcSpan.className = 'gd-src';
-      srcSpan.textContent = entry.source;
-      const arrSpan = document.createElement('span');
-      arrSpan.className = 'gd-arrow';
-      arrSpan.textContent = '→';
-      const tgtSpan = document.createElement('span');
-      tgtSpan.className = 'gd-tgt';
-      tgtSpan.textContent = entry.target;
-
-      textWrap.appendChild(srcSpan);
-      textWrap.appendChild(arrSpan);
-      textWrap.appendChild(tgtSpan);
-      textWrap.addEventListener('click', () => {
-        if (glossarySourceInput) glossarySourceInput.value = entry.source;
-        if (glossaryTargetInput) {
-          glossaryTargetInput.value = entry.target;
-          if (typeof glossaryTargetInput.focus === 'function') glossaryTargetInput.focus();
-        }
-      });
-
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'gd-del';
-      delBtn.textContent = '✕';
-      delBtn.addEventListener('click', () => {
-        customGlossaryList = customGlossaryList.filter((it) => it.source.toLowerCase() !== entry.source.toLowerCase());
-        saveGlossaryList();
-      });
-
-      row.appendChild(textWrap);
-      row.appendChild(delBtn);
-      glossaryListEl.appendChild(row);
-    });
-
-    if (filteredBuiltin.length > 0) {
-      const box = document.createElement('div');
-      box.className = 'gd-builtin-box';
-
-      const isExpanded = isBuiltinGlossaryOpen || Boolean(q);
-      const toggleBtn = document.createElement('button');
-      toggleBtn.type = 'button';
-      toggleBtn.className = 'gd-builtin-toggle';
-      const titleSpan = document.createElement('span');
-      titleSpan.textContent = `⚡ Built-in (${filteredBuiltin.length})`;
-      const chevSpan = document.createElement('span');
-      chevSpan.textContent = isExpanded ? '▾' : '▸';
-      toggleBtn.appendChild(titleSpan);
-      toggleBtn.appendChild(chevSpan);
-      toggleBtn.addEventListener('click', () => {
-        isBuiltinGlossaryOpen = !isBuiltinGlossaryOpen;
-        renderGlossaryDrawer();
-      });
-      box.appendChild(toggleBtn);
-
-      if (isExpanded) {
-        const body = document.createElement('div');
-        body.className = 'gd-builtin-body';
-
-        const packStateMap = {
-          wuwaGlossaryEnabled: { get: () => wuwaGlossaryEnabled, set: (v) => { wuwaGlossaryEnabled = v; } },
-          genshinGlossaryEnabled: { get: () => genshinGlossaryEnabled, set: (v) => { genshinGlossaryEnabled = v; } },
-          hsrGlossaryEnabled: { get: () => hsrGlossaryEnabled, set: (v) => { hsrGlossaryEnabled = v; } },
-          zzzGlossaryEnabled: { get: () => zzzGlossaryEnabled, set: (v) => { zzzGlossaryEnabled = v; } },
-          arknightsGlossaryEnabled: { get: () => arknightsGlossaryEnabled, set: (v) => { arknightsGlossaryEnabled = v; } }
-        };
-        const registry = (commonApi && Array.isArray(commonApi.GLOSSARY_PACK_REGISTRY)) ? commonApi.GLOSSARY_PACK_REGISTRY : [];
-        const packGroups = registry.map((reg) => ({
-          id: reg.id,
-          label: reg.label,
-          entries: reg.entries || [],
-          key: reg.key || null,
-          get: reg.key && packStateMap[reg.key] ? packStateMap[reg.key].get : null,
-          set: reg.key && packStateMap[reg.key] ? packStateMap[reg.key].set : null
-        }));
-
-        packGroups.forEach((p) => {
-          const groupEntries = p.entries.filter((it) => {
-            if (customSet.has(it.source.toLowerCase())) return false;
-            if (!q) return true;
-            return it.source.toLowerCase().includes(q) || it.target.toLowerCase().includes(q);
-          });
-          if (q && groupEntries.length === 0) return;
-
-          const isPackOpen = Boolean(openGlossaryPacks[p.id]) || Boolean(q);
-          const packBar = document.createElement('div');
-          const isPackOn = !p.key || p.get();
-          packBar.className = 'gd-pack-bar' + (isPackOn ? '' : ' is-off');
-          packBar.addEventListener('click', () => {
-            openGlossaryPacks[p.id] = !openGlossaryPacks[p.id];
-            renderGlossaryDrawer();
-          });
-
-          const packLabel = document.createElement('span');
-          packLabel.textContent = `${isPackOpen ? '▾' : '▸'} ${p.label} (${groupEntries.length})`;
-          packBar.appendChild(packLabel);
-
-          if (p.key) {
-            const packPill = document.createElement('button');
-            packPill.type = 'button';
-            const isOn = p.get();
-            packPill.className = 'gd-pack-pill' + (isOn ? ' is-on' : '');
-            packPill.textContent = isOn ? 'ON' : 'OFF';
-            packPill.addEventListener('click', (e) => {
-              e.stopPropagation();
-              const nextVal = !p.get();
-              p.set(nextVal);
-              const patch = { [p.key]: nextVal };
-              chrome.storage.local.set(patch);
-              notifyActiveTab(patch);
-              renderGlossaryDrawer();
-            });
-            packBar.appendChild(packPill);
-          }
-
-          body.appendChild(packBar);
-
-          if (isPackOpen && groupEntries.length > 0) {
-            const itemsWrap = document.createElement('div');
-            itemsWrap.className = 'gd-pack-items';
-            const maxVisible = (q || openGlossaryPacks[p.id] === 'all') ? groupEntries.length : 120;
-            const visibleEntries = groupEntries.slice(0, maxVisible);
-            visibleEntries.forEach((entry) => {
-              const row = document.createElement('div');
-              row.className = 'gd-item';
-
-              const textWrap = document.createElement('div');
-              textWrap.className = 'gd-item-text';
-              const srcSpan = document.createElement('span');
-              srcSpan.className = 'gd-src';
-              srcSpan.textContent = entry.source;
-              const arrSpan = document.createElement('span');
-              arrSpan.className = 'gd-arrow';
-              arrSpan.textContent = '→';
-              const tgtSpan = document.createElement('span');
-              tgtSpan.className = 'gd-tgt';
-              tgtSpan.textContent = entry.target;
-
-              textWrap.appendChild(srcSpan);
-              textWrap.appendChild(arrSpan);
-              textWrap.appendChild(tgtSpan);
-              textWrap.addEventListener('click', () => {
-                if (glossarySourceInput) glossarySourceInput.value = entry.source;
-                if (glossaryTargetInput) {
-                  glossaryTargetInput.value = entry.target;
-                  if (typeof glossaryTargetInput.focus === 'function') glossaryTargetInput.focus();
-                }
-              });
-
-              const badge = document.createElement('span');
-              badge.className = 'gd-builtin-badge';
-              badge.textContent = 'Built-in';
-
-              row.appendChild(textWrap);
-              row.appendChild(badge);
-              itemsWrap.appendChild(row);
-            });
-            if (groupEntries.length > visibleEntries.length) {
-              const moreBtn = document.createElement('button');
-              moreBtn.type = 'button';
-              moreBtn.className = 'gd-pack-bar';
-              moreBtn.style.justifyContent = 'center';
-              moreBtn.textContent = `+ Show all ${groupEntries.length} items (or use search)`;
-              moreBtn.addEventListener('click', () => {
-                openGlossaryPacks[p.id] = 'all';
-                renderGlossaryDrawer();
-              });
-              itemsWrap.appendChild(moreBtn);
-            }
-            body.appendChild(itemsWrap);
-          }
-        });
-
-        box.appendChild(body);
-      }
-
-      glossaryListEl.appendChild(box);
-    }
-  }
-
-  function saveGlossaryList() {
-    if (commonApi && typeof commonApi.validateGlossaryEntries === 'function') {
-      customGlossaryList = commonApi.validateGlossaryEntries(customGlossaryList);
-    }
-    renderGlossaryDrawer();
-    chrome.storage.local.set({ customGlossary: customGlossaryList });
-    notifyActiveTab({ customGlossary: customGlossaryList });
-  }
-
-  if (glossaryEnabledCheckbox) {
-    glossaryEnabledCheckbox.addEventListener('change', (e) => {
-      const checked = e.target.checked;
-      chrome.storage.local.set({ glossaryEnabled: checked });
-      notifyActiveTab({ glossaryEnabled: checked });
-    });
-  }
-
-  if (openGlossaryBtn && glossaryDrawer) {
-    openGlossaryBtn.addEventListener('click', () => {
-      renderGlossaryDrawer();
-      glossaryDrawer.classList.add('open');
-    });
-  }
-
-  if (glossaryBackBtn && glossaryDrawer) {
-    glossaryBackBtn.addEventListener('click', () => {
-      glossaryDrawer.classList.remove('open');
-    });
-  }
-
-  if (glossaryAddBtn) {
-    const handleAddGlossary = () => {
-      const source = glossarySourceInput ? (glossarySourceInput.value || '').trim() : '';
-      const target = glossaryTargetInput ? (glossaryTargetInput.value || '').trim() : '';
-      if (!source || !target) return;
-      if (commonApi && typeof commonApi.mergeGlossaryEntries === 'function') {
-        customGlossaryList = commonApi.mergeGlossaryEntries(customGlossaryList, [{ source, target }]);
-      } else {
-        customGlossaryList.push({ source, target });
-      }
-      if (glossarySourceInput) glossarySourceInput.value = '';
-      if (glossaryTargetInput) glossaryTargetInput.value = '';
-      saveGlossaryList();
-      showToast(`✓ ${source} → ${target}`);
-    };
-    glossaryAddBtn.addEventListener('click', handleAddGlossary);
-    if (glossaryTargetInput) {
-      glossaryTargetInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          handleAddGlossary();
-        }
-      });
-    }
-  }
-
-  if (glossarySearchInput) {
-    glossarySearchInput.addEventListener('input', () => renderGlossaryDrawer());
-  }
-
-  if (glossaryExportBtn) {
-    glossaryExportBtn.addEventListener('click', () => {
-      const blob = new Blob([JSON.stringify(customGlossaryList, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `immerselt-glossary-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    });
-  }
-
-  if (glossaryImportBtn && glossaryImportFile) {
-    glossaryImportBtn.addEventListener('click', () => glossaryImportFile.click());
-    glossaryImportFile.addEventListener('change', (e) => {
-      const file = e.target && e.target.files ? e.target.files[0] : null;
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(String(reader.result || '[]'));
-          if (Array.isArray(parsed)) {
-            customGlossaryList = (commonApi && typeof commonApi.mergeGlossaryEntries === 'function')
-              ? commonApi.mergeGlossaryEntries(customGlossaryList, parsed)
-              : parsed;
-            saveGlossaryList();
-          }
-        } catch (err) {}
-        glossaryImportFile.value = '';
-      };
-      reader.readAsText(file);
-    });
-  }
-
-
+  // --- CUSTOM GLOSSARY DRAWER (delegated to popup/popup-glossary.js) ---
 
   if (animationLevelSelect) {
     animationLevelSelect.addEventListener('change', (e) => {
       const lvl = e.target.value;
-      chrome.storage.local.set({ animationLevel: lvl });
-      notifyActiveTab({ animationLevel: lvl });
+      const payload = lvl !== 'typewriter'
+        ? { animationLevel: lvl, typewriterEffect: false }
+        : { animationLevel: lvl };
+      if (lvl !== 'typewriter' && typewriterEffectCheckbox) {
+        typewriterEffectCheckbox.checked = false;
+      }
+      chrome.storage.local.set(payload);
+      notifyActiveTab(payload);
     });
   }
 
@@ -1797,6 +1449,14 @@ document.addEventListener('DOMContentLoaded', () => {
       notifyActiveTab({ subtitleMaxWidth: val });
     });
   }
+  if (subtitleMaxLinesSelect) {
+    subtitleMaxLinesSelect.addEventListener('change', (e) => {
+      const val = e.target.value;
+      markAsCustomPreset();
+      chrome.storage.local.set({ subtitleMaxLines: val });
+      notifyActiveTab({ subtitleMaxLines: val });
+    });
+  }
   if (subtitleRadiusSelect) {
     subtitleRadiusSelect.addEventListener('change', (e) => {
       const val = e.target.value;
@@ -1894,12 +1554,19 @@ document.addEventListener('DOMContentLoaded', () => {
       const buildAndCopy = (tabUrl) => {
         chrome.storage.local.get(null, (data) => {
           const d = data || {};
+          const activePacks = [
+            d.wuwaGlossaryEnabled !== false ? 'wuwa' : null,
+            d.genshinGlossaryEnabled === true ? 'genshin' : null,
+            d.hsrGlossaryEnabled === true ? 'hsr' : null,
+            d.zzzGlossaryEnabled === true ? 'zzz' : null,
+            d.arknightsGlossaryEnabled === true ? 'arknights' : null
+          ].filter(Boolean);
           const lines = [
             `ImmerseTL v${version}`,
-            `TargetLang: ${d.targetLang || 'auto'} | UILang: ${d.uiLang || 'en'}`,
-            `Mode: ${d.translateMode || 'default'} | Quality: ${d.translationQuality || 'balanced'} | MinHold: ${d.minHoldTime || 'off'} | Delay: ${d.subtitleDelayMs || '0'}ms`,
+            `TargetLang: ${d.targetLang || 'auto'} | UILang: ${d.uiLang || 'en'} | NativeYT: ${!!d.useNativeTranslation}`,
+            `Mode: ${d.translateMode || 'default'} | Quality: ${d.translationQuality || 'balanced'} | MaxLines: ${d.subtitleMaxLines || 'auto'} | MinHold: ${d.minHoldTime || 'off'} | Delay: ${d.subtitleDelayMs || '0'}ms`,
             `Theme: ${d.subtitleTheme || 'default'} | Font: ${d.fontFamily || 'default'} | Anim: ${d.animationLevel || 'full'}`,
-            `Features: enabled=${d.isSubtitleOverlayEnabled !== false}, glow=${!!d.wordGlowEnabled}, emotion=${!!d.emotionDetection}, glossary=${d.glossaryEnabled !== false} (${Array.isArray(d.customGlossary) ? d.customGlossary.length : 0})`,
+            `Features: enabled=${d.isSubtitleOverlayEnabled !== false}, glow=${!!d.wordGlowEnabled}, emotion=${!!d.emotionDetection}, glossary=${d.glossaryEnabled !== false} (custom=${Array.isArray(d.customGlossary) ? d.customGlossary.length : 0}, autoDetect=${d.autoDetectGlossaryPack !== false}, packs=[${activePacks.join(',')}])`,
             `Tab: ${tabUrl || 'N/A'}`,
             `UA: ${navigator.userAgent}`
           ];
@@ -1974,10 +1641,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const defaults = (typeof window !== 'undefined' && window.ImmerseTL_Common)
           ? Object.assign({}, window.ImmerseTL_Common.DEFAULT_SETTINGS)
           : {};
-        defaults.customPresets = customPresets;
-        defaults.customGlossary = customGlossaryList;
-        defaults.channelProfiles = channelProfilesMap;
-        defaults.disabledChannels = disabledChannelsList;
+        defaults.customPresets = presetsCtl.getCustomPresets();
+        defaults.customGlossary = glossaryCtl.getCustomList();
+        defaults.channelProfiles = channelsCtl.getChannelProfiles();
+        defaults.disabledChannels = channelsCtl.getDisabledChannels();
         chrome.storage.local.set(defaults, () => {
           syncPopupControls(defaults);
           notifyActiveTab(Object.assign({}, defaults, { resetPos: true }), true);
@@ -1986,276 +1653,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // --- PER-CHANNEL AUTO PROFILE ---
-  function renderChannelProfileUI() {
-    const keys = Object.keys(channelProfilesMap);
-    if (channelCountBadge) channelCountBadge.textContent = String(keys.length + disabledChannelsList.length);
-
-    if (activeChannelLabel) {
-      if (activeChannelInfo && activeChannelInfo.key) {
-        activeChannelLabel.textContent = activeChannelInfo.name || activeChannelInfo.key;
-        if (activeChannelLabel.classList) activeChannelLabel.classList.add('is-active');
-      } else {
-        activeChannelLabel.textContent = tr('channelNoneActive') || 'Open a YouTube video to pin its channel';
-        if (activeChannelLabel.classList) activeChannelLabel.classList.remove('is-active');
-      }
-    }
-
-    const isPinned = Boolean(activeChannelInfo && activeChannelInfo.key && channelProfilesMap[activeChannelInfo.key]);
-    if (pinChannelBtn) {
-      pinChannelBtn.style.display = (activeChannelInfo && activeChannelInfo.key) ? 'inline-flex' : 'none';
-      pinChannelBtn.textContent = isPinned
-        ? (tr('btnUpdatePin') || '📌 Update')
-        : (tr('btnPinChannel') || '📌 Pin');
-    }
-    if (unpinChannelBtn) {
-      unpinChannelBtn.style.display = isPinned ? 'inline-flex' : 'none';
-    }
-    if (muteChannelBtn) {
-      const hasChannel = Boolean(activeChannelInfo && activeChannelInfo.key);
-      const normKey = hasChannel ? String(activeChannelInfo.key).trim().toLowerCase() : '';
-      const isMuted = Boolean(normKey && disabledChannelsList.includes(normKey));
-      muteChannelBtn.style.display = hasChannel ? 'inline-flex' : 'none';
-      muteChannelBtn.textContent = isMuted
-        ? (tr('btnUnmuteChannel') || '🔊 Unmute')
-        : (tr('btnMuteChannel') || '🚫 Mute');
-    }
-
-    if (channelPinnedList) {
-      channelPinnedList.innerHTML = '';
-      if (keys.length === 0 && disabledChannelsList.length === 0) {
-        const empty = document.createElement('div');
-        empty.className = 'gd-empty';
-        empty.style.padding = '8px 4px';
-        empty.textContent = tr('channelSavedListEmpty') || 'No pinned channels yet.';
-        channelPinnedList.appendChild(empty);
-      } else {
-        keys.forEach((k) => {
-          const entry = channelProfilesMap[k];
-          const row = document.createElement('div');
-          row.className = 'gd-item';
-
-          const lbl = document.createElement('div');
-          lbl.className = 'gd-item-text';
-          const nameSpan = document.createElement('span');
-          nameSpan.className = 'gd-src';
-          nameSpan.textContent = entry.name || k;
-          const metaSpan = document.createElement('span');
-          metaSpan.className = 'gd-arrow';
-          metaSpan.textContent = `(${(entry.settings && entry.settings.translateMode === 'dual') ? 'Dual' : 'Single'} · ${(entry.settings && entry.settings.subtitleTheme) || 'default'})`;
-          lbl.appendChild(nameSpan);
-          lbl.appendChild(metaSpan);
-
-          const delBtn = document.createElement('button');
-          delBtn.type = 'button';
-          delBtn.className = 'gd-del';
-          delBtn.textContent = '✕';
-          delBtn.addEventListener('click', () => {
-            delete channelProfilesMap[k];
-            persistChannelProfiles();
-          });
-
-          row.appendChild(lbl);
-          row.appendChild(delBtn);
-          channelPinnedList.appendChild(row);
-        });
-
-        if (disabledChannelsList.length > 0) {
-          const hdr = document.createElement('div');
-          hdr.className = 'gd-section-header';
-          hdr.textContent = `🚫 Muted (${disabledChannelsList.length})`;
-          channelPinnedList.appendChild(hdr);
-
-          disabledChannelsList.forEach((mutedKey) => {
-            const row = document.createElement('div');
-            row.className = 'gd-item';
-
-            const lbl = document.createElement('div');
-            lbl.className = 'gd-item-text';
-            const nameSpan = document.createElement('span');
-            nameSpan.className = 'gd-src';
-            nameSpan.textContent = mutedKey;
-            lbl.appendChild(nameSpan);
-
-            const unmuteBtn = document.createElement('button');
-            unmuteBtn.type = 'button';
-            unmuteBtn.className = 'gd-del';
-            unmuteBtn.textContent = '✕';
-            unmuteBtn.addEventListener('click', () => {
-              disabledChannelsList = disabledChannelsList.filter(k => k !== mutedKey);
-              chrome.storage.local.set({ disabledChannels: disabledChannelsList });
-              notifyActiveTab({ disabledChannels: disabledChannelsList });
-              renderChannelProfileUI();
-            });
-
-            row.appendChild(lbl);
-            row.appendChild(unmuteBtn);
-            channelPinnedList.appendChild(row);
-          });
-        }
-      }
-    }
-  }
-
-  function persistChannelProfiles() {
-    renderChannelProfileUI();
-    chrome.storage.local.set({ channelProfiles: channelProfilesMap });
-    notifyActiveTab({ channelProfiles: channelProfilesMap });
-  }
-
-  function queryActiveYouTubeChannel() {
-    try {
-      if (!chrome || !chrome.tabs || typeof chrome.tabs.query !== 'function') return;
-      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-        const tab = tabs && tabs[0];
-        if (!tab || !tab.id) return;
-        chrome.tabs.sendMessage(tab.id, { action: 'getActiveChannelInfo' }, (resp) => {
-          if (chrome.runtime && chrome.runtime.lastError) return;
-          if (resp && resp.channel && resp.channel.key) {
-            activeChannelInfo = resp.channel;
-            renderChannelProfileUI();
-          }
-        });
-      });
-    } catch (e) {}
-  }
-
-  if (toggleChannelListBtn && channelPinnedList) {
-    toggleChannelListBtn.addEventListener('click', () => {
-      if (channelPinnedList.classList) {
-        if (channelPinnedList.classList.contains('open')) channelPinnedList.classList.remove('open');
-        else channelPinnedList.classList.add('open');
-      }
-    });
-  }
-
-  if (pinChannelBtn) {
-    pinChannelBtn.addEventListener('click', () => {
-      if (!activeChannelInfo || !activeChannelInfo.key) return;
-      const snapshot = {
-        subtitleTheme: subtitleThemeSelect ? subtitleThemeSelect.value : 'default',
-        translateMode: translateModeSelect ? translateModeSelect.value : 'default',
-        dualTopTrack: dualTopTrackSelect ? dualTopTrackSelect.value : 'auto',
-        dualSwapOrder: dualSwapOrderCheckbox ? dualSwapOrderCheckbox.checked : false,
-        dualBlurTranslation: dualBlurTranslationCheckbox ? dualBlurTranslationCheckbox.checked : false,
-        dualRefScale: dualRefScaleSlider ? parseInt(dualRefScaleSlider.value, 10) : 82,
-        dualRefColor: dualRefColorSelect ? dualRefColorSelect.value : 'auto',
-        subtitleAlign: currentSubtitleAlign,
-        subtitleMaxWidth: subtitleMaxWidthSlider ? parseInt(subtitleMaxWidthSlider.value, 10) : 80,
-        subtitleRadius: subtitleRadiusSelect ? subtitleRadiusSelect.value : 'theme',
-        subtitleTexture: subtitleTextureSelect ? subtitleTextureSelect.value : 'none',
-      minHoldTime: minHoldTimeSelect ? minHoldTimeSelect.value : 'off',
-      translationQuality: translationQualitySelect ? translationQualitySelect.value : 'balanced',
-      subtitleDelayMs: subtitleDelayMsSelect ? subtitleDelayMsSelect.value : '0',
-        targetLang: (targetLangSelect && targetLangSelect.value && targetLangSelect.value !== 'match-yt')
-          ? targetLangSelect.value
-          : 'id',
-        useNativeTranslation: useNativeTranslationCheckbox ? useNativeTranslationCheckbox.checked : false,
-        fontColor: (fontColorSelect && fontColorSelect.value === 'custom' && customColorPicker)
-          ? customColorPicker.value
-          : (fontColorSelect ? fontColorSelect.value : '#ffffff'),
-        bgOpacity: bgOpacitySlider ? parseInt(bgOpacitySlider.value, 10) : 60,
-        bgBlur: bgBlurSlider ? parseInt(bgBlurSlider.value, 10) : 8,
-        glossaryEnabled: glossaryEnabledCheckbox ? glossaryEnabledCheckbox.checked : true
-      };
-      channelProfilesMap[activeChannelInfo.key] = {
-        key: activeChannelInfo.key,
-        name: activeChannelInfo.name || activeChannelInfo.key,
-        settings: snapshot,
-        updatedAt: Date.now()
-      };
-      persistChannelProfiles();
-      showToast(`✓ ${activeChannelInfo.name || activeChannelInfo.key}`);
-    });
-  }
-
-  if (unpinChannelBtn) {
-    unpinChannelBtn.addEventListener('click', () => {
-      if (!activeChannelInfo || !activeChannelInfo.key) return;
-      delete channelProfilesMap[activeChannelInfo.key];
-      persistChannelProfiles();
-      showToast('✓ Unpinned');
-    });
-  }
-  if (muteChannelBtn) {
-    muteChannelBtn.addEventListener('click', () => {
-      if (!activeChannelInfo || !activeChannelInfo.key) return;
-      const normKey = String(activeChannelInfo.key).trim().toLowerCase();
-      const idx = disabledChannelsList.indexOf(normKey);
-      if (idx >= 0) {
-        disabledChannelsList.splice(idx, 1);
-        showToast('🔊 Channel Unmuted');
-      } else {
-        disabledChannelsList.push(normKey);
-        showToast('🚫 Channel Muted');
-      }
-      chrome.storage.local.set({ disabledChannels: disabledChannelsList });
-      notifyActiveTab({ disabledChannels: disabledChannelsList });
-      renderChannelProfileUI();
-    });
-  }
-
-  queryActiveYouTubeChannel();
-
-  // --- FULL BACKUP & RESTORE (.JSON) ---
-  if (exportBackupBtn) {
-    exportBackupBtn.addEventListener('click', () => {
-      const defaults = commonApi ? commonApi.DEFAULT_SETTINGS : {};
-      chrome.storage.local.get(defaults, (items) => {
-        const payload = (commonApi && typeof commonApi.buildBackupPayload === 'function')
-          ? commonApi.buildBackupPayload(items)
-          : { app: 'ImmerseTL', version: 1, exportedAt: new Date().toISOString(), data: items };
-        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `immerselt-backup-${new Date().toISOString().slice(0, 10)}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-        showToast('✓ Backup exported');
-      });
-    });
-  }
-
-  if (importBackupBtn && backupImportFile) {
-    importBackupBtn.addEventListener('click', () => backupImportFile.click());
-    backupImportFile.addEventListener('change', (e) => {
-      const file = e.target && e.target.files ? e.target.files[0] : null;
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const parsed = (commonApi && typeof commonApi.parseBackupPayload === 'function')
-          ? commonApi.parseBackupPayload(String(reader.result || ''))
-          : { ok: false };
-        backupImportFile.value = '';
-        if (!parsed.ok) {
-          showCustomModal({
-            type: 'alert',
-            message: tr('msgBackupInvalid') || 'Invalid ImmerseTL backup file.'
-          }, () => {});
-          return;
-        }
-        showCustomModal({
-          type: 'confirm',
-          message: tr('confirmImportBackup') || 'Restore settings, presets, glossary, and channel profiles from this backup file?'
-        }, (confirmed) => {
-          if (!confirmed) return;
-          const restored = parsed.data;
-          customPresets = restored.customPresets || {};
-          customGlossaryList = Array.isArray(restored.customGlossary) ? restored.customGlossary.slice() : [];
-          channelProfilesMap = restored.channelProfiles || {};
-          disabledChannelsList = Array.isArray(restored.disabledChannels) ? restored.disabledChannels.slice() : [];
-          chrome.storage.local.set(restored, () => {
-            populateCustomPresetsUI();
-            syncPopupControls(restored);
-            notifyActiveTab(restored, true);
-            showToast(tr('msgBackupImported') || '✓ Backup restored!');
-          });
-        });
-      };
-      reader.readAsText(file);
-    });
-  }
+  // --- PER-CHANNEL AUTO PROFILE & BACKUP/RESTORE (delegated to popup/popup-channels.js) ---
 
   // --- INVISIBLE THEME: Outline & Shadow control bindings ---
   (function bindInvisibleFxControls() {

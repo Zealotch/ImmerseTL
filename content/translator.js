@@ -23,10 +23,75 @@ window.ImmerseTL = window.ImmerseTL || {};
   let lastContextRomaji = "";
   let lastContextTimestamp = 0;
 
+  // Session source-language lock (remembers dominant video language for short / pure-Kanji cues)
+  const SESSION_LANG_WINDOW = 5;
+  let recentSourceLangs = [];
+
   const ASR_NOISE_TAG_REGEX = /[\[\(（［]\s*(?:(?:upbeat|dramatic|instrumental|soft|sad|loud|intense|background)?\s*music(?:\s+playing)?|applause|laughter|cheering|clapping|singing|foreign|sighs?|gasps?|coughs?|clears?\s+throat|inaudible|musik|tepuk\s+tangan|tawa|tertawa|音楽|拍手|笑い|歓声|음악|박수|웃음|환호|노래|배경음악|音乐|音樂|掌声|笑声)\s*[\]\)）］]/gi;
   const ASR_MUSIC_NOTE_REGEX = /[♪♫♬]+/g;
   const ASR_STUTTER_FILLER_REGEX = /\b(the|a|an|to|of|in|is|it|i|we|you|he|she|they|and|but|or|um|uh|er|ah)(?:\s+\1)+\b/gi;
   const ASR_STUTTER_TRIPLE_REGEX = /\b([A-Za-z']{2,15})(?:\s+\1){2,}\b/gi;
+  const ASR_KR_FILLER_STUTTER_REGEX = /(^|\s)(아|어|음|그|뭐|약간|진짜|아니|일단|막|좀)(?:\s+\2)+(?=\s|$)/g;
+  const ASR_JP_FILLER_STUTTER_REGEX = /(^|[\s、])(あの|えっと|えーと|なんか|まあ|その|ちょっと)(?:[\s、]+\2)+(?=[\s、]|$)/g;
+
+  // High-confidence in-language paraphrases for KR/JP livestream/gaming slang that Google NMT mistranslates literally.
+  // Paraphrasing into standard KR/JP ensures accurate translation into EVERY target language (EN, ID, ES, etc.).
+  const KR_STREAM_SLANG_RULES = [
+    [/억까/g, '억지 불운'],
+    [/개떡상/g, '대폭 상승'],
+    [/떡상/g, '크게 상승'],
+    [/떡락/g, '크게 하락'],
+    [/뇌절/g, '무리한 반복'],
+    [/물몸/g, '방어력이 매우 약한'],
+    [/딜찍누/g, '압도적 화력으로 밀어붙이기'],
+    [/폭사/g, '가챠 대실패'],
+    [/반천장/g, '소프트 천장'],
+    [/확천/g, '확정 천장'],
+    [/비틱/g, '가챠 운 자랑'],
+    [/지렸다/g, '엄청 대단하다'],
+    [/지린다/g, '엄청 대단하다'],
+    [/지리네/g, '엄청 대단하네'],
+    [/개사기/g, '엄청 사기급'],
+    [/개꿀/g, '엄청 이득'],
+    [/노답/g, '답이 없다'],
+    [/킹받/g, '엄청 짜증나'],
+    [/고인물/g, '베테랑 고수'],
+    [/핵과금/g, '대규모 과금'],
+    [/소과금/g, '소액 과금'],
+    [/무과금/g, '무료 플레이'],
+    [/현질/g, '과금'],
+    [/존버/g, '끝까지 아끼기'],
+    [/뇌피셜/g, '개인적인 추측'],
+    [/갓겜/g, '명작 게임'],
+    [/망겜/g, '망한 게임']
+  ];
+
+  const JP_STREAM_SLANG_RULES = [
+    [/人権キャラ/g, '必須級の最強キャラ'],
+    [/ぶっ壊れ/g, '圧倒的に最強'],
+    [/大草原/g, '大爆笑'],
+    [/草生える/g, '爆笑する'],
+    [/草すぎる/g, '面白すぎる'],
+    [/爆死/g, 'ガチャ大失敗'],
+    [/神引き/g, '奇跡の大当たり'],
+    [/すり抜け/g, 'ピックアップ外れ'],
+    [/沼った/g, '連続で外れた'],
+    [/沼る/g, '連続で外れる'],
+    [/初見殺し/g, '初見では避けられない罠'],
+    [/ガチ勢/g, '本気のやり込みプレイヤー'],
+    [/エンジョイ勢/g, '気軽に楽しむプレイヤー'],
+    [/フラグ回収/g, '予想通りのオチになった'],
+    [/廃課金/g, '超重課金'],
+    [/無課金/g, '無料でプレイ'],
+    [/てぇてぇ/g, 'とても尊くて可愛い'],
+    [/ワンパン/g, '一撃で倒す'],
+    [/完凸/g, '最大まで限界突破'],
+    [/無凸/g, '初期状態の未強化'],
+    [/プレミ/g, 'プレイミス']
+  ];
+
+  const KR_CLAUSE_BOUNDARY_RE = /([가-힣](?:는데|거든|거든요|잖아|잖아요|네요|어요|아요|해요|했어|했죠|였어|야|요|다|지|네))\s+(근데|그런데|그래서|하지만|그래도|그러면|아니면|왜냐하면|게다가)(?=[\s,]|$)/g;
+  const JP_CLAUSE_BOUNDARY_RE = /(んだけどさ|だけどさ|んだけど|だけど|だから|よね|ますね|ですね|ですよ|ますよ|なんだ|かな)(でもさ|でも|ただ|それで|しかも|やっぱり|やっぱ)/g;
 
   // Editorial / non-speaker bracket or label words that SHOULD be translated normally
   const NON_SPEAKER_JP_REGEX = /^(?:速報|悲報|朗報|注意|警告|お知らせ|解説|質問|回答|要約|まとめ|字幕|翻訳|次回|前回|実況|切り抜き|ネタバレ|注|例|問|答)$/;
@@ -48,11 +113,55 @@ window.ImmerseTL = window.ImmerseTL || {};
     translationCache.set(key, value);
   }
 
+  function normalizeSourceLangCode(lang) {
+    if (!lang || typeof lang !== 'string') return '';
+    const lower = lang.trim().toLowerCase();
+    if (!lower || lower === 'auto') return '';
+    if (lower === 'zh' || lower.startsWith('zh-')) return 'zh-CN';
+    if (lower.startsWith('ja')) return 'ja';
+    if (lower.startsWith('ko')) return 'ko';
+    return lower.split('-')[0];
+  }
+
+  function recordSessionSourceLang(lang) {
+    const norm = normalizeSourceLangCode(lang);
+    if (!norm) return;
+    recentSourceLangs.push(norm);
+    if (recentSourceLangs.length > SESSION_LANG_WINDOW) {
+      recentSourceLangs.shift();
+    }
+  }
+
+  function getSessionSourceLang() {
+    if (recentSourceLangs.length === 0) return '';
+    if (recentSourceLangs.length === 1) {
+      const only = recentSourceLangs[0];
+      return (only === 'ja' || only === 'ko' || only === 'zh-CN') ? only : '';
+    }
+    const counts = new Map();
+    for (let i = 0; i < recentSourceLangs.length; i++) {
+      const code = recentSourceLangs[i];
+      counts.set(code, (counts.get(code) || 0) + 1);
+    }
+    let bestCode = '';
+    let bestCount = 0;
+    for (let i = recentSourceLangs.length - 1; i >= 0; i--) {
+      const code = recentSourceLangs[i];
+      const cnt = counts.get(code) || 0;
+      if (cnt > bestCount) {
+        bestCount = cnt;
+        bestCode = code;
+      }
+    }
+    return bestCount >= 2 ? bestCode : '';
+  }
+
   function resetContext() {
     contextHistory = [];
     lastContextSource = "";
     lastContextRomaji = "";
     lastContextTimestamp = 0;
+    recentSourceLangs = [];
   }
 
   /**
@@ -68,9 +177,61 @@ window.ImmerseTL = window.ImmerseTL || {};
       .replace(ASR_MUSIC_NOTE_REGEX, ' ')
       .replace(ASR_STUTTER_FILLER_REGEX, '$1')
       .replace(ASR_STUTTER_TRIPLE_REGEX, '$1')
+      .replace(ASR_KR_FILLER_STUTTER_REGEX, '$1$2')
+      .replace(ASR_JP_FILLER_STUTTER_REGEX, '$1$2')
       .replace(/\s{2,}/g, ' ')
       .trim();
     return cleaned.length > 0 ? cleaned : trimmed;
+  }
+
+  /**
+   * Paraphrases unambiguous KR/JP livestream/gaming slang into standard in-language
+   * expressions before Google Translate so any target language (EN/ID/etc.) translates accurately.
+   */
+  function normalizeStreamSlang(text, sourceLang = 'auto') {
+    if (!text || typeof text !== 'string') return text || '';
+    let out = text;
+    const hasKr = sourceLang === 'ko' || /[\uac00-\ud7af]/.test(out);
+    const hasJp = sourceLang === 'ja' || /[\u3040-\u30ff]/.test(out);
+
+    if (hasKr) {
+      for (let i = 0; i < KR_STREAM_SLANG_RULES.length; i++) {
+        out = out.replace(KR_STREAM_SLANG_RULES[i][0], KR_STREAM_SLANG_RULES[i][1]);
+      }
+    }
+    if (hasJp) {
+      for (let i = 0; i < JP_STREAM_SLANG_RULES.length; i++) {
+        out = out.replace(JP_STREAM_SLANG_RULES[i][0], JP_STREAM_SLANG_RULES[i][1]);
+      }
+    }
+    return out;
+  }
+
+  /**
+   * Inserts light clause commas into long unpunctuated KR/JP live ASR strings before
+   * explicit transition conjunctions so Google NMT does not merge unrelated clauses.
+   */
+  function injectClauseBoundariesSingleLine(line, sourceLang = 'auto') {
+    const trimmed = line.trim();
+    if (trimmed.length < 16) return line;
+    if (/[.!?。！？]/.test(trimmed.slice(0, -1))) return line;
+
+    let out = line;
+    if (sourceLang === 'ko' || /[\uac00-\ud7af]/.test(out)) {
+      out = out.replace(KR_CLAUSE_BOUNDARY_RE, '$1, $2');
+    }
+    if (sourceLang === 'ja' || /[\u3040-\u30ff]/.test(out)) {
+      out = out.replace(JP_CLAUSE_BOUNDARY_RE, '$1、$2');
+    }
+    return out;
+  }
+
+  function injectClauseBoundaries(text, sourceLang = 'auto') {
+    if (!text || typeof text !== 'string') return text || '';
+    if (text.includes('\n')) {
+      return text.split('\n').map(line => injectClauseBoundariesSingleLine(line, sourceLang)).join('\n');
+    }
+    return injectClauseBoundariesSingleLine(text, sourceLang);
   }
 
   function detectScriptFamily(text) {
@@ -185,18 +346,22 @@ window.ImmerseTL = window.ImmerseTL || {};
       : `${prefix.trimEnd()} ${translatedDialogue}`;
   }
 
+  const NMT_DUP_FUNCTION_WORD_RE = /\b(the|a|an|i|you|we|they|he|she|it|is|are|was|were|to|of|in|on|at|for|with|that|this|and|but|or|not|yang|di|ke|dari|dan|atau|tetapi|tapi|dengan|untuk|pada|oleh|sebagai|karena|bahwa|saya|aku|kamu|dia|mereka|kita|kami|ini|itu|adalah|akan|sudah|telah|sedang|sangat|hanya)(?:\s+\1)+\b/gi;
+
   /**
-   * Conservative post-processor for Google Translate NMT output:
+   * Post-processor & NMT Naturalizer for Google Translate output:
    * - Removes zero-width characters & redundant spaces
-   * - Fixes stray spaces before punctuation (preserving "..." ellipses and "3.14" decimals)
-   * - Trims stray spaces inside parentheses/brackets
-   * - Adds missing space after comma/!/? before Latin letters (without touching numbers or URLs)
+   * - Fixes stray spaces & punctuation collisions (preserving "..." ellipses and "3.14" decimals)
+   * - Deduplicates NMT double function-word stutters (safe for Indonesian reduplication like "sama sama")
+   * - Repairs English lowercase pronoun contractions ("i'm" -> "I'm")
    */
   function postProcessTranslation(text) {
     if (!text) return "";
     return String(text)
       .replace(/[\u200B-\u200D\uFEFF]/g, '')
+      .replace(/\r?\n+/g, ' ')
       .replace(/[ \t\u3000]{2,}/g, ' ')
+      .replace(/\.\s+\.\s+\./g, '...')
       .replace(/\s+([,!?;:。、！？）」』】])/g, '$1')
       .replace(/\s+\.(?!\.)/g, '.')
       .replace(/\(\s+/g, '(')
@@ -205,11 +370,18 @@ window.ImmerseTL = window.ImmerseTL || {};
       .replace(/\s+\]/g, ']')
       .replace(/「\s+/g, '「')
       .replace(/\s+」/g, '」')
+      .replace(/“\s+/g, '“')
+      .replace(/\s+”/g, '”')
       .replace(/,\s*,+/g, ',')
+      .replace(/(?<!\.),\.|(?<!\.)\.,/g, '.')
+      .replace(/([?!])\.(?!\.)/g, '$1')
+      .replace(/,\s*([?!])/g, '$1')
       .replace(/,([A-Za-zÀ-ÿ])/g, ', $1')
       .replace(/([!?])([A-Za-zÀ-ÿ])/g, '$1 $2')
-      .replace(/^\s*[-|]+\s*/, '')
+      .replace(/^\s*(?:[-|]+|[,;]+)\s*/, '')
       .replace(/\[[a-z][a-z\s,'’\-]{1,30}\]/g, '')
+      .replace(NMT_DUP_FUNCTION_WORD_RE, '$1')
+      .replace(/\bi('(m|ve|ll|d))\b/g, 'I$1')
       .replace(/[ \t]{2,}/g, ' ')
       .trim();
   }
@@ -230,9 +402,37 @@ window.ImmerseTL = window.ImmerseTL || {};
     return valid.slice(-maxCount);
   }
 
+  function isActiveDualMode() {
+    const s = ITL.settings;
+    if (!s || s.useNativeTranslation === true) return false;
+    let inShorts = false;
+    try {
+      inShorts = Boolean(typeof location !== 'undefined' && typeof location.pathname === 'string' && location.pathname.startsWith('/shorts/'));
+    } catch (e) {}
+    if (inShorts && (s.shortsTranslateMode === 'default' || s.shortsTranslateMode === 'dual')) {
+      return s.shortsTranslateMode === 'dual';
+    }
+    return s.translateMode === 'dual';
+  }
+
+  function isDualRomajiNeededForDialogue(dialogue) {
+    const s = ITL.settings;
+    if (!s || !isActiveDualMode()) return false;
+    if (s.dualTopTrack === 'original') return false;
+    // Only Japanese cues rely on Google's Romaji track; Korean/Chinese/Latin Dual mode shows original CC on top
+    const script = detectScriptFamily(dialogue);
+    if (script === 'hangul' || script === 'latin' || script === 'cyrillic') return false;
+    if (/[\u3040-\u30ff]/.test(dialogue)) return true;
+    if (script === 'cjk') {
+      return getSessionSourceLang() !== 'zh-CN';
+    }
+    return false;
+  }
+
   function canUseContextForDialogue(dialogue, now = Date.now()) {
-    // In Dual mode, always translate each cue standalone so Google returns 100% pure single-cue Romaji
-    if (ITL.settings && ITL.settings.translateMode === 'dual') return false;
+    // Only keep Japanese Dual-Romaji cues standalone so Romaji stays 100% single-cue;
+    // Korean / Chinese / Original-Top Dual mode unlocks full Context Window accuracy!
+    if (isDualRomajiNeededForDialogue(dialogue)) return false;
     const mode = getTranslationQualityMode();
     if (mode === 'fast') return false;
     const anchors = getContextAnchors(now);
@@ -271,7 +471,10 @@ window.ImmerseTL = window.ImmerseTL || {};
       lastContextRomaji = (romaji || "").trim();
       lastContextTimestamp = now;
     } else {
-      resetContext();
+      contextHistory = [];
+      lastContextSource = "";
+      lastContextRomaji = "";
+      lastContextTimestamp = 0;
     }
   }
 
@@ -297,29 +500,37 @@ window.ImmerseTL = window.ImmerseTL || {};
       return translationCache.get(fullCacheKey);
     }
 
-    if (prefix) {
+    if (dialogue !== text) {
       const dlgCacheKey = `${targetLang}:${dialogue}`;
       if (translationCache.has(dlgCacheKey)) {
         const cachedDlg = translationCache.get(dlgCacheKey);
-        return { ...cachedDlg, translation: reattachSpeakerPrefix(prefix, cachedDlg.translation) };
+        return prefix
+          ? { ...cachedDlg, translation: reattachSpeakerPrefix(prefix, cachedDlg.translation) }
+          : cachedDlg;
       }
     }
 
     return null;
   }
 
-  function getActiveGlossaryEntries() {
+  function getActiveGlossaryEntries(sampleText = '') {
     if (!ITL.settings || ITL.settings.glossaryEnabled === false) return [];
+    if (sampleText && ITL.channelProfile && typeof ITL.channelProfile.observeCaptionForAutoPack === 'function') {
+      ITL.channelProfile.observeCaptionForAutoPack(sampleText, { silent: true });
+    }
     const custom = Array.isArray(ITL.settings.customGlossary) ? ITL.settings.customGlossary : [];
     const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
     if (commonApi && typeof commonApi.getMergedGlossaryEntries === 'function') {
-      return commonApi.getMergedGlossaryEntries(custom, {
-        includeWuwa: ITL.settings.wuwaGlossaryEnabled !== false,
-        includeGenshin: ITL.settings.genshinGlossaryEnabled !== false,
-        includeHsr: ITL.settings.hsrGlossaryEnabled !== false,
-        includeZzz: ITL.settings.zzzGlossaryEnabled !== false,
-        includeArknights: ITL.settings.arknightsGlossaryEnabled !== false
-      });
+      const packOpts = typeof commonApi.resolveGlossaryPackOptions === 'function'
+        ? commonApi.resolveGlossaryPackOptions(ITL.settings, ITL.autoDetectedPacks)
+        : {
+            includeWuwa: ITL.settings.wuwaGlossaryEnabled !== false,
+            includeGenshin: ITL.settings.genshinGlossaryEnabled === true,
+            includeHsr: ITL.settings.hsrGlossaryEnabled === true,
+            includeZzz: ITL.settings.zzzGlossaryEnabled === true,
+            includeArknights: ITL.settings.arknightsGlossaryEnabled === true
+          };
+      return commonApi.getMergedGlossaryEntries(custom, packOpts);
     }
     return custom;
   }
@@ -330,7 +541,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (!text) return 'en';
     if (/[\u3040-\u309F\u30A0-\u30FF]/.test(text)) return 'ja';
     if (/[\uAC00-\uD7AF]/.test(text)) return 'ko';
-    if (/[\u4E00-\u9FFF]/.test(text)) return 'ja';
+    if (/[\u4E00-\u9FFF]/.test(text)) return getSessionSourceLang() === 'zh-CN' ? 'zh' : 'ja';
     return 'en';
   }
 
@@ -349,21 +560,36 @@ window.ImmerseTL = window.ImmerseTL || {};
 
       const pairKey = `${sourceLanguage}->${targetLanguage}`;
       let instance = localTranslatorCache.get(pairKey);
-      if (!instance) {
-        const status = await api.availability({ sourceLanguage, targetLanguage });
-        if (status !== 'available' && status !== 'readily') return null;
-        instance = await api.create({ sourceLanguage, targetLanguage });
-        if (!instance || typeof instance.translate !== 'function') return null;
-        localTranslatorCache.set(pairKey, instance);
+      if (instance && typeof instance.then === 'function') {
+        instance = await instance;
+      } else if (!instance) {
+        const createPromise = (async () => {
+          const status = await api.availability({ sourceLanguage, targetLanguage });
+          if (status !== 'available' && status !== 'readily') return null;
+          const created = await api.create({ sourceLanguage, targetLanguage });
+          return (created && typeof created.translate === 'function') ? created : null;
+        })();
+        localTranslatorCache.set(pairKey, createPromise);
+        instance = await createPromise;
+        if (instance) {
+          localTranslatorCache.set(pairKey, instance);
+        } else {
+          localTranslatorCache.delete(pairKey);
+        }
       }
-
-      const translated = await instance.translate(dialogue);
-      if (!translated || typeof translated !== 'string') return null;
+      if (!instance) return null;
 
       const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
-      const glossaryEntries = getActiveGlossaryEntries();
+      const glossaryEntries = getActiveGlossaryEntries(dialogue);
+      const preMasked = (glossaryEntries.length > 0 && commonApi && typeof commonApi.applyGlossaryPreTranslate === 'function')
+        ? commonApi.applyGlossaryPreTranslate(dialogue, glossaryEntries, { pass: 'pre', naturalNouns: false, targetLang })
+        : { maskedText: dialogue, tokens: [] };
+
+      const translated = await instance.translate(preMasked.maskedText);
+      if (!translated || typeof translated !== 'string') return null;
+
       const finalTrans = (glossaryEntries.length > 0 && commonApi && typeof commonApi.applyGlossaryPostTranslate === 'function')
-        ? commonApi.applyGlossaryPostTranslate(translated, glossaryEntries, [])
+        ? commonApi.applyGlossaryPostTranslate(translated, glossaryEntries, preMasked.tokens)
         : translated;
 
       return {
@@ -377,9 +603,14 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
   }
 
-  function sendTranslationRequest(queryText, targetLang, reqId, timestamp, forcedSourceLang = 'auto') {
-    const isDualMode = Boolean(ITL.settings && (ITL.settings.translateMode === 'dual' || ITL.settings.shortsTranslateMode === 'dual'));
-    const inFlightKey = `${forcedSourceLang}:${targetLang}:${isDualMode ? '1' : '0'}:${queryText}`;
+  function sendTranslationRequest(queryText, targetLang, reqId, timestamp, forcedSourceLang = 'auto', reqOptions = {}) {
+    const isDualMode = isActiveDualMode();
+    const wantOriginalTop = Boolean(ITL.settings && ITL.settings.dualTopTrack === 'original');
+    const needRomaji = isDualMode && !wantOriginalTop && !reqOptions.isRescue && (
+      forcedSourceLang === 'ja' ||
+      (forcedSourceLang === 'auto' && !/[\uac00-\ud7af]/.test(queryText))
+    );
+    const inFlightKey = `${forcedSourceLang}:${targetLang}:${needRomaji ? '1' : '0'}:${queryText}`;
     if (inFlightRequests.has(inFlightKey)) {
       return inFlightRequests.get(inFlightKey);
     }
@@ -387,19 +618,28 @@ window.ImmerseTL = window.ImmerseTL || {};
     const reqPromise = new Promise((resolve) => {
       try {
         const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
-        const glossaryEntries = getActiveGlossaryEntries();
+        const glossaryEntries = getActiveGlossaryEntries(queryText);
+        const useNaturalNouns = forcedSourceLang === 'ko' || forcedSourceLang === 'ja' || /[\uac00-\ud7af\u3040-\u30ff]/.test(queryText);
         const preMasked = (glossaryEntries.length > 0 && commonApi && typeof commonApi.applyGlossaryPreTranslate === 'function')
-          ? commonApi.applyGlossaryPreTranslate(queryText, glossaryEntries)
+          ? commonApi.applyGlossaryPreTranslate(queryText, glossaryEntries, { pass: 'pre', naturalNouns: useNaturalNouns, targetLang })
           : { maskedText: queryText, tokens: [] };
+
+        let outgoingText = preMasked.maskedText;
+        // Apply KR/JP slang paraphrase & unpunctuated live-ASR clause splitting after glossary masking
+        // (so user Custom Glossary always wins, and Japanese Dual Romaji stays faithful to spoken audio).
+        if (!needRomaji) {
+          outgoingText = normalizeStreamSlang(outgoingText, forcedSourceLang);
+          outgoingText = injectClauseBoundaries(outgoingText, forcedSourceLang);
+        }
 
         let isResolved = false;
         const fallbackTimeout = setTimeout(() => {
           if (!isResolved) {
-            debugLog(`[ImmerseTL-DEBUG] sendMessage 6000ms timeout - reqId: ${reqId}`);
+            debugLog(`[ImmerseTL-DEBUG] sendMessage 8000ms timeout - reqId: ${reqId}`);
             isResolved = true;
             resolve(null);
           }
-        }, 6000);
+        }, 8000);
 
         if (!chrome.runtime || !chrome.runtime.sendMessage) {
           clearTimeout(fallbackTimeout);
@@ -407,7 +647,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         }
 
         chrome.runtime.sendMessage(
-          { action: 'fetchTranslation', text: preMasked.maskedText, targetLang: targetLang, needRomaji: isDualMode, sourceLang: forcedSourceLang },
+          { action: 'fetchTranslation', text: outgoingText, targetLang: targetLang, needRomaji: needRomaji, sourceLang: forcedSourceLang },
           (response) => {
             if (isResolved) return;
             isResolved = true;
@@ -418,6 +658,9 @@ window.ImmerseTL = window.ImmerseTL || {};
 
             if (chrome.runtime.lastError || !response || !response.success) {
               const errMsg = chrome.runtime.lastError?.message || response?.error || 'unknown';
+              if (response && response.rateLimited === true && ITL.overlay && typeof ITL.overlay.setRateLimitBanner === 'function') {
+                ITL.overlay.setRateLimitBanner(true);
+              }
               if (!String(errMsg).toLowerCase().includes('abort')) {
                 debugLog(`[ImmerseTL-DEBUG] Proxy API Translation Error - reqId: ${reqId}, msg: ${errMsg}`);
               }
@@ -425,14 +668,24 @@ window.ImmerseTL = window.ImmerseTL || {};
               return;
             }
 
+            if (ITL.overlay && typeof ITL.overlay.setRateLimitBanner === 'function') {
+              ITL.overlay.setRateLimitBanner(false);
+            }
+
             const rawTrans = response.translation || "";
             const rawRomaji = response.romaji || "";
             const finalTrans = (glossaryEntries.length > 0 && commonApi && typeof commonApi.applyGlossaryPostTranslate === 'function')
-              ? commonApi.applyGlossaryPostTranslate(rawTrans, glossaryEntries, preMasked.tokens)
+              ? commonApi.applyGlossaryPostTranslate(rawTrans, glossaryEntries, preMasked.tokens, { pass: 'post' })
               : rawTrans;
             const finalRomaji = (preMasked.tokens.length > 0 && commonApi && typeof commonApi.restoreGlossaryRomaji === 'function')
               ? commonApi.restoreGlossaryRomaji(rawRomaji, preMasked.tokens)
               : rawRomaji;
+
+            const baseTgtForRecord = String(targetLang || '').toLowerCase().split('-')[0];
+            const echoedRaw = LATIN_TARGET_LANGS.has(baseTgtForRecord) && countForeignChars(queryText) >= 2 && countForeignChars(finalTrans) >= countForeignChars(queryText);
+            if (response.sourceLang && !reqOptions.skipSessionRecord && !echoedRaw) {
+              recordSessionSourceLang(response.sourceLang);
+            }
 
             resolve({
               translation: finalTrans,
@@ -467,21 +720,185 @@ window.ImmerseTL = window.ImmerseTL || {};
   }
 
   const LATIN_TARGET_LANGS = new Set(['en', 'id', 'ms', 'es', 'fr', 'de', 'pt', 'it', 'vi', 'tl', 'nl', 'pl', 'tr']);
-  const UNTRANSLATED_FOREIGN_RUN_REGEX = /([\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af][\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af\s\u3000-\u303f\uff00-\uffefA-Za-z0-9\-']*[\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af])/g;
+  // Surgical contiguous foreign-script run matcher (does NOT swallow already-translated English phrases between two CJK chunks)
+  const UNTRANSLATED_FOREIGN_RUN_REGEX = /([\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af](?:[\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af\u3000-\u303f\uff00-\uffef]|(?:\s+(?=[\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af])))*[\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af])/g;
+  // Strictly Chinese-exclusive Simplified & Traditional chars (0% overlap with modern Japanese Jōyō Kanji!)
+  const CHINESE_EXCLUSIVE_CHAR_RE = /[们这为让说给还吗么从对关欢实听现样应种总个边过车长门问时进经东两书买亲們這讓嗎麼沒裡從對關歡實體聽樣應總經邊說會來與將兩學國點發覺戰氣廣當號圖變傳轉處條區寶萬樂聲畫數戲壞]/;
+  const BILINGUAL_CN_SPAN_RE = /([\u4e00-\u9fff\u3400-\u4dbf]{6,}|[\u4e00-\u9fff\u3400-\u4dbf]*[们这为让说给还吗么从对关欢实听现样应种总个边过车长门问时进经东两书买亲們這讓嗎麼沒裡從對關歡實體聽樣應總經邊說會來與將兩學國點發覺戰氣廣當號圖變傳轉處條區寶萬樂聲畫數戲壞][\u4e00-\u9fff\u3400-\u4dbf]*)/g;
+  const BILINGUAL_HANGUL_SPAN_RE = /([\uac00-\ud7af](?:[\uac00-\ud7af\s0-9,.!?~'’\-]*[\uac00-\ud7af])?)/g;
+  const FOREIGN_SCRIPT_CHAR_RE = /[\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af]/g;
+
+  /**
+   * Detects genuinely bilingual cues (e.g., JP VTuber + CN livestream, or KR streamer + CN/JP clip
+   * merged into one YouTube Live CC line) and segments them into 2-4 clean language-tagged chunks
+   * so fetchTranslation can translate all languages in parallel in a single round-trip.
+   * Returns null for normal single-language cues (O(1) fast path).
+   */
+  function splitBilingualCue(text, targetLang) {
+    if (!text || typeof text !== 'string') return null;
+    const baseTarget = String(targetLang || '').toLowerCase().split('-')[0];
+    if (!LATIN_TARGET_LANGS.has(baseTarget)) return null;
+    if (isDualRomajiNeededForDialogue(text)) return null;
+
+    const trimmed = text.trim();
+    if (trimmed.length < 6) return null;
+
+    const hangulCount = (trimmed.match(/[\uac00-\ud7af]/g) || []).length;
+    const kanaCount = (trimmed.match(/[\u3040-\u30ff]/g) || []).length;
+    const hanCount = (trimmed.match(/[\u4e00-\u9fff\u3400-\u4dbf]/g) || []).length;
+    const hasCnExclusive = CHINESE_EXCLUSIVE_CHAR_RE.test(trimmed);
+
+    const hasKrAndCjk = hangulCount >= 2 && (kanaCount >= 2 || hanCount >= 4 || (hanCount >= 2 && hasCnExclusive));
+    const hasJpAndCn = kanaCount >= 2 && ((hasCnExclusive && hanCount >= 3) || /[\u4e00-\u9fff\u3400-\u4dbf]{6,}/.test(trimmed));
+    if (!hasKrAndCjk && !hasJpAndCn) return null;
+
+    // Step 1: Partition into coarse raw pieces with tentative source language tags
+    const rawTokens = [];
+    const pushWithCnSplit = (subStr) => {
+      if (!subStr) return;
+      if (!/[\u3040-\u30ff]/.test(subStr)) {
+        const subHan = (subStr.match(/[\u4e00-\u9fff\u3400-\u4dbf]/g) || []).length;
+        if (subHan >= 2) {
+          const isShortJpKanji = subHan <= 4 && !CHINESE_EXCLUSIVE_CHAR_RE.test(subStr) && getSessionSourceLang() === 'ja';
+          rawTokens.push({ text: subStr, sl: isShortJpKanji ? 'ja' : 'zh-CN' });
+        } else {
+          rawTokens.push({ text: subStr, sl: 'neutral' });
+        }
+        return;
+      }
+      BILINGUAL_CN_SPAN_RE.lastIndex = 0;
+      let cursor = 0;
+      let m;
+      while ((m = BILINGUAL_CN_SPAN_RE.exec(subStr)) !== null) {
+        const span = m[0];
+        const spanHan = (span.match(/[\u4e00-\u9fff\u3400-\u4dbf]/g) || []).length;
+        if (spanHan < 3) continue;
+        if (m.index > cursor) {
+          const before = subStr.slice(cursor, m.index);
+          const tailAscii = before.match(/^(.+?[.!?。！？])\s*([A-Za-z0-9\-'’\s]+)$/);
+          if (tailAscii && /[\u3040-\u30ff]/.test(tailAscii[1])) {
+            rawTokens.push({ text: tailAscii[1], sl: 'ja' });
+            rawTokens.push({ text: tailAscii[2], sl: 'neutral' });
+          } else {
+            rawTokens.push({ text: before, sl: /[\u3040-\u30ff]/.test(before) ? 'ja' : 'neutral' });
+          }
+        }
+        rawTokens.push({ text: span, sl: 'zh-CN' });
+        cursor = m.index + span.length;
+      }
+      if (cursor < subStr.length) {
+        const rest = subStr.slice(cursor);
+        rawTokens.push({ text: rest, sl: /[\u3040-\u30ff]/.test(rest) ? 'ja' : 'neutral' });
+      }
+    };
+
+    if (hasKrAndCjk) {
+      BILINGUAL_HANGUL_SPAN_RE.lastIndex = 0;
+      let cursor = 0;
+      let m;
+      while ((m = BILINGUAL_HANGUL_SPAN_RE.exec(trimmed)) !== null) {
+        if (m.index > cursor) {
+          pushWithCnSplit(trimmed.slice(cursor, m.index));
+        }
+        rawTokens.push({ text: m[0], sl: 'ko' });
+        cursor = m.index + m[0].length;
+      }
+      if (cursor < trimmed.length) {
+        pushWithCnSplit(trimmed.slice(cursor));
+      }
+    } else {
+      pushWithCnSplit(trimmed);
+    }
+
+    // Step 2: Attach neutral punctuation/ASCII chunks to adjacent language segment & merge same-lang neighbors
+    const merged = [];
+    let pendingNeutral = '';
+    for (let i = 0; i < rawTokens.length; i++) {
+      const tk = rawTokens[i];
+      if (!tk.text) continue;
+      if (tk.sl === 'neutral') {
+        const isPurePunct = /^[\s,.!?。！？、…~]+$/.test(tk.text);
+        const prevEndedSentence = merged.length > 0 && /[.!?。！？]\s*$/.test(merged[merged.length - 1].text);
+        if (merged.length > 0 && (isPurePunct || !prevEndedSentence)) {
+          merged[merged.length - 1].text += tk.text;
+        } else {
+          pendingNeutral += tk.text;
+        }
+        continue;
+      }
+      const chunkText = (pendingNeutral ? pendingNeutral + tk.text : tk.text);
+      pendingNeutral = '';
+      if (merged.length > 0 && merged[merged.length - 1].sl === tk.sl) {
+        merged[merged.length - 1].text += chunkText;
+      } else {
+        merged.push({ text: chunkText, sl: tk.sl });
+      }
+    }
+    if (pendingNeutral && merged.length > 0) {
+      merged[merged.length - 1].text += pendingNeutral;
+    }
+
+    const cleaned = merged
+      .map(s => ({ text: s.text.trim(), sl: s.sl }))
+      .filter(s => s.text && countForeignChars(s.text) >= 2);
+
+    const uniqueLangs = new Set(cleaned.map(s => s.sl));
+    if (cleaned.length < 2 || cleaned.length > 4 || uniqueLangs.size < 2) {
+      return null;
+    }
+    return cleaned;
+  }
+
+  function countForeignChars(str) {
+    if (!str) return 0;
+    const m = String(str).match(FOREIGN_SCRIPT_CHAR_RE);
+    return m ? m.length : 0;
+  }
 
   function detectDominantSourceLang(text, targetLang) {
     if (!text) return 'auto';
     const baseTarget = String(targetLang || '').toLowerCase().split('-')[0];
     const hangulCount = (text.match(/[\uac00-\ud7af]/g) || []).length;
-    if (hangulCount >= 2 && baseTarget !== 'ko') return 'ko';
     const kanaCount = (text.match(/[\u3040-\u30ff]/g) || []).length;
-    if (kanaCount >= 2 && baseTarget !== 'ja') return 'ja';
     const hanCount = (text.match(/[\u4e00-\u9fff\u3400-\u4dbf]/g) || []).length;
-    if (hanCount >= 3 && hangulCount === 0 && kanaCount === 0 && baseTarget !== 'zh') return 'zh-CN';
+    const latinCount = (text.match(/[A-Za-z]/g) || []).length;
+    const hasCnExclusive = CHINESE_EXCLUSIVE_CHAR_RE.test(text);
+
+    // Unmistakable Korean Hangul (including short 1-syllable cues like "왜", "뭐", without hijacking long English cues)
+    if (kanaCount === 0 && baseTarget !== 'ko' && (hangulCount >= 2 || (hangulCount === 1 && latinCount < 4))) {
+      if (hangulCount >= 2 && hangulCount * 2 >= latinCount && !hasCnExclusive) recordSessionSourceLang('ko');
+      return 'ko';
+    }
+    // Mixed JP Kana + Chinese-exclusive sentence in react streams: route to dominant side without polluting session lock
+    if (kanaCount >= 1 && hasCnExclusive && hanCount >= kanaCount * 2 && baseTarget !== 'zh') {
+      return 'zh-CN';
+    }
+    // Unmistakable Japanese Kana (including Kanji+1-Kana cues like "見て", "行く", "好き")
+    if (hangulCount === 0 && baseTarget !== 'ja' && (kanaCount >= 2 || (kanaCount === 1 && (hanCount >= 1 || latinCount < 4)))) {
+      if (!hasCnExclusive && (kanaCount >= 2 || (kanaCount === 1 && hanCount >= 1)) && (kanaCount + hanCount) * 2 >= latinCount) {
+        recordSessionSourceLang('ja');
+      }
+      return 'ja';
+    }
+    // Mixed Hangul + Kana: pick dominant script
+    if (hangulCount > 0 && kanaCount > 0) {
+      if (hangulCount >= kanaCount && baseTarget !== 'ko') return 'ko';
+      if (kanaCount > hangulCount && baseTarget !== 'ja') return 'ja';
+    }
+    // Pure Han/Kanji cues: distinguish Chinese sentences (>=6 Han or CN-exclusive chars) from short JP Kanji ("大丈夫", "了解")
+    if (hanCount >= 1 && hangulCount === 0 && kanaCount === 0) {
+      if ((hasCnExclusive || hanCount >= 6) && baseTarget !== 'zh') {
+        return 'zh-CN';
+      }
+      const sessionLang = getSessionSourceLang();
+      if (sessionLang === 'ja' && hanCount <= 4 && baseTarget !== 'ja') return 'ja';
+      if (sessionLang === 'zh-CN' && baseTarget !== 'zh') return 'zh-CN';
+      if (hanCount >= 5 && baseTarget !== 'zh') return 'zh-CN';
+    }
     return 'auto';
   }
 
-  async function rescueMixedScriptTranslation(translatedText, targetLang, reqId, timestamp) {
+  async function rescueMixedScriptTranslation(translatedText, targetLang, reqId, timestamp, failedSourceLang = '') {
     const baseTarget = String(targetLang || '').toLowerCase().split('-')[0];
     if (!LATIN_TARGET_LANGS.has(baseTarget) || !translatedText) return translatedText;
     const matches = translatedText.match(UNTRANSLATED_FOREIGN_RUN_REGEX);
@@ -489,15 +906,54 @@ window.ImmerseTL = window.ImmerseTL || {};
 
     let result = translatedText;
     const hasLatin = /[A-Za-z]/.test(translatedText);
-    for (const chunk of matches.slice(0, 3)) {
-      const cjkCount = (chunk.match(/[\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af]/g) || []).length;
-      if (cjkCount < (hasLatin ? 2 : 3)) continue;
-      let forcedSl = 'zh-CN';
-      if (/[\u3040-\u30ff]/.test(chunk)) forcedSl = 'ja';
-      else if (/[\uac00-\ud7af]/.test(chunk)) forcedSl = 'ko';
-      const rescued = await sendTranslationRequest(chunk, targetLang, reqId, timestamp, forcedSl);
-      if (rescued && rescued.translation && rescued.translation.trim()) {
-        result = result.replace(chunk, ' ' + rescued.translation.trim() + ' ');
+    const sessionLang = getSessionSourceLang();
+    const normFailed = normalizeSourceLangCode(failedSourceLang);
+
+    const uniqueChunks = Array.from(new Set(matches.slice(0, 4)));
+    const settled = await Promise.all(uniqueChunks.map(async (chunk) => {
+      const cjkCount = countForeignChars(chunk);
+      if (cjkCount < (hasLatin ? 2 : 3)) return null;
+
+      let primarySl = 'zh-CN';
+      if (/[\u3040-\u30ff]/.test(chunk)) {
+        primarySl = 'ja';
+      } else if (/[\uac00-\ud7af]/.test(chunk)) {
+        primarySl = 'ko';
+      } else if (normFailed === 'ja' || CHINESE_EXCLUSIVE_CHAR_RE.test(chunk) || cjkCount >= 5) {
+        // Pure Han chunk that survived a Japanese translation pass (or has >=5 Han / CN chars) is almost certainly Chinese!
+        primarySl = 'zh-CN';
+      } else if (normFailed === 'zh-CN') {
+        primarySl = 'ja';
+      } else {
+        primarySl = (sessionLang === 'ja') ? 'ja' : 'zh-CN';
+      }
+
+      let rescued = await sendTranslationRequest(chunk, targetLang, reqId, timestamp, primarySl, { isRescue: true, skipSessionRecord: true });
+      let rescuedText = (rescued && rescued.translation) ? rescued.translation.trim() : '';
+
+      // 2nd-chance fallback: if the primary rescue language echoed back untranslated foreign text,
+      // automatically retry once with the complementary CJK language (zh-CN <-> ja) or auto.
+      const stillForeign = !rescuedText || countForeignChars(rescuedText) >= Math.max(2, Math.ceil(cjkCount * 0.5));
+      if (stillForeign) {
+        const altSl = primarySl === 'ja' ? 'zh-CN' : (primarySl === 'zh-CN' ? 'ja' : 'auto');
+        if (altSl !== primarySl) {
+          const retryRes = await sendTranslationRequest(chunk, targetLang, reqId, timestamp, altSl, { isRescue: true, skipSessionRecord: true });
+          const retryText = (retryRes && retryRes.translation) ? retryRes.translation.trim() : '';
+          if (retryText && countForeignChars(retryText) < countForeignChars(rescuedText || chunk)) {
+            rescuedText = retryText;
+          }
+        }
+      }
+
+      if (rescuedText && countForeignChars(rescuedText) < cjkCount) {
+        return { chunk, rescuedText };
+      }
+      return null;
+    }));
+
+    for (const item of settled) {
+      if (item) {
+        result = result.split(item.chunk).join(' ' + item.rescuedText + ' ');
       }
     }
     return postProcessTranslation(result);
@@ -516,9 +972,10 @@ window.ImmerseTL = window.ImmerseTL || {};
     const reqId = globalRequestCount;
     const timestamp = Date.now();
     const inferredSl = detectDominantSourceLang(dialogue, targetLang);
+    const bilingualSegments = splitBilingualCue(dialogue, targetLang);
 
-    // 1. Guarded Short-Cue / VOD Context Path (only when opted in and guards pass)
-    if (useContext && canUseContextForDialogue(dialogue, timestamp)) {
+    // 1. Guarded Short-Cue / VOD Context Path (only when opted in, not bilingual, and guards pass)
+    if (useContext && !bilingualSegments && canUseContextForDialogue(dialogue, timestamp)) {
       const anchors = getContextAnchors(timestamp);
       const anchorBlock = anchors.map(a => buildAnchorSentence(a.source)).join('\n');
       const expectedLineCount = anchors.length + 1;
@@ -547,19 +1004,29 @@ window.ImmerseTL = window.ImmerseTL || {};
               extractedRomaji = romajiLines[expectedLineCount - 1];
             } else if (anchors.length === 1 && lastContextRomaji && ctxRaw.romaji.toLowerCase().startsWith(lastContextRomaji.toLowerCase())) {
               extractedRomaji = ctxRaw.romaji.slice(lastContextRomaji.length).replace(/^[.。、\s]+/, '').trim();
-            } else if (ITL.settings && ITL.settings.translateMode === 'dual') {
+            } else if (isActiveDualMode()) {
               romajiValid = false; // Fall back to standalone so Dual Romaji never mixes two cues
             }
           }
 
           if (romajiValid) {
-            const cleanDialogueTrans = await rescueMixedScriptTranslation(postProcessTranslation(transLines[expectedLineCount - 1]), targetLang, reqId, timestamp);
+            const cleanDialogueTrans = await rescueMixedScriptTranslation(
+              postProcessTranslation(transLines[expectedLineCount - 1]),
+              targetLang,
+              reqId,
+              timestamp,
+              (inferredSl && inferredSl !== 'auto') ? inferredSl : ctxRaw.sourceLang
+            );
             const dlgResult = {
               translation: cleanDialogueTrans,
               romaji: extractedRomaji,
               sourceLang: ctxRaw.sourceLang
             };
-            setCacheEntry(ctxCacheKey, dlgResult);
+            const baseTgt = String(targetLang || '').toLowerCase().split('-')[0];
+            const isUntranslatedEcho = LATIN_TARGET_LANGS.has(baseTgt) && countForeignChars(dialogue) >= 2 && countForeignChars(cleanDialogueTrans) >= countForeignChars(dialogue);
+            if (!isUntranslatedEcho) {
+              setCacheEntry(ctxCacheKey, dlgResult);
+            }
             recordContextDialogue(dialogue, extractedRomaji);
             return prefix
               ? { ...dlgResult, translation: reattachSpeakerPrefix(prefix, cleanDialogueTrans) }
@@ -577,16 +1044,56 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (useContext) recordContextDialogue(dialogue, hit.romaji);
       return hit;
     }
-    if (prefix && translationCache.has(dlgCacheKey)) {
+    if (dialogue !== text && translationCache.has(dlgCacheKey)) {
       debugLog(`[ImmerseTL-DEBUG] DIALOGUE CACHE HIT - reqId: ${reqId}, textLen: ${dialogue.length}`);
       const dlgHit = translationCache.get(dlgCacheKey);
-      const fullResult = { ...dlgHit, translation: reattachSpeakerPrefix(prefix, dlgHit.translation) };
+      const fullResult = prefix
+        ? { ...dlgHit, translation: reattachSpeakerPrefix(prefix, dlgHit.translation) }
+        : dlgHit;
       setCacheEntry(fullCacheKey, fullResult);
       if (useContext) recordContextDialogue(dialogue, dlgHit.romaji);
       return fullResult;
     }
 
-    // 3. Standalone Translation Fetch (on clean dialogue without speaker prefix)
+    // 3. Parallel Bilingual Pre-Segmenter (translates JP+CN / KR+CN / KR+JP react cues in 1 parallel round-trip)
+    if (bilingualSegments && bilingualSegments.length >= 2) {
+      debugLog(`[ImmerseTL-DEBUG] Parallel bilingual split (${bilingualSegments.length} segments) - reqId: ${reqId}`);
+      const segResults = await Promise.all(
+        bilingualSegments.map(seg =>
+          sendTranslationRequest(seg.text, targetLang, reqId, timestamp, seg.sl, { isRescue: true, skipSessionRecord: true })
+        )
+      );
+      if (segResults.some(r => r && r.translation)) {
+        const joined = segResults
+          .map((r, idx) => (r && r.translation && r.translation.trim()) ? r.translation.trim() : bilingualSegments[idx].text)
+          .join(' ');
+        const cleanDialogueTrans = await rescueMixedScriptTranslation(
+          postProcessTranslation(joined),
+          targetLang,
+          reqId,
+          timestamp,
+          bilingualSegments[0].sl
+        );
+        const dlgResult = {
+          translation: cleanDialogueTrans,
+          romaji: '',
+          sourceLang: bilingualSegments[0].sl
+        };
+        const baseTgtBi = String(targetLang || '').toLowerCase().split('-')[0];
+        const isUntranslatedBi = LATIN_TARGET_LANGS.has(baseTgtBi) && countForeignChars(dialogue) >= 2 && countForeignChars(cleanDialogueTrans) >= countForeignChars(dialogue);
+        if (!isUntranslatedBi) {
+          setCacheEntry(dlgCacheKey, dlgResult);
+        }
+        if (prefix) {
+          const fullResult = { ...dlgResult, translation: reattachSpeakerPrefix(prefix, cleanDialogueTrans) };
+          if (!isUntranslatedBi) setCacheEntry(fullCacheKey, fullResult);
+          return fullResult;
+        }
+        return dlgResult;
+      }
+    }
+
+    // 4. Standalone Translation Fetch (on clean dialogue without speaker prefix)
     debugLog(`[ImmerseTL-DEBUG] CACHE MISS - reqId: ${reqId}, textLen: ${dialogue.length}`);
     debugLog(`[ImmerseTL-DEBUG] Translation request START - reqId: ${reqId}, target: ${targetLang}, ts: ${timestamp}`);
 
@@ -599,14 +1106,24 @@ window.ImmerseTL = window.ImmerseTL || {};
         : localRes;
     }
 
-    const cleanDialogueTrans = await rescueMixedScriptTranslation(postProcessTranslation(rawRes.translation), targetLang, reqId, timestamp);
+    const cleanDialogueTrans = await rescueMixedScriptTranslation(
+      postProcessTranslation(rawRes.translation),
+      targetLang,
+      reqId,
+      timestamp,
+      (inferredSl && inferredSl !== 'auto') ? inferredSl : rawRes.sourceLang
+    );
     const dlgResult = {
       translation: cleanDialogueTrans,
       romaji: rawRes.romaji,
       sourceLang: rawRes.sourceLang
     };
 
-    setCacheEntry(dlgCacheKey, dlgResult);
+    const baseTgt = String(targetLang || '').toLowerCase().split('-')[0];
+    const isUntranslatedEcho = LATIN_TARGET_LANGS.has(baseTgt) && countForeignChars(dialogue) >= 2 && countForeignChars(cleanDialogueTrans) >= countForeignChars(dialogue);
+    if (!isUntranslatedEcho) {
+      setCacheEntry(dlgCacheKey, dlgResult);
+    }
     if (useContext) {
       recordContextDialogue(dialogue, rawRes.romaji);
     }
@@ -617,12 +1134,30 @@ window.ImmerseTL = window.ImmerseTL || {};
         romaji: rawRes.romaji,
         sourceLang: rawRes.sourceLang
       };
-      setCacheEntry(fullCacheKey, fullResult);
+      if (!isUntranslatedEcho) {
+        setCacheEntry(fullCacheKey, fullResult);
+      }
       return fullResult;
     }
 
     return dlgResult;
   }
+
+  const HIGHLIGHT_EMOJI_DICT = [
+    { regex: /(?<!-)\b(wkwk+|haha+|hehe+|lol+|lmao|rofl|xixi+)\b(?!-)/gi, emoji: '🤣' },
+    { regex: /(?<!-)\b(sugoi|keren|mantap|gila|wow|omg|astaga)\b(?!-)/gi, emoji: '✨' },
+    { regex: /(?<!-)\b(sedih|nangis|sad|hiks)\b(?!-)/gi, emoji: '😭' },
+    { regex: /(?<!-)\b(marah|kesel|angry|baka|yamete|stop)\b(?!-)/gi, emoji: '💢' },
+    { regex: /(?<!-)\b(kawaii|cute|lucu|gemes)\b(?!-)/gi, emoji: '🥰' },
+    { regex: /(?<!-)\b(terima kasih|makasih|arigatou|thanks|maaf|sorry|gomen)\b(?!-)/gi, emoji: '🙏' },
+    { regex: /(?<!-)\b(capek|lelah|tired)\b(?!-)/gi, emoji: '😩' },
+    { regex: /(?<!-)\b(lapar|makan|food|hungry)\b(?!-)/gi, emoji: '🤤' },
+    { regex: /(?<!-)\b(gg|menang|yatta|hore|win)\b(?!-)/gi, emoji: '🎉' },
+    { regex: /(?<!-)\b(anjir+|anjay+|bjir+|jir+|njir+)\b(?!-)/gi, emoji: '💀' },
+    { regex: /(?<!-)\b(bro|bang|cuy|bg|ges)\b(?!-)/gi, emoji: '🗿' },
+    { regex: /(?<!-)\b(uang|money|duit|pay|bayar|beli)\b(?!-)/gi, emoji: '💸' },
+    { regex: /(?<!-)\b(nani|arara|oops)\b(?!-)/gi, emoji: '' }
+  ];
 
   function escapeHtml(str) {
     if (!str) return "";
@@ -677,36 +1212,19 @@ window.ImmerseTL = window.ImmerseTL || {};
       });
 
       // 6. Numbers, Percentages & Quantities (e.g., 100%, 50px, 2026, 4.5km, 500円)
-      safe = safe.replace(/\b(\d+(?:[\.,]\d+)*(?:\s*(?:%|px|kg|km|m|cm|mm|s|min|h|fps|k|m|b|円|¥|\$|€|£))?)\b/gi, (m) => {
+      safe = safe.replace(/\b(\d+(?:[\.,]\d+)*(?:\s*(?:(?:px|kg|km|cm|mm|min|fps|[kmshb])\b|[%円¥$€£]))?)/gi, (m) => {
         return pushTag(`<span class="yt-highlight-number">${m}</span>`);
       });
     }
 
     // 7. Auto Emoji (CapCut Style) & Reaction Expressions
     // Negative hyphen lookbehind/lookahead prevents splitting compound words like "pay-to-play"
-    const emojiDict = [
-      { regex: /(?<!-)\b(wkwk+|haha+|hehe+|lol+|lmao|rofl|xixi+)\b(?!-)/gi, emoji: '🤣' },
-      { regex: /(?<!-)\b(sugoi|keren|mantap|gila|wow|omg|astaga)\b(?!-)/gi, emoji: '✨' },
-      { regex: /(?<!-)\b(sedih|nangis|sad|hiks)\b(?!-)/gi, emoji: '😭' },
-      { regex: /(?<!-)\b(marah|kesel|angry|baka|yamete|stop)\b(?!-)/gi, emoji: '💢' },
-      { regex: /(?<!-)\b(kawaii|cute|lucu|gemes)\b(?!-)/gi, emoji: '🥰' },
-      { regex: /(?<!-)\b(terima kasih|makasih|arigatou|thanks|maaf|sorry|gomen)\b(?!-)/gi, emoji: '🙏' },
-      { regex: /(?<!-)\b(capek|lelah|tired)\b(?!-)/gi, emoji: '😩' },
-      { regex: /(?<!-)\b(lapar|makan|food|hungry)\b(?!-)/gi, emoji: '🤤' },
-      { regex: /(?<!-)\b(gg|menang|yatta|hore|win)\b(?!-)/gi, emoji: '🎉' },
-      { regex: /(?<!-)\b(anjir+|anjay+|bjir+|jir+|njir+)\b(?!-)/gi, emoji: '💀' },
-      { regex: /(?<!-)\b(bro|bang|cuy|bg|ges)\b(?!-)/gi, emoji: '🗿' },
-      { regex: /(?<!-)\b(uang|money|duit|pay|bayar|beli)\b(?!-)/gi, emoji: '💸' },
-      { regex: /(?<!-)\b(nani|arara|oops)\b(?!-)/gi, emoji: '' }
-    ];
-
-    emojiDict.forEach(mapping => {
+    for (let i = 0; i < HIGHLIGHT_EMOJI_DICT.length; i++) {
+      const mapping = HIGHLIGHT_EMOJI_DICT[i];
+      if (!isGlowActive && !mapping.emoji) continue;
       safe = safe.replace(mapping.regex, (m) => {
         if (!isGlowActive) {
-          if (autoEmoji && mapping.emoji) {
-            return pushTag(`${m} <span class="yt-auto-emoji">${mapping.emoji}</span>`);
-          }
-          return m;
+          return pushTag(`${m} <span class="yt-auto-emoji">${mapping.emoji}</span>`);
         }
         let replacement = `<span class="yt-highlight-word">${m}</span>`;
         if (autoEmoji && mapping.emoji) {
@@ -714,12 +1232,15 @@ window.ImmerseTL = window.ImmerseTL || {};
         }
         return pushTag(replacement);
       });
-    });
+    }
 
-    // 8. Restore all tags safely
-    safe = safe.replace(/\x01TAG_(\d+)\x02/g, (_, index) => {
-      return tags[parseInt(index, 10)];
-    });
+    // 8. Restore all tags safely (bounded loop handles nested quotes inside brackets)
+    for (let p = 0; p < 3 && safe.includes('\x01TAG_'); p++) {
+      safe = safe.replace(/\x01TAG_(\d+)\x02/g, (_, index) => {
+        const idx = parseInt(index, 10);
+        return tags[idx] !== undefined ? tags[idx] : '';
+      });
+    }
 
     return safe;
   }
@@ -730,7 +1251,14 @@ window.ImmerseTL = window.ImmerseTL || {};
     highlightSafeText: highlightSafeText,
     separateSpeakerPrefix: separateSpeakerPrefix,
     cleanAsrNoise: cleanAsrNoise,
+    normalizeStreamSlang: normalizeStreamSlang,
+    injectClauseBoundaries: injectClauseBoundaries,
     detectScriptFamily: detectScriptFamily,
+    detectDominantSourceLang: detectDominantSourceLang,
+    splitBilingualCue: splitBilingualCue,
+    getSessionSourceLang: getSessionSourceLang,
+    recordSessionSourceLang: recordSessionSourceLang,
+    canUseContextForDialogue: canUseContextForDialogue,
     postProcessTranslation: postProcessTranslation,
     resetContext: resetContext,
     get cacheSize() { return translationCache.size; },
@@ -748,7 +1276,14 @@ window.ImmerseTL = window.ImmerseTL || {};
       highlightSafeText,
       separateSpeakerPrefix,
       cleanAsrNoise,
+      normalizeStreamSlang,
+      injectClauseBoundaries,
       detectScriptFamily,
+      detectDominantSourceLang,
+      splitBilingualCue,
+      getSessionSourceLang,
+      recordSessionSourceLang,
+      canUseContextForDialogue,
       postProcessTranslation,
       resetContext,
       get cacheSize() { return translationCache.size; },

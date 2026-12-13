@@ -874,5 +874,32 @@
   },
   "btnUnmuteChannel": {
     "message": "🔊 Aktifkan"
+  },
+  "lblSubMaxLines": {
+    "message": "Maks Baris"
+  },
+  "maxLinesAuto": {
+    "message": "Otomatis (Bebas)"
+  },
+  "maxLines2": {
+    "message": "2 Baris (Live Clamp)"
+  },
+  "maxLines3": {
+    "message": "3 Baris (Live Clamp)"
+  },
+  "lblAutoDetectPack": {
+    "message": "Deteksi Pack Game Otomatis"
+  },
+  "btnHistoryLatest": {
+    "message": "Terbaru"
+  },
+  "tipHistoryLatest": {
+    "message": "Lompat ke subtitle terbaru"
+  },
+  "tipHistoryCopy": {
+    "message": "Salin baris"
+  },
+  "tipHistoryCopied": {
+    "message": "Tersalin!"
   }
 }

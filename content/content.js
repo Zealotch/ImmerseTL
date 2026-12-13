@@ -12,6 +12,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
 
     // 2. Discard pending cue stabilizer timers & state without emitting stale cues
+    if (ITL.captionSource && typeof ITL.captionSource.clearDelayQueue === 'function') {
+      ITL.captionSource.clearDelayQueue();
+    }
     if (ITL.cueStabilizer && typeof ITL.cueStabilizer.cleanup === 'function') {
       ITL.cueStabilizer.cleanup();
     }
@@ -42,6 +45,7 @@ window.ImmerseTL = window.ImmerseTL || {};
   }
 
   function initPage() {
+    if (!chrome || !chrome.runtime || !chrome.runtime.id) return;
     if (ITL.overlay && typeof ITL.overlay.create === 'function') {
       ITL.overlay.create();
     }
@@ -66,6 +70,7 @@ window.ImmerseTL = window.ImmerseTL || {};
   }
 
   function ensureCaptionReady() {
+    if (!chrome || !chrome.runtime || !chrome.runtime.id) return;
     if (ITL.overlay && typeof ITL.overlay.create === 'function') {
       ITL.overlay.create();
     }
@@ -77,6 +82,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
     if (ITL.captionSource && typeof ITL.captionSource.syncCurrentCaption === 'function') {
       ITL.captionSource.syncCurrentCaption();
+    }
+    if (ITL.channelProfile && typeof ITL.channelProfile.syncAutoGlossaryPacks === 'function') {
+      ITL.channelProfile.syncAutoGlossaryPacks();
     }
   }
 
@@ -101,11 +109,27 @@ window.ImmerseTL = window.ImmerseTL || {};
       scheduleEnsureReady(300);
       return;
     }
+    const prevUrl = lastNavUrl;
     lastNavUrl = curUrl;
     console.log("[ImmerseTL] SPA Navigation detected, cleaning up & re-initializing...");
     if (initPageTimerId) {
       clearTimeout(initPageTimerId);
       initPageTimerId = null;
+    }
+    if (readyRetryTimerId) {
+      clearTimeout(readyRetryTimerId);
+      readyRetryTimerId = null;
+    }
+    const isShortsToShorts = prevUrl.includes('/shorts/') && curUrl.includes('/shorts/');
+    if (isShortsToShorts) {
+      if (ITL.captionSource && typeof ITL.captionSource.checkObserver === 'function') {
+        ITL.captionSource.checkObserver();
+      }
+      initPageTimerId = setTimeout(() => {
+        initPageTimerId = null;
+        ensureCaptionReady();
+      }, 200);
+      return;
     }
     cleanupPage();
     initPageTimerId = setTimeout(() => {
@@ -117,10 +141,18 @@ window.ImmerseTL = window.ImmerseTL || {};
   // Clear pending caption/translation timers when user seeks on the YouTube timeline
   document.addEventListener('seeking', (e) => {
     if (!e || !e.target || e.target.tagName !== 'VIDEO') return;
+    if (typeof e.target.closest === 'function') {
+      if (e.target.closest('ytd-reel-video-renderer:not([is-active])')) return;
+      const curPath = (typeof location !== 'undefined' && typeof location.pathname === 'string') ? location.pathname : '';
+      if (curPath.startsWith('/watch') && e.target.closest('#inline-preview-player')) return;
+    }
     if (!isProgrammaticResumeSeek && pendingResumeTarget) {
       pendingResumeTarget = null;
       resumeCheckTimers.forEach(id => clearTimeout(id));
       resumeCheckTimers = [];
+    }
+    if (ITL.captionSource && typeof ITL.captionSource.clearDelayQueue === 'function') {
+      ITL.captionSource.clearDelayQueue();
     }
     if (ITL.cueStabilizer && typeof ITL.cueStabilizer.cleanup === 'function') {
       ITL.cueStabilizer.cleanup();
@@ -133,7 +165,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
   }, true);
 
-  // Fullscreen Management for both Locked & Free-Floating Overlays
+  // Fullscreen Management for Overlay & History Panel (always reparent History into fullscreenElement so it stays visible)
   document.addEventListener('fullscreenchange', () => {
     if (ITL.overlay && typeof ITL.overlay.updatePositioningMode === 'function') {
       ITL.overlay.updatePositioningMode();
@@ -142,14 +174,18 @@ window.ImmerseTL = window.ImmerseTL || {};
       ITL.overlay.updateControlsAvoidance();
     }
 
-    const isFree = ITL.settings ? (ITL.settings.isFreeFloating === true) : false;
-    if (!isFree) return;
-
-    const history = document.getElementById('yt-smart-translate-history');
-    if (document.fullscreenElement) {
-      if (history) document.fullscreenElement.appendChild(history);
-    } else {
-      if (history) document.body.appendChild(history);
+    const history = (ITL.history && ITL.history.overlay) || document.getElementById('yt-smart-translate-history');
+    if (history) {
+      if (document.fullscreenElement) {
+        document.fullscreenElement.appendChild(history);
+      } else if (ITL.history && typeof ITL.history.updatePositioningMode === 'function') {
+        ITL.history.updatePositioningMode();
+      } else {
+        document.body.appendChild(history);
+      }
+      if (ITL.history && typeof ITL.history.ensureInBounds === 'function') {
+        ITL.history.ensureInBounds();
+      }
     }
   });
 
@@ -211,12 +247,31 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
   }
 
+  function isWatchLiveStream() {
+    if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+      if (document.querySelector('.html5-video-player.ytp-live')) return true;
+    }
+    return Boolean(ITL.cueStabilizer && typeof ITL.cueStabilizer.isLiveStream === 'function' && ITL.cueStabilizer.isLiveStream());
+  }
+
+  function getMainWatchVideo() {
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return null;
+    const v = document.querySelector('#movie_player video');
+    if (v && (!v.closest || !v.closest('#inline-preview-player'))) return v;
+    return null;
+  }
+
   function saveCurrentWatchTimestamp(videoEl) {
     try {
       if (typeof sessionStorage === 'undefined') return;
+      if (isWatchLiveStream()) return;
+      if (typeof document !== 'undefined' && typeof document.querySelector === 'function' && document.querySelector('.html5-video-player.ad-showing, .html5-video-player.ad-interrupting')) {
+        return;
+      }
       const vid = getCurrentWatchVideoId();
-      const vidEl = videoEl || document.querySelector('video');
-      if (!vid || !vidEl || !Number.isFinite(vidEl.duration) || vidEl.duration <= 0) return;
+      const vidEl = videoEl || getMainWatchVideo();
+      if (!vid || !vidEl || (vidEl.closest && vidEl.closest('#inline-preview-player'))) return;
+      if (!Number.isFinite(vidEl.duration) || vidEl.duration <= 0) return;
       const t = Math.floor(vidEl.currentTime || 0);
       if (t >= 5) {
         sessionStorage.setItem(RESUME_STORAGE_KEY, JSON.stringify({ videoId: vid, time: t, savedAt: Date.now() }));
@@ -244,6 +299,10 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function applyPendingResume(videoEl) {
     if (!pendingResumeTarget || !videoEl) return;
+    if (isWatchLiveStream() || (videoEl.closest && videoEl.closest('#inline-preview-player'))) {
+      pendingResumeTarget = null;
+      return;
+    }
     const vid = getCurrentWatchVideoId();
     if (!vid || pendingResumeTarget.videoId !== vid) {
       pendingResumeTarget = null;
@@ -288,6 +347,7 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   document.addEventListener('timeupdate', (e) => {
     if (!e || !e.target || e.target.tagName !== 'VIDEO') return;
+    if (e.target.closest && e.target.closest('#inline-preview-player')) return;
     if (pendingResumeTarget) return;
     const now = Date.now();
     if (now - lastResumeSaveTs >= 2000) {

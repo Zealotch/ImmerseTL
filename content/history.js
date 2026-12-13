@@ -8,11 +8,14 @@ window.ImmerseTL = window.ImmerseTL || {};
 (function (ITL) {
   let subtitleHistory = [];
   const MAX_HISTORY = 3000;
+  const DEFAULT_RENDER_WINDOW = 200;
+  let historyRenderWindow = DEFAULT_RENDER_WINDOW;
   let historyOverlay = null;
   let historyContent = null;
   let searchInputEl = null;
   let searchClearBtnEl = null;
   let exportMenuEl = null;
+  let latestBtnEl = null;
   let isHistoryMinimized = false;
   let searchQuery = '';
 
@@ -83,9 +86,30 @@ window.ImmerseTL = window.ImmerseTL || {};
     return JSON.stringify(items, null, 2);
   }
 
+  function resolveActiveVideo() {
+    if (typeof document === 'undefined') return null;
+    if (typeof document.querySelector === 'function') {
+      const prioritySelectors = [
+        'ytd-reel-video-renderer[is-active] video',
+        '.html5-video-player.playing-mode video',
+        '#movie_player video'
+      ];
+      for (const sel of prioritySelectors) {
+        const cand = document.querySelector(sel);
+        if (cand && Number.isFinite(cand.currentTime)) return cand;
+      }
+    }
+    if (typeof document.querySelectorAll === 'function') {
+      const videos = document.querySelectorAll('video');
+      for (const v of videos) {
+        if (v && !v.paused && !v.ended && Number.isFinite(v.currentTime)) return v;
+      }
+    }
+    return typeof document.querySelector === 'function' ? document.querySelector('video') : null;
+  }
+
   function getCurrentVideoTimeSec() {
-    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return null;
-    const video = document.querySelector('video');
+    const video = resolveActiveVideo();
     if (!video || !Number.isFinite(video.currentTime) || video.currentTime < 0) return null;
     // Skip non-DVR live streams where duration is Infinity and seekable range is tiny
     if (!Number.isFinite(video.duration) && (!video.seekable || video.seekable.length === 0)) return null;
@@ -94,12 +118,14 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function seekToVideoTime(sec) {
     if (!Number.isFinite(sec) || sec < 0) return false;
-    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return false;
-    const video = document.querySelector('video');
+    const video = resolveActiveVideo();
     if (!video) return false;
     try {
       // Discard any in-flight cue timers from the previous playback position
       // so stale captions cannot be stamped with the newly seeked timestamp
+      if (ITL.captionSource && typeof ITL.captionSource.clearDelayQueue === 'function') {
+        ITL.captionSource.clearDelayQueue();
+      }
       if (ITL.cueStabilizer && typeof ITL.cueStabilizer.cleanup === 'function') {
         ITL.cueStabilizer.cleanup();
       }
@@ -126,7 +152,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     document.body.appendChild(a);
     if (typeof a.click === 'function') a.click();
     document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function updateLocaleStrings() {
@@ -151,6 +177,11 @@ window.ImmerseTL = window.ImmerseTL || {};
     const closeBtn = historyOverlay.querySelector('.yt-history-close-btn');
     if (closeBtn) closeBtn.title = getLocaleText('btnHistoryClose', 'Close');
 
+    if (latestBtnEl) {
+      latestBtnEl.textContent = '▼ ' + getLocaleText('btnHistoryLatest', 'Latest');
+      latestBtnEl.title = getLocaleText('tipHistoryLatest', 'Jump to latest subtitle');
+    }
+
     if (searchInputEl) {
       searchInputEl.placeholder = getLocaleText('logSearchPlaceholder', '🔍 Search transcript...');
     }
@@ -165,9 +196,30 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
   }
 
+  function isShortsPage() {
+    try {
+      return typeof location !== 'undefined' && typeof location.pathname === 'string' && location.pathname.startsWith('/shorts/');
+    } catch (e) {
+      return false;
+    }
+  }
+
   function getTargetContainer() {
     const isFree = ITL.settings ? (ITL.settings.isFreeFloating === true) : false;
-    return isFree ? document.body : (document.querySelector('.html5-video-player') || document.querySelector('#movie_player') || document.body);
+    const fsEl = (typeof document !== 'undefined' && document.fullscreenElement) ? document.fullscreenElement : null;
+    if (fsEl && fsEl.isConnected !== false) {
+      if (isFree) return fsEl;
+      if (typeof fsEl.matches === 'function' && fsEl.matches('.html5-video-player, #movie_player, #shorts-player')) {
+        return fsEl;
+      }
+      if (typeof fsEl.querySelector === 'function') {
+        const fsPlayer = fsEl.querySelector('#movie_player, #shorts-player, .html5-video-player');
+        if (fsPlayer) return fsPlayer;
+      }
+      return fsEl;
+    }
+    if (isFree || isShortsPage()) return document.body;
+    return (document.querySelector('#movie_player') || document.querySelector('.html5-video-player') || document.body);
   }
 
   function updatePositioningMode() {
@@ -177,7 +229,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         container.appendChild(historyOverlay);
       }
       const isFree = ITL.settings ? (ITL.settings.isFreeFloating === true) : false;
-      historyOverlay.style.position = isFree ? 'fixed' : 'absolute';
+      historyOverlay.style.position = (isFree || isShortsPage()) ? 'fixed' : 'absolute';
     }
   }
 
@@ -188,8 +240,11 @@ window.ImmerseTL = window.ImmerseTL || {};
   function ensureInBounds() {
     if (!historyOverlay || typeof historyOverlay.getBoundingClientRect !== 'function') return;
     const isFree = ITL.settings ? (ITL.settings.isFreeFloating === true) : false;
+    const fsEl = (typeof document !== 'undefined' && document.fullscreenElement) ? document.fullscreenElement : null;
     let boundsRect = null;
-    if (isFree) {
+    if (fsEl && typeof fsEl.getBoundingClientRect === 'function') {
+      boundsRect = fsEl.getBoundingClientRect();
+    } else if (isFree || isShortsPage()) {
       if (typeof window !== 'undefined' && window.innerWidth && window.innerHeight) {
         boundsRect = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight, width: window.innerWidth, height: window.innerHeight };
       }
@@ -237,12 +292,14 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (isDetached(historyOverlay)) {
       historyOverlay = null;
       historyContent = null;
+      latestBtnEl = null;
     }
 
     let existing = document.getElementById('yt-smart-translate-history');
     if (existing) {
       historyOverlay = existing;
       historyContent = document.getElementById('yt-history-content');
+      latestBtnEl = historyOverlay.querySelector ? historyOverlay.querySelector('.yt-history-latest-btn') : null;
       if (historyOverlay.parentElement !== container) {
         container.appendChild(historyOverlay);
       }
@@ -259,21 +316,76 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
   }
 
+  function isHistoryAtBottom() {
+    if (!historyContent) return true;
+    const scrollHeight = Number(historyContent.scrollHeight) || 0;
+    const clientHeight = Number(historyContent.clientHeight) || 0;
+    if (scrollHeight <= clientHeight) return true;
+    const scrollTop = Number(historyContent.scrollTop) || 0;
+    return (scrollHeight - scrollTop - clientHeight) < 35;
+  }
+
+  function updateLatestButtonVisibility() {
+    if (!latestBtnEl) return;
+    const shouldShow = !isHistoryMinimized && !searchQuery.trim() && subtitleHistory.length > 0 && !isHistoryAtBottom();
+    latestBtnEl.style.display = shouldShow ? 'inline-flex' : 'none';
+  }
+
+  function formatHistoryRowCopyText(item) {
+    if (!item) return '';
+    if (item.translation) {
+      return item.romaji ? `${item.romaji}\n${item.translation}` : item.translation;
+    }
+    return item.raw || '';
+  }
+
+  function fallbackCopyWithTextarea(text) {
+    try {
+      if (typeof document !== 'undefined' && typeof document.createElement === 'function' && document.body) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        ta.style.pointerEvents = 'none';
+        document.body.appendChild(ta);
+        if (typeof ta.select === 'function') ta.select();
+        const ok = typeof document.execCommand === 'function' ? document.execCommand('copy') : false;
+        document.body.removeChild(ta);
+        return Boolean(ok);
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function copyTextToClipboard(text) {
+    if (!text) return Promise.resolve(false);
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        return navigator.clipboard.writeText(text).then(() => true).catch(() => fallbackCopyWithTextarea(text));
+      }
+    } catch (e) {}
+    return Promise.resolve(fallbackCopyWithTextarea(text));
+  }
+
   function createHistoryOverlay(container) {
     let existing = document.getElementById('yt-smart-translate-history');
     if (existing) {
       historyOverlay = existing;
       historyContent = document.getElementById('yt-history-content');
+      latestBtnEl = historyOverlay.querySelector ? historyOverlay.querySelector('.yt-history-latest-btn') : null;
       return historyOverlay;
     }
 
     historyOverlay = document.createElement('div');
     historyOverlay.id = 'yt-smart-translate-history';
+    if (isHistoryMinimized && historyOverlay.classList) {
+      historyOverlay.classList.add('minimized');
+    }
     historyOverlay.style.display = (ITL.settings && ITL.settings.showHistory) ? 'flex' : 'none';
     historyOverlay.style.setProperty('--drag-x', (ITL.settings ? ITL.settings.historyDragX : 0) + 'px');
     historyOverlay.style.setProperty('--drag-y', (ITL.settings ? ITL.settings.historyDragY : 0) + 'px');
-
-    updatePositioningMode();
+    const isFreeInit = ITL.settings ? (ITL.settings.isFreeFloating === true) : false;
+    historyOverlay.style.position = (isFreeInit || isShortsPage()) ? 'fixed' : 'absolute';
 
     // Header Container
     const headerContainer = document.createElement('div');
@@ -331,6 +443,12 @@ window.ImmerseTL = window.ImmerseTL || {};
     exportBtn.onclick = (e) => {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
       if (subtitleHistory.length === 0) return;
+      if (isHistoryMinimized) {
+        isHistoryMinimized = false;
+        if (historyOverlay && historyOverlay.classList) historyOverlay.classList.remove('minimized');
+        minBtn.textContent = '−';
+        minBtn.title = getLocaleText('btnHistoryMin', 'Minimize');
+      }
       exportMenuEl.style.display = exportMenuEl.style.display === 'none' ? 'flex' : 'none';
     };
 
@@ -342,6 +460,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     clearBtn.onclick = (e) => {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
       subtitleHistory = [];
+      historyRenderWindow = DEFAULT_RENDER_WINDOW;
       if (exportMenuEl) exportMenuEl.style.display = 'none';
       renderHistory();
     };
@@ -367,6 +486,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         minBtn.title = getLocaleText('btnHistoryMin', 'Minimize');
         if (historyContent) historyContent.scrollTop = historyContent.scrollHeight;
       }
+      updateLatestButtonVisibility();
     };
 
     // Close Button (X)
@@ -407,19 +527,17 @@ window.ImmerseTL = window.ImmerseTL || {};
     searchInputEl.onkeydown = stopPlayerKeys;
     searchInputEl.onkeyup = stopPlayerKeys;
     searchInputEl.onkeypress = stopPlayerKeys;
-    if (typeof searchInputEl.addEventListener === 'function') {
-      searchInputEl.addEventListener('keydown', stopPlayerKeys);
-      searchInputEl.addEventListener('keyup', stopPlayerKeys);
-      searchInputEl.addEventListener('keypress', stopPlayerKeys);
-    }
 
     searchClearBtnEl = document.createElement('button');
     searchClearBtnEl.className = 'yt-history-search-clear';
     searchClearBtnEl.textContent = '×';
     searchClearBtnEl.style.display = searchQuery ? 'flex' : 'none';
 
-    const onSearchChange = () => {
+    const onSearchChange = (e) => {
+      if (e && e._itlHandled) return;
+      if (e && typeof e === 'object') e._itlHandled = true;
       searchQuery = searchInputEl.value || '';
+      historyRenderWindow = DEFAULT_RENDER_WINDOW;
       if (searchClearBtnEl) {
         searchClearBtnEl.style.display = searchQuery ? 'flex' : 'none';
       }
@@ -433,6 +551,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     searchClearBtnEl.onclick = (e) => {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
       searchQuery = '';
+      historyRenderWindow = DEFAULT_RENDER_WINDOW;
       if (searchInputEl) searchInputEl.value = '';
       searchClearBtnEl.style.display = 'none';
       renderHistory();
@@ -449,6 +568,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     // Single delegated listener for timestamp jump pills & Quick-Add Glossary (+📖)
     const handleContentClick = (e) => {
       if (!e || !e.target) return;
+      if (e._itlHandled) return;
+      e._itlHandled = true;
       const target = e.target;
       const timeBtn = (target.classList && target.classList.contains('yt-history-time-btn'))
         ? target
@@ -456,6 +577,36 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (timeBtn && timeBtn.dataset && timeBtn.dataset.time !== undefined) {
         if (typeof e.stopPropagation === 'function') e.stopPropagation();
         seekToVideoTime(Number(timeBtn.dataset.time));
+        return;
+      }
+
+      const loadMoreBtn = (target.classList && target.classList.contains('yt-history-load-more-btn'))
+        ? target
+        : (typeof target.closest === 'function' ? target.closest('.yt-history-load-more-btn') : null);
+      if (loadMoreBtn) {
+        if (typeof e.stopPropagation === 'function') e.stopPropagation();
+        historyRenderWindow += DEFAULT_RENDER_WINDOW;
+        renderHistory();
+        return;
+      }
+
+      const copyBtn = (target.classList && target.classList.contains('yt-history-copy-btn'))
+        ? target
+        : (typeof target.closest === 'function' ? target.closest('.yt-history-copy-btn') : null);
+      if (copyBtn) {
+        if (typeof e.stopPropagation === 'function') e.stopPropagation();
+        const text = copyBtn.dataset ? copyBtn.dataset.copy : '';
+        copyTextToClipboard(text);
+        if (copyBtn._copyTimer) clearTimeout(copyBtn._copyTimer);
+        copyBtn.textContent = '✓';
+        copyBtn.title = getLocaleText('tipHistoryCopied', 'Copied!');
+        if (copyBtn.classList) copyBtn.classList.add('copied');
+        copyBtn._copyTimer = setTimeout(() => {
+          copyBtn.textContent = '📋';
+          copyBtn.title = getLocaleText('tipHistoryCopy', 'Copy line');
+          if (copyBtn.classList) copyBtn.classList.remove('copied');
+          copyBtn._copyTimer = null;
+        }, 1400);
         return;
       }
 
@@ -468,12 +619,28 @@ window.ImmerseTL = window.ImmerseTL || {};
         openQuickGlossaryForm(lineEl, glossaryBtn.dataset ? glossaryBtn.dataset.raw : '');
       }
     };
-    historyContent.onclick = handleContentClick;
     if (typeof historyContent.addEventListener === 'function') {
       historyContent.addEventListener('click', handleContentClick);
+      historyContent.addEventListener('scroll', updateLatestButtonVisibility, { passive: true });
+    } else {
+      historyContent.onclick = handleContentClick;
+      historyContent.onscroll = updateLatestButtonVisibility;
     }
 
     historyOverlay.appendChild(historyContent);
+
+    latestBtnEl = document.createElement('button');
+    latestBtnEl.type = 'button';
+    latestBtnEl.className = 'yt-history-latest-btn';
+    latestBtnEl.textContent = '▼ ' + getLocaleText('btnHistoryLatest', 'Latest');
+    latestBtnEl.title = getLocaleText('tipHistoryLatest', 'Jump to latest subtitle');
+    latestBtnEl.style.display = 'none';
+    latestBtnEl.onclick = (e) => {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      if (historyContent) historyContent.scrollTop = historyContent.scrollHeight;
+      updateLatestButtonVisibility();
+    };
+    historyOverlay.appendChild(latestBtnEl);
 
     container.appendChild(historyOverlay);
     if (ITL.makeDraggable) {
@@ -597,8 +764,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     ensureHistoryOverlay();
     if (!historyOverlay || !historyContent) return;
 
-    const distanceFromBottom = historyContent.scrollHeight - historyContent.scrollTop - historyContent.clientHeight;
-    const isAtBottom = distanceFromBottom < 35;
+    const isAtBottom = isHistoryAtBottom();
 
     const normalizedQuery = searchQuery.trim().toLowerCase();
     const visibleItems = normalizedQuery
@@ -630,45 +796,77 @@ window.ImmerseTL = window.ImmerseTL || {};
         ? getLocaleText('logNoMatch', 'No matching subtitles found.')
         : getLocaleText('logEmpty', 'Waiting for video subtitles...');
       historyContent.appendChild(emptyDivNew);
+      updateLatestButtonVisibility();
       return;
     }
 
     const highlightFn = (ITL.translator && ITL.translator.highlightSafeText) ? ITL.translator.highlightSafeText : (t => t);
     const jumpTipPrefix = getLocaleText('tipHistoryJump', 'Jump to');
     const quickGlossaryTip = getLocaleText('tipHistoryGlossary', 'Add word to Custom Glossary');
+    const copyRowTip = getLocaleText('tipHistoryCopy', 'Copy line');
+    const rowCacheKey = `${(ITL.settings && ITL.settings.uiLang) || 'en'}|${ITL.settings && ITL.settings.wordGlowEnabled ? 1 : 0}|${ITL.settings && ITL.settings.autoEmojiEnabled ? 1 : 0}`;
 
-    // Sync DOM node count with visibleItems length
-    while (historyContent.children.length > visibleItems.length) {
+    const hiddenOlderCount = Math.max(0, visibleItems.length - historyRenderWindow);
+    const renderItems = hiddenOlderCount > 0 ? visibleItems.slice(hiddenOlderCount) : visibleItems;
+    const expectedChildren = renderItems.length + (hiddenOlderCount > 0 ? 1 : 0);
+
+    // Sync DOM node count with rendered window length
+    while (historyContent.children.length > expectedChildren) {
       removeFirstChildSafe(historyContent);
     }
 
-    for (let i = 0; i < visibleItems.length; i++) {
-      const item = visibleItems[i];
-      let child = historyContent.children[i];
-
-      const timeBadgeHtml = (item.formattedTime && Number.isFinite(item.timeSec))
-        ? `<button type="button" class="yt-history-time-btn" data-time="${item.timeSec}" title="${jumpTipPrefix} ${item.formattedTime}">▶ ${item.formattedTime}</button>`
-        : '';
-      const safeRawAttr = String(item.raw || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      const glossaryBtnHtml = `<button type="button" class="yt-history-glossary-btn" data-raw="${safeRawAttr}" title="${quickGlossaryTip}">+📖</button>`;
-
-      let bodyHtml = '';
-      if (item.translation) {
-        const romajiHtml = item.romaji ? `<div class="yt-history-romaji">${highlightFn(item.romaji)}</div>` : '';
-        bodyHtml = `${romajiHtml}<div class="yt-history-trans">${highlightFn(item.translation)}</div>`;
-      } else {
-        bodyHtml = `<div class="yt-history-trans">${highlightFn(item.raw)}</div>`;
+    let domOffset = 0;
+    if (hiddenOlderCount > 0) {
+      let moreEl = historyContent.children[0];
+      if (!moreEl) {
+        moreEl = document.createElement('div');
+        historyContent.appendChild(moreEl);
       }
+      const moreHtml = `<button type="button" class="yt-history-load-more-btn" style="width:100%;padding:5px 8px;border:1px dashed rgba(255,255,255,0.2);border-radius:6px;background:rgba(255,255,255,0.05);color:#cbd5e1;font-size:11px;cursor:pointer;">▲ +${Math.min(hiddenOlderCount, DEFAULT_RENDER_WINDOW)} / ${hiddenOlderCount}</button>`;
+      moreEl.className = 'yt-history-load-more';
+      if (!moreEl.dataset) moreEl.dataset = {};
+      if (moreEl.dataset.cachedHtml !== moreHtml) {
+        moreEl.innerHTML = moreHtml;
+        moreEl.dataset.cachedHtml = moreHtml;
+      }
+      domOffset = 1;
+    }
 
-      const htmlContent = `<div class="yt-history-meta">${timeBadgeHtml}${glossaryBtnHtml}</div><div class="yt-history-body">${bodyHtml}</div>`;
+    for (let i = 0; i < renderItems.length; i++) {
+      const item = renderItems[i];
+      let child = historyContent.children[i + domOffset];
+
+      let htmlContent = (item._rowCacheKey === rowCacheKey && item._rowHtml) ? item._rowHtml : '';
+      if (!htmlContent) {
+        const timeBadgeHtml = (item.formattedTime && Number.isFinite(item.timeSec))
+          ? `<button type="button" class="yt-history-time-btn" data-time="${item.timeSec}" title="${jumpTipPrefix} ${item.formattedTime}">▶ ${item.formattedTime}</button>`
+          : '';
+        const safeRawAttr = String(item.raw || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const safeCopyAttr = formatHistoryRowCopyText(item).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, '&#10;');
+        const copyBtnHtml = `<button type="button" class="yt-history-copy-btn" data-copy="${safeCopyAttr}" title="${copyRowTip}">📋</button>`;
+        const glossaryBtnHtml = `<button type="button" class="yt-history-glossary-btn" data-raw="${safeRawAttr}" title="${quickGlossaryTip}">+📖</button>`;
+
+        let bodyHtml = '';
+        if (item.translation) {
+          const romajiHtml = item.romaji ? `<div class="yt-history-romaji">${highlightFn(item.romaji)}</div>` : '';
+          bodyHtml = `${romajiHtml}<div class="yt-history-trans">${highlightFn(item.translation)}</div>`;
+        } else {
+          bodyHtml = `<div class="yt-history-trans">${highlightFn(item.raw)}</div>`;
+        }
+
+        htmlContent = `<div class="yt-history-meta">${timeBadgeHtml}<div class="yt-history-row-actions">${copyBtnHtml}${glossaryBtnHtml}</div></div><div class="yt-history-body">${bodyHtml}</div>`;
+        Object.defineProperty(item, '_rowHtml', { value: htmlContent, writable: true, enumerable: false, configurable: true });
+        Object.defineProperty(item, '_rowCacheKey', { value: rowCacheKey, writable: true, enumerable: false, configurable: true });
+      }
 
       if (!child) {
         child = document.createElement('div');
         historyContent.appendChild(child);
       }
 
-      const isLatestOverall = (!normalizedQuery && i === visibleItems.length - 1);
+      const isLatestOverall = (!normalizedQuery && i === renderItems.length - 1);
       child.className = 'yt-history-line' + (isLatestOverall ? ' latest' : '');
+      if (!child.dataset) child.dataset = {};
 
       if (child.dataset.cachedHtml !== htmlContent) {
         child.innerHTML = htmlContent;
@@ -680,6 +878,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (!isHistoryMinimized && !normalizedQuery && isAtBottom) {
       historyContent.scrollTop = historyContent.scrollHeight;
     }
+    updateLatestButtonVisibility();
   }
 
   function openQuickGlossaryForm(lineEl, fallbackRaw) {
@@ -784,6 +983,7 @@ window.ImmerseTL = window.ImmerseTL || {};
   function clearHistory() {
     subtitleHistory = [];
     searchQuery = '';
+    historyRenderWindow = DEFAULT_RENDER_WINDOW;
     let existingOverlay = document.getElementById('yt-smart-translate-history');
     if (existingOverlay) {
       existingOverlay.remove();
@@ -793,6 +993,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     searchInputEl = null;
     searchClearBtnEl = null;
     exportMenuEl = null;
+    latestBtnEl = null;
   }
 
   ITL.history = {
@@ -807,6 +1008,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     seekToVideoTime: seekToVideoTime,
     formatTimestamp: formatTimestamp,
     formatHistoryExport: formatHistoryExport,
+    formatHistoryRowCopyText: formatHistoryRowCopyText,
     get overlay() { return historyOverlay; },
     get content() { return historyContent; },
     get list() { return subtitleHistory; },
@@ -830,6 +1032,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       seekToVideoTime,
       formatTimestamp,
       formatHistoryExport,
+      formatHistoryRowCopyText,
       get list() { return subtitleHistory; },
       get overlay() { return historyOverlay; },
       get content() { return historyContent; },

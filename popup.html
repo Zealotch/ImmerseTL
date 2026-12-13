@@ -626,6 +626,17 @@
         </div>
 
         <div class="ifx-row">
+          <label for="subtitleMaxLines" data-i18n="lblSubMaxLines">Max Lines</label>
+          <div class="select-wrapper" style="flex: 0 0 165px;">
+            <select id="subtitleMaxLines">
+              <option value="auto" data-i18n="maxLinesAuto">Auto (Unlimited)</option>
+              <option value="2" data-i18n="maxLines2">2 Lines (Live Clamp)</option>
+              <option value="3" data-i18n="maxLines3">3 Lines (Live Clamp)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="ifx-row">
           <label for="subtitleRadius" data-i18n="lblSubRadius">Corner Radius</label>
           <div class="select-wrapper" style="flex: 0 0 165px;">
             <select id="subtitleRadius">
@@ -915,7 +926,7 @@
       </button>
     </div>
 
-    <div class="popup-footer">ImmerseTL v2.4.0</div>
+    <div class="popup-footer">ImmerseTL v2.6.0</div>
   </div>
 
   <!-- Full-View Custom Glossary Drawer -->
@@ -962,6 +973,9 @@
   <script src="locales.js"></script>
   <script src="popup/popup-core.js"></script>
   <script src="popup/popup-preview.js"></script>
+  <script src="popup/popup-glossary.js"></script>
+  <script src="popup/popup-channels.js"></script>
+  <script src="popup/popup-presets.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

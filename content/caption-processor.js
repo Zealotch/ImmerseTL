@@ -16,7 +16,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     const next = newText.trim().toLowerCase();
 
     // Incremental streaming typing check: if new text is simply extending the old text
-    if (next.startsWith(prev) && (next.length - prev.length) < 15) {
+    if (next.startsWith(prev) && ((next.length - prev.length) < 15 || prev.length >= 6)) {
       return false; // incremental update, avoid re-triggering full pop animation
     }
 
@@ -58,7 +58,7 @@ window.ImmerseTL = window.ImmerseTL || {};
   }
 
   const CJK_GLOBAL_REGEX = /[\u3040-\u309f\u30a0-\u30ff\uff66-\uff9f\u4e00-\u9faf\u3400-\u4dbf]/g;
-  const MAX_CJK_CHARS = 75;
+  const MAX_CJK_CHARS = 56;
 
   function estimateWordCount(str) {
     if (!str || !str.trim()) return 0;
@@ -98,7 +98,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     let finalWords = displayText.split(/\s+/);
     if (finalWords.length > 30) {
       displayText = finalWords.slice(-30).join(' ');
-    } else if (estimateWordCount(displayText) > 30 && displayText.length > MAX_CJK_CHARS) {
+    } else if (((displayText.match(CJK_GLOBAL_REGEX) || []).length > 12) && estimateWordCount(displayText) > 22 && displayText.length > MAX_CJK_CHARS) {
       displayText = displayText.slice(-MAX_CJK_CHARS).trim();
     }
     

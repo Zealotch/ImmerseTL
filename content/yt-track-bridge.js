@@ -16,7 +16,14 @@
   function findActivePlayer() {
     try {
       if (typeof location !== 'undefined' && location.pathname && location.pathname.indexOf('/shorts/') === 0) {
-        return document.querySelector('#shorts-player') || document.querySelector('#movie_player');
+        return document.querySelector('ytd-reel-video-renderer[is-active] #shorts-player')
+          || document.querySelector('ytd-reel-video-renderer[is-active] .html5-video-player')
+          || document.querySelector('#shorts-player')
+          || document.querySelector('#movie_player');
+      }
+      if (typeof location !== 'undefined' && location.pathname && location.pathname.indexOf('/watch') !== 0) {
+        var inlinePreview = document.querySelector('#inline-preview-player');
+        if (inlinePreview && inlinePreview.offsetWidth > 0) return inlinePreview;
       }
     } catch (e) {}
     return document.querySelector('#movie_player') || document.querySelector('#shorts-player');
@@ -60,8 +67,22 @@
         for (var i = 0; i < tracklist.length; i++) {
           var t = tracklist[i];
           if (t && t.languageCode === track.languageCode && !t.translationLanguage) {
-            baseTrack = t;
-            break;
+            if (track.vssId && t.vssId === track.vssId && (mode !== 'translate' || t.isTranslatable !== false)) {
+              baseTrack = t;
+              break;
+            }
+            if (!baseTrack && (mode !== 'translate' || t.isTranslatable !== false)) {
+              baseTrack = t;
+            }
+          }
+        }
+        if (!baseTrack) {
+          for (var k = 0; k < tracklist.length; k++) {
+            var tk = tracklist[k];
+            if (tk && tk.languageCode === track.languageCode && !tk.translationLanguage) {
+              baseTrack = tk;
+              break;
+            }
           }
         }
       }
@@ -83,18 +104,26 @@
         if (!normTarget) return;
         var normLower = normTarget.toLowerCase();
         var baseLower = normLower.split('-')[0];
+        var forceRefresh = Boolean(detail && detail.force === true);
 
-        if (String(baseTrack.languageCode || '').toLowerCase().split('-')[0] === baseLower) {
+        var baseTrackLower = mapYouTubeLangCode(baseTrack.languageCode || '').toLowerCase();
+        var isSameAsSource = (baseLower === 'zh')
+          ? (baseTrackLower === normLower)
+          : (baseTrackLower.split('-')[0] === baseLower);
+        if (isSameAsSource) {
           if (track.translationLanguage) {
             player.setOption('captions', 'track', baseTrack);
           }
           return;
         }
 
-        // Already auto-translating to the requested target language
-        if (track.translationLanguage && track.translationLanguage.languageCode) {
+        // Already auto-translating to the requested target language (require exact match for zh-Hans vs zh-Hant)
+        if (!forceRefresh && track.translationLanguage && track.translationLanguage.languageCode) {
           var curTlang = String(track.translationLanguage.languageCode).toLowerCase();
-          if (curTlang === normLower || curTlang.split('-')[0] === baseLower) return;
+          var alreadyMatched = (baseLower === 'zh')
+            ? (curTlang === normLower)
+            : (curTlang === normLower || curTlang.split('-')[0] === baseLower);
+          if (alreadyMatched) return;
         }
 
         var transLangs = player.getOption('captions', 'translationLanguages');
@@ -108,7 +137,7 @@
               matchedLang = item;
               break;
             }
-            if (!matchedLang && itemLower.split('-')[0] === baseLower) {
+            if (!matchedLang && baseLower !== 'zh' && itemLower.split('-')[0] === baseLower) {
               matchedLang = item;
             }
           }
@@ -118,6 +147,10 @@
         }
 
         var nextTrack = Object.assign({}, baseTrack, { translationLanguage: matchedLang });
+        if (forceRefresh && track.translationLanguage) {
+          // Bounce via baseTrack so YouTube genuinely re-initializes a stalled live Auto-Translate stream
+          player.setOption('captions', 'track', baseTrack);
+        }
         player.setOption('captions', 'track', nextTrack);
       }
     } catch (e) {}

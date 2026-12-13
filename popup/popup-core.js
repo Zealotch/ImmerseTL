@@ -152,13 +152,13 @@
 
           Array.from(select.children || []).forEach((node) => {
             if (node.tagName === 'OPTGROUP') {
+              const visibleOpts = Array.from(node.children || []).filter((opt) => opt.tagName === 'OPTION' && !opt.hidden);
+              if (visibleOpts.length === 0) return;
               const grp = document.createElement('div');
               grp.className = 'itl-cs-group-label';
               grp.textContent = node.label || '';
               menu.appendChild(grp);
-              Array.from(node.children || []).forEach((opt) => {
-                if (opt.tagName === 'OPTION') appendOptionBtn(opt);
-              });
+              visibleOpts.forEach((opt) => appendOptionBtn(opt));
             } else if (node.tagName === 'OPTION') {
               appendOptionBtn(node);
             }
