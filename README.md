@@ -10,6 +10,7 @@
 [![Manifest V3](https://img.shields.io/badge/Manifest%20V3-Chrome%20%7C%20Edge%20%7C%20Brave-1e1e24?style=for-the-badge&logo=googlechrome&logoColor=white)](#quick-installation)
 [![License](https://img.shields.io/badge/license-MIT-10b981?style=for-the-badge)](LICENSE)
 [![Unit Tests](https://img.shields.io/badge/tests-501%20passing-22c55e?style=for-the-badge)](#development--testing)
+[![Downloads](https://img.shields.io/github/downloads/Zealotch/ImmerseTL/total?style=for-the-badge&color=6366f1)](https://github.com/Zealotch/ImmerseTL/releases)
 
 **[Download ImmerseTL v2.7.0 (.zip)](https://github.com/Zealotch/ImmerseTL/releases/latest)**
 
@@ -42,6 +43,8 @@ Works on **Chrome, Edge, Brave, and Opera** in under a minute:
 4. Click **Load unpacked**, select the extracted folder, and open any YouTube video with **CC** enabled.
 
 > **Updating from an older version?** Overwrite the contents of your extracted folder with the new ZIP, then click **Reload** on the ImmerseTL card in `chrome://extensions/`.
+>
+> *Official **Microsoft Edge Add-ons** store listing coming soon.*
 
 <p align="center"><img src="docs/screenshots/Screenshot%202026-12-21%20181948.png" alt="Enable Developer mode and click Load unpacked in chrome://extensions" width="820" /></p>
 
@@ -146,7 +149,7 @@ Built as a **zero-bundler Manifest V3** extension (vanilla JS/CSS/HTML) with mod
 
 ## Privacy & Permissions
 
-ImmerseTL has **no private server**, **no analytics or tracking**, **no login**, and **no API key requirement**.
+ImmerseTL has **no private server**, **no analytics or tracking**, **no login**, and **no API key requirement**. Read the [Full Privacy Policy](PRIVACY.md).
 
 | Permission | Why It's Needed |
 | :--- | :--- |
