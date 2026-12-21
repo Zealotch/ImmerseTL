@@ -19,7 +19,7 @@
 
 ---
 
-<p align="center"><img src="docs/screenshots/Screenshot%202026-12-21%20181653.png" alt="ImmerseTL custom subtitle overlay on YouTube" width="100%" /></p>
+<p align="center"><img src="docs/screenshots/Screenshot%202026-12-21%20183711.png" alt="ImmerseTL custom subtitle overlay on YouTube" width="820" /></p>
 
 ## Why ImmerseTL? (Before vs After)
 
@@ -43,7 +43,7 @@ Works on **Chrome, Edge, Brave, and Opera** in under a minute:
 
 > **Updating from an older version?** Overwrite the contents of your extracted folder with the new ZIP, then click **Reload** on the ImmerseTL card in `chrome://extensions/`.
 
-<img src="docs/screenshots/Screenshot%202026-12-21%20181948.png" alt="Enable Developer mode and click Load unpacked in chrome://extensions" width="100%" />
+<p align="center"><img src="docs/screenshots/Screenshot%202026-12-21%20181948.png" alt="Enable Developer mode and click Load unpacked in chrome://extensions" width="820" /></p>
 
 ---
 
@@ -54,6 +54,8 @@ Works on **Chrome, Edge, Brave, and Opera** in under a minute:
 - **YT Instant 2-Way Sync:** Switch to YouTube's built-in translated CC track with zero translation delay and a live rate-limit indicator right next to the toggle.
 - **Automatic Fallbacks:** If Google Translate temporarily rate-limits your network, ImmerseTL falls back to Chrome's built-in local translator (`[Local]`) or clean original captions (`[Original]`).
 - **3 Quality Modes:** Pick **Fast** for fast-paced livestreams, **Balanced** for everyday watching, or **Accurate** for rolling multi-sentence context on VODs.
+
+<p align="center"><img src="docs/screenshots/popup-main.png" alt="ImmerseTL control panel popup" width="320" /></p>
 
 ### 2. Precision & Context-Aware Accuracy
 - **VOD Sentence Lookahead:** Automatically stitches split Japanese and Korean lines back into complete sentences before translating.
