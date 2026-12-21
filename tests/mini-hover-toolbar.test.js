@@ -146,6 +146,7 @@ const mockDocEl = createRichElement('html', elementsById);
 const mockBody = createRichElement('body', elementsById);
 const mockPlayer = createRichElement('div', elementsById);
 mockPlayer.className = 'html5-video-player ytp-autohide';
+mockPlayer.offsetWidth = 1280;
 mockPlayer.rect = { left: 0, top: 0, right: 1280, bottom: 720, width: 1280, height: 720 };
 
 let persistedStorage = {};

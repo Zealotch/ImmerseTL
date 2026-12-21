@@ -7,8 +7,7 @@ const BUILTIN_GENERAL_GLOSSARY = Object.freeze([
   { source: 'ブルアカ', target: 'Blue Archive' },
   { source: '配信', target: 'livestream' },
   { source: '切り抜き', target: 'clip' },
-  { source: 'スパチャ', target: 'Super Chat' },
-  { source: 'てぇてぇ', target: 'precious' }
+  { source: 'スパチャ', target: 'Super Chat' }
 ]);
 
 const BUILTIN_WUWA_GLOSSARY = Object.freeze([
@@ -147,6 +146,8 @@ const BUILTIN_WUWA_GLOSSARY = Object.freeze([
   { source: '嘉贝莉娜', target: 'Galbrena' },
   { source: 'モーニエ', target: 'Mornye' },
   { source: '莫宁', target: 'Mornye' },
+  { source: 'リンネー', target: 'Lynae' },
+  { source: 'リンネ', target: 'Lynae' },
   { source: 'リンナイ', target: 'Lynae' },
   { source: '琳奈', target: 'Lynae' },
   { source: '朽叶千咲', target: 'Chisa' },
@@ -246,6 +247,7 @@ const BUILTIN_WUWA_GLOSSARY = Object.freeze([
   { source: '유노', target: 'Iuno' },
   { source: '갈브레나', target: 'Galbrena' },
   { source: '모니에', target: 'Mornye' },
+  { source: '린네', target: 'Lynae' },
   { source: '린나이', target: 'Lynae' },
   { source: '치사', target: 'Chisa' },
   // Wuthering Waves (WuWa) Korean (KR) Extended Characters (1.0 - 3.5+)
@@ -592,7 +594,6 @@ const BUILTIN_WUWA_GLOSSARY = Object.freeze([
   { source: '펜리코', target: 'Fenrico' },
   { source: '칼로타 몬텔리', target: 'Carlotta Montelli' },
   { source: '칸타렐라 피살리아', target: 'Cantarella Fisalia' },
-  { source: '자니', target: 'Zani' },
   { source: '브랜트', target: 'Brant' },
   { source: '샤콘느', target: 'Ciaccona' },
   { source: '카르테지아', target: 'Cartethyia' },
@@ -1416,7 +1417,6 @@ const BUILTIN_WUWA_GLOSSARY = Object.freeze([
   { source: 'ガチャ禁', target: 'Saving Pulls' },
   { source: 'ガチャ引き', target: 'Pulling' },
   { source: '神引き', target: 'Lucky Pull' },
-  { source: '爆死', target: 'Unlucky Pull' },
   { source: '武器比較', target: 'Weapon Comparison' },
   { source: '凸効果', target: 'Sequence Effect' },
   { source: 'モチーフ優先', target: 'Signature Priority' },
@@ -1687,8 +1687,8 @@ const BUILTIN_WUWA_GLOSSARY = Object.freeze([
   { source: '솔론 대표', target: 'CEO Solon' },
   { source: '흑조 현상', target: 'Dark Tide' },
   { source: '필드 보스', target: 'Overlord Boss' },
-  { source: '노도급 에코', target: 'Calamity Class Echo' },
-  { source: '해일급 에코', target: 'Overlord Class Echo' },
+  { source: '노도급 에코', target: 'Overlord Class Echo' },
+  { source: '해일급 에코', target: 'Calamity Class Echo' },
   { source: '거랑급 에코', target: 'Elite Class Echo' },
   { source: '경파급 에코', target: 'Common Class Echo' },
   // Wuthering Waves (WuWa) Japanese (JP) Streamer, ASR Hiragana & Combat Slang
@@ -2163,7 +2163,6 @@ const BUILTIN_WUWA_GLOSSARY = Object.freeze([
   { source: 'Final Performance Skill', target: 'Outro Skill' },
   { source: 'Finale Skill', target: 'Outro Skill' },
   { source: 'Ending Skill', target: 'Outro Skill' },
-  { source: 'Concerto Skill', target: 'Outro Skill' },
   { source: 'Concert Energy', target: 'Concerto Energy' },
   { source: 'Ensemble Energy', target: 'Concerto Energy' },
   { source: 'Sympathetic Energy', target: 'Concerto Energy' },
@@ -2273,7 +2272,6 @@ const BUILTIN_WUWA_GLOSSARY = Object.freeze([
   { source: 'Mourning Bird', target: 'Mourning Aix' },
   { source: 'Tempest Scales', target: 'Tempest Mephis' },
   { source: 'Thundering Scales', target: 'Thundering Mephis' },
-  { source: 'Coast Guard', target: 'Shorekeeper' },
   { source: 'Coast Keeper', target: 'Shorekeeper' },
   { source: 'Shore Guardian', target: 'Shorekeeper' },
   { source: 'Beach Keeper', target: 'Shorekeeper' },
@@ -2327,6 +2325,11 @@ const BUILTIN_WUWA_GLOSSARY = Object.freeze([
   { source: 'Galvrena', target: 'Galbrena' },
   { source: 'Qiu Yuan', target: 'Qiuyuan' },
   { source: 'Linnae', target: 'Lynae' },
+  { source: 'Rinne', target: 'Lynae' },
+  { source: 'Rinnai', target: 'Lynae' },
+  { source: 'Linne', target: 'Lynae' },
+  { source: 'Rinney', target: 'Lynae' },
+  { source: 'Linney', target: 'Lynae' },
   { source: 'Mornie', target: 'Mornye' },
   { source: 'Moniye', target: 'Mornye' },
   { source: 'Eimesu', target: 'Aemeath' },
@@ -2513,7 +2516,22 @@ const BUILTIN_WUWA_GLOSSARY = Object.freeze([
   { source: 'Kamsim', target: 'Jianxin' },
   { source: 'Kanshin', target: 'Jianxin' },
   { source: 'Chouri', target: 'Changli' },
-  { source: 'Hsin', target: 'Jinhsi' }
+  { source: '御者', target: 'Arbiter' },
+  { source: 'ぎょしゃ', target: 'Arbiter' },
+  { source: '漁師', target: 'Arbiter' },
+  { source: 'アービター', target: 'Arbiter' },
+  { source: 'アビター', target: 'Arbiter' },
+  { source: '어자', target: 'Arbiter' },
+  { source: '어부', target: 'Arbiter' },
+  { source: 'Fisherman', target: 'Arbiter' },
+  { source: 'Fishermen', target: 'Arbiter' },
+  { source: 'Charioteer', target: 'Arbiter' },
+  { source: 'Nelayan', target: 'Arbiter' },
+  { source: '新月', target: 'Hsin' },
+  { source: 'しんげつ', target: 'Hsin' },
+  { source: '신월', target: 'Hsin' },
+  { source: 'New Moon', target: 'Hsin' },
+  { source: 'Bulan Baru', target: 'Hsin' }
 ]);
 
 const BUILTIN_GENSHIN_GLOSSARY = Object.freeze([
@@ -2788,7 +2806,7 @@ const BUILTIN_GLOSSARY_ENTRIES = Object.freeze([
         'septimont', '세븐힐즈', 'セブンヒルズ', 'black shores', '검은 해안', '블랙쇼어', '黒海岸', 'ブラックショア',
         'huanglong', '황룡', '瑝瓏', 'startorch', '스타토치', 'スタートーチ', 'solaris-3', '솔라리스', 'ソラリス',
         'fractsidus', '잔성회', '残星組織', 'tacet discord', '音骸', '공명해방', '共鳴解放',
-        '역경의 탑', '逆境深塔', '명가의 폐허', '冥歌海墟', '방랑자', '漂泊者', 'shorekeeper', '파수인', '쇼어키퍼', 'ショアキーパー',
+        '역경의 탑', '逆境深塔', '명가의 폐허', '冥歌海墟', '漂泊者', 'shorekeeper', '파수인', '쇼어키퍼', 'ショアキーパー',
         'jinhsi', '금희', '今汐', 'changli', '장리', '長離', 'camellya', '카멜리아', 'carlotta', '카를로타', 'カルロッタ',
         'cantarella', '칸타렐라', 'カンタレラ', 'cartethyia', '카르티시아', 'カルテジア', 'fleurdelys', '플뢰르드리스', 'フルールドリス',
         'phrolova', '플로로', 'フローヴァ', 'galbrena', '갈브레나', 'ciaccona', '샤콘', 'シャコンヌ', 'aemeath', '에이메스', 'luuk herssen', '루크 헤르센'
@@ -2800,7 +2818,7 @@ const BUILTIN_GLOSSARY_ENTRIES = Object.freeze([
         'septimont', '세븐힐즈', 'セブンヒルズ', 'black shores', '검은 해안', '블랙쇼어', '黒海岸', 'ブラックショア',
         'startorch', '스타토치', 'スタートーチ', 'solaris-3',
         'fractsidus', '잔성회', '残星組織', 'tacet discord', '音骸', '공명해방', '共鳴解放',
-        '역경의 탑', '逆境深塔', '명가의 폐허', '冥歌海墟', '방랑자', '漂泊者', 'shorekeeper', '파수인', '쇼어키퍼', 'ショアキーパー',
+        '역경의 탑', '逆境深塔', '명가의 폐허', '冥歌海墟', '漂泊者', 'shorekeeper', '파수인', '쇼어키퍼', 'ショアキーパー',
         'jinhsi', '今汐', 'changli', '長離', 'camellya', 'carlotta', '카를로타', 'カルロッタ',
         'cantarella', '칸타렐라', 'カンタレラ', 'cartethyia', '카르티시아', 'カルテジア', 'fleurdelys', '플뢰르드리스', 'フルールドリス',
         'phrolova', '플로로', 'フローヴァ', 'galbrena', '갈브레나', 'ciaccona', 'シャコンヌ', 'aemeath', '에이메스', 'luuk herssen', '루크 헤르센'

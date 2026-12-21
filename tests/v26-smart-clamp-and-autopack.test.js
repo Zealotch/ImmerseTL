@@ -90,7 +90,7 @@ test('v2.6 Features: Auto-Detect Game Glossary Pack & Smart Max Visible Lines', 
     assert.deepStrictEqual(cp.syncAutoGlossaryPacks(fakeDoc), []);
 
     // Silent pre-translate detection updates autoDetectedPacks + clears cache WITHOUT invalidating in-flight request
-    const afterSilent = cp.observeCaptionForAutoPack('어 방랑자 궁극기 미쳤다', { silent: true });
+    const afterSilent = cp.observeCaptionForAutoPack('어 명조 궁극기 미쳤다', { silent: true });
     assert.ok(afterSilent.includes('wuwa'));
     assert.ok(global.window.ImmerseTL.autoDetectedPacks.includes('wuwa'));
     assert.strictEqual(clearCacheCalls, 1);

@@ -149,7 +149,7 @@ test('Phase 1 Audit Fixes: Glossary Guard, Mirror Romaji Priority, Track Sync & 
     );
     assert.strictEqual(
       enOut,
-      'The Rover used Resonance Liberation with Echo on Black Shores and Shorekeeper in Tower of Adversity'
+      'The Rover used Resonance Liberation with Echo on Black Shores and Coast Guard in Tower of Adversity'
     );
 
     const idOut = common.applyGlossaryPostTranslate(
@@ -174,15 +174,161 @@ test('Phase 1 Audit Fixes: Glossary Guard, Mirror Romaji Priority, Track Sync & 
     assert.strictEqual(common.applyGlossaryPostTranslate('歳主角とカルロッタモンテリとリュークヘルセン', wuwa, []), 'Sentinel JuéとCarlotta MontelliとLuuk Herssen');
     assert.strictEqual(common.applyGlossaryPostTranslate('歳主 角 こんし ちょうり さいしゅ', wuwa, []), 'Sentinel Jué Jinhsi Changli Sentinel');
 
-    // 3. Constellation / Hsin / KR pull slang rescues
+    // 3. Constellation / Arbiter / Hsin / KR pull slang rescues
     assert.strictEqual(common.applyGlossaryPostTranslate('별자리 6돌', wuwa, []), 'S6');
     assert.strictEqual(common.applyGlossaryPostTranslate('별자리와 6돌 명전 반천 확천', wuwa, []), 'Resonance Chain와 S6 S0R1 50/50 Pity Guaranteed Pity');
-    assert.strictEqual(common.applyGlossaryPostTranslate('Dragon Constellation and Hsin met Konstelasi Naga', wuwa, []), 'Jué and Jinhsi met Jué');
+    assert.strictEqual(common.applyGlossaryPostTranslate('Dragon Constellation and Imashio met Konstelasi Naga', wuwa, []), 'Jué and Jinhsi met Jué');
+    assert.strictEqual(common.applyGlossaryPostTranslate('The fisherman met the new moon under a New Moon', wuwa, []), 'The Arbiter met the Hsin under a Hsin');
+    assert.strictEqual(common.applyGlossaryPostTranslate('御者と新月と漁師とネルヤン Nelayan Bulan Baru', wuwa, []), 'ArbiterとHsinとArbiterとネルヤン Arbiter Hsin');
 
     // 4. Jinhsi & Shorekeeper (on id) stay ZXQ-protected in Pre-Pass so Google NMT cannot mangle Jinhsi -> Hsin
     const preId = common.applyGlossaryPreTranslate('금희가 파수인을 만났어', wuwa, { pass: 'pre', naturalNouns: true, targetLang: 'id' });
     assert.ok(!preId.maskedText.includes('Jinhsi'), 'Jinhsi must use ZXQ token so NMT cannot corrupt to Hsin');
     assert.ok(!preId.maskedText.includes('Shorekeeper'), 'Shorekeeper must use ZXQ token on Indonesian target');
     assert.strictEqual(preId.tokens.length, 2);
+  });
+
+  await t.test('UNIFIED GLOSSARY: Lynae/Rinne variants, Custom Katakana auto-romaji, and Native YT DOM patching', () => {
+    const wuwa = glossaries.BUILTIN_WUWA_GLOSSARY;
+    assert.strictEqual(
+      common.applyGlossaryPostTranslate("Rinne and Rinne's team with Rinnai and Linne (not Rinnegan)", wuwa, [], { pass: 'post' }),
+      "Lynae and Lynae's team with Lynae and Lynae (not Rinnegan)"
+    );
+    assert.strictEqual(
+      common.applyGlossaryPostTranslate('リンネーとリンネと린네', wuwa, [], { pass: 'post' }),
+      'LynaeとLynaeとLynae'
+    );
+
+    assert.strictEqual(common.katakanaToRomaji('リンネー'), 'rinne');
+    assert.strictEqual(common.katakanaToRomaji('カルロッタ'), 'karurotta');
+    assert.strictEqual(common.katakanaToRomaji('リン'), '');
+
+    const mergedCustom = common.getMergedGlossaryEntries(
+      [{ source: 'シャイネー', target: 'Shynae' }],
+      { includeWuwa: false, includeGenshin: false, includeHsr: false, includeZzz: false, includeArknights: false }
+    );
+    assert.strictEqual(
+      common.applyGlossaryPostTranslate("Shaine and Shaine's combo in YT Instant CC", mergedCustom, [], { pass: 'post' }),
+      "Shynae and Shynae's combo in YT Instant CC"
+    );
+    const preCheck = common.applyGlossaryPreTranslate('Shaine is here', mergedCustom, { pass: 'pre' });
+    assert.strictEqual(preCheck.maskedText, 'Shaine is here', 'Auto-romaji alias must stay post-only');
+
+    const fs = require('fs');
+    const path = require('path');
+    const vm = require('vm');
+    const segTextNode = { nodeType: 3, nodeValue: 'Rinne and Shaine are ready' };
+    const seg = {
+      offsetWidth: 100,
+      offsetHeight: 20,
+      childNodes: [segTextNode],
+      firstChild: segTextNode,
+      children: [],
+      get textContent() { return segTextNode.nodeValue; },
+      set textContent(v) { segTextNode.nodeValue = v; },
+      closest: () => null,
+      querySelector: () => null
+    };
+    const captionWin = {
+      offsetWidth: 100,
+      offsetHeight: 20,
+      style: {},
+      dataset: {},
+      closest: () => null,
+      querySelector: (sel) => (sel === '.ytp-caption-segment' ? seg : null),
+      querySelectorAll: (sel) => (sel.includes('.ytp-caption-segment') ? [seg] : []),
+      contains: (other) => other === seg
+    };
+    const sandbox = {
+      window: {
+        ImmerseTL: {
+          settings: {
+            isSubtitleOverlayEnabled: false,
+            glossaryEnabled: true,
+            wuwaGlossaryEnabled: true,
+            autoDetectGlossaryPack: false,
+            customGlossary: [{ source: 'シャイネー', target: 'Shynae' }]
+          },
+          isChannelMuted: false,
+          autoDetectedPacks: []
+        },
+        ImmerseTL_Common: common
+      },
+      document: {
+        hidden: false,
+        querySelector: () => null,
+        querySelectorAll: (sel) => (sel.includes('.ytp-caption-segment') ? [seg] : [captionWin])
+      },
+      location: { pathname: '/watch' },
+      setTimeout, clearTimeout, setInterval, clearInterval,
+      console
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'content', 'caption-source.js'), 'utf8'), sandbox);
+    const cs = sandbox.window.ImmerseTL.captionSource;
+    assert.strictEqual(cs.syncNativeCaptionGlossary(false), true);
+    assert.strictEqual(seg.textContent, 'Lynae and Shynae are ready');
+    sandbox.window.ImmerseTL.settings.glossaryEnabled = false;
+    cs.syncNativeCaptionGlossary(true);
+    assert.strictEqual(seg.textContent, 'Rinne and Shaine are ready');
+  });
+
+  await t.test('JP-ASR UNSPACED ENGLISH REPAIR: Splits glued lowercase/Title-Case & CJK-adjacent English without harming normal words', () => {
+    const cp = require('../content/caption-processor.js');
+    assert.strictEqual(
+      cp.cleanCaptionPunctuation('allthose actionsaretoogoodto'),
+      'all those actions are too good to'
+    );
+    assert.strictEqual(
+      cp.cleanCaptionPunctuation('Thisisreallygood whatagreatgame imgoingtothegameawards dontworryaboutit'),
+      'This is really good what a great game im going to the game awards dont worry about it'
+    );
+    assert.strictEqual(
+      cp.cleanCaptionPunctuation('よかったactionsaretoogoodtoです'),
+      'よかったactions are too good toです'
+    );
+    assert.strictEqual(
+      cp.cleanCaptionPunctuation('fighting starting speaking building standing playable whatever gameplay yourself somewhere congratulations everyone nevertheless throughout moreover somewhat overtake whichever'),
+      'fighting starting speaking building standing playable whatever gameplay yourself somewhere congratulations everyone nevertheless throughout moreover somewhat overtake whichever'
+    );
+    assert.strictEqual(
+      cp.cleanCaptionPunctuation('arigatougozaimasu mengembangkan PlayStation Cartethyia'),
+      'arigatougozaimasu mengembangkan PlayStation Cartethyia'
+    );
+    assert.strictEqual(
+      cp.cleanCaptionPunctuation('JediSurvivor.This year the game award'),
+      'Jedi Survivor. This year the game award'
+    );
+    assert.strictEqual(
+      cp.cleanCaptionPunctuation('TheGameAwards.And thisyear inthe thegame'),
+      'The Game Awards. And this year in the the game'
+    );
+    assert.strictEqual(
+      cp.cleanCaptionPunctuation('PlayStation YouTube iPhone eBay McDonald VTuber ChatGPT OpenAI youtube.com U.S.A. Version 1.0.0'),
+      'PlayStation YouTube iPhone eBay McDonald VTuber ChatGPT OpenAI youtube.com U.S.A. Version 1.0.0'
+    );
+    const translator = require('../content/translator.js');
+    assert.strictEqual(
+      translator.postProcessTranslation('JediSurvivor.This year the game award'),
+      'Jedi Survivor. This year the game award'
+    );
+    assert.strictEqual(
+      translator.postProcessTranslation('Thank you all. Ohmy god. Um'),
+      'Thank you all. Oh my god. Um'
+    );
+    assert.strictEqual(
+      cp.cleanCaptionPunctuation("I'mso happy! don'tknow let'sgo that'sawesome ofcourse goodluck becauseof myfriend yourteam verygood reallycool theaward"),
+      "I'm so happy! don't know let's go that's awesome of course good luck because of my friend your team very good really cool the award"
+    );
+    assert.strictEqual(
+      cp.cleanCaptionPunctuation('Ohno thanksgiving forgive income outside become within someone sometimes justice theater butter mystery android'),
+      'Ohno thanksgiving forgive income outside become within someone sometimes justice theater butter mystery android'
+    );
+
+    const twoLongSentences = 'Welcome everybody to the biggest awards presentation of the entire calendar year. Tonight we are celebrating extraordinary achievements across every single category worldwide.';
+    const chunkedTwo = cp.chunkCaptionText(twoLongSentences);
+    assert.ok(chunkedTwo.includes('Tonight we are celebrating'), 'Keeps latest long sentence');
+    assert.ok(!chunkedTwo.includes('Welcome everybody'), 'Drops overflow older long sentence instead of dumping 2 giant sentences');
+    assert.strictEqual(cp.chunkCaptionText('Yeah! That was awesome!'), 'Yeah! That was awesome!');
   });
 });

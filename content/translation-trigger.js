@@ -10,19 +10,36 @@ window.ImmerseTL = window.ImmerseTL || {};
   let currentRequestText = "";
   let currentRequestGeneration = 0;
   let currentDebounceGeneration = 0;
+  let invalidationEpoch = 0;
+  let lastDeliveredGeneration = 0;
+  let activeEpochInFlight = 0;
 
-  function cancelPendingTranslation() {
+  function clearPendingDebounce() {
     if (debounceTimer) {
       clearTimeout(debounceTimer);
       debounceTimer = null;
     }
     currentDebounceGeneration++;
+  }
+
+  function cancelPendingTranslation() {
+    clearPendingDebounce();
+    invalidationEpoch++;
+    activeEpochInFlight = 0;
     currentRequestGeneration++;
     currentRequestText = "";
+    if (ITL.overlay && typeof ITL.overlay.stopPendingPulse === 'function') {
+      ITL.overlay.stopPendingPulse();
+    }
   }
 
   function invalidateCurrentRequest() {
+    invalidationEpoch++;
+    activeEpochInFlight = 0;
     currentRequestGeneration++;
+    if (ITL.overlay && typeof ITL.overlay.stopPendingPulse === 'function') {
+      ITL.overlay.stopPendingPulse();
+    }
   }
 
   function computeAdaptiveDelay(text, baseDelay = 400) {
@@ -41,52 +58,69 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function scheduleTranslation(params) {
     const { text, delay = 400, onResult, onError } = params;
-    
-    cancelPendingTranslation();
-    
+
+    // Only cancel an unsent debounce timer — NEVER kill already-in-flight live requests
+    // (killing in-flight requests on every rolling emit starves subtitles for 10-15s when
+    // network latency > cue interval). Explicit cancel/invalidate bumps invalidationEpoch.
+    clearPendingDebounce();
+
     if (!text || !text.trim()) return;
 
     currentRequestText = text;
-    currentDebounceGeneration++;
     const debGen = currentDebounceGeneration;
-    
+
     const runFetch = async () => {
-      // Check if the debounce was superseded
+      // Check if the debounce was superseded or explicitly cancelled
       if (debGen !== currentDebounceGeneration) {
         return;
       }
-      
-      // Debounce completed, prepare actual network request
+
+      // Debounce completed, capture current invalidation epoch & monotonic generation
       currentRequestGeneration++;
       const reqGen = currentRequestGeneration;
+      const reqEpoch = invalidationEpoch;
       const activeTargetLang = (ITL.settings && ITL.settings.targetLang) ? ITL.settings.targetLang : params.targetLang;
-      
+
+      activeEpochInFlight++;
       try {
         let transData = null;
         if (ITL.translator && typeof ITL.translator.fetchTranslation === 'function') {
           transData = await ITL.translator.fetchTranslation(text, activeTargetLang, { useContext: true });
         }
-        
-        // Check if the request identity changed while we were waiting for the network
-        if (reqGen !== currentRequestGeneration) {
-           return;
+
+        // Discard if explicitly invalidated (seek/nav/disable/lang-change) or if a NEWER request already delivered
+        if (reqEpoch !== invalidationEpoch || reqGen <= lastDeliveredGeneration) {
+          return;
         }
 
         if (!transData) {
-           if (onError) onError();
-           return;
+          if (reqGen === currentRequestGeneration && onError) onError();
+          return;
         }
 
+        lastDeliveredGeneration = reqGen;
         if (onResult) onResult(transData);
       } catch (err) {
-        if (reqGen === currentRequestGeneration && onError) {
+        if (reqEpoch === invalidationEpoch && reqGen === currentRequestGeneration && reqGen > lastDeliveredGeneration && onError) {
           onError(err);
+        }
+      } finally {
+        if (reqEpoch === invalidationEpoch) {
+          activeEpochInFlight = Math.max(0, activeEpochInFlight - 1);
         }
       }
     };
 
     const effectiveDelay = computeAdaptiveDelay(text, delay);
-    debounceTimer = setTimeout(runFetch, Math.max(0, effectiveDelay));
+    if (effectiveDelay <= 0) {
+      if (typeof queueMicrotask === 'function') {
+        queueMicrotask(runFetch);
+      } else {
+        Promise.resolve().then(runFetch);
+      }
+    } else {
+      debounceTimer = setTimeout(runFetch, effectiveDelay);
+    }
   }
 
   ITL.translationTrigger = {
@@ -95,10 +129,11 @@ window.ImmerseTL = window.ImmerseTL || {};
     invalidateCurrentRequest: invalidateCurrentRequest,
     computeAdaptiveDelay: computeAdaptiveDelay,
     get currentRequestText() { return currentRequestText; },
-    get currentRequestGeneration() { return currentRequestGeneration; }
+    get currentRequestGeneration() { return currentRequestGeneration; },
+    get hasInFlight() { return activeEpochInFlight > 0; }
   };
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { scheduleTranslation, cancelPendingTranslation, computeAdaptiveDelay };
+    module.exports = { scheduleTranslation, cancelPendingTranslation, invalidateCurrentRequest, computeAdaptiveDelay };
   }
 })(window.ImmerseTL);

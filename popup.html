@@ -5,7 +5,7 @@
   <title>ImmerseTL</title>
   <link rel="stylesheet" href="popup.css">
 </head>
-<body>
+<body class="itl-booting">
   
   <div class="header">
     <div class="header-text">
@@ -106,6 +106,14 @@
             <option value="zh-CN">简体中文 — Chinese (ZH)</option>
           </select>
         </div>
+        <div id="rateLimitStatusMain" class="rl-status-strip is-ready">
+          <div class="rl-status-row">
+            <span class="rl-status-dot" aria-hidden="true"></span>
+            <span class="rl-status-label">YT Instant: Ready</span>
+            <button type="button" class="rl-status-action" style="display:none;"></button>
+          </div>
+          <div class="rl-status-sub" style="display:none;"></div>
+        </div>
       </div>
 
       <div class="card-divider">
@@ -203,6 +211,7 @@
         <div class="select-wrapper">
           <select id="minHoldTime" class="custom-select">
             <option value="off" data-i18n="optMinHoldOff">Off (Default 0.5s)</option>
+            <option value="auto" data-i18n="optMinHoldAuto">Auto (Reading Pace)</option>
             <option value="1500" data-i18n="optMinHold1500">1.5s</option>
             <option value="2500" data-i18n="optMinHold2500">2.5s</option>
           </select>
@@ -404,8 +413,8 @@
         <div class="setting-header" style="margin-bottom: 5px;">
           <label for="fontColor" data-i18n="lblFontColor">Subtitle Text Color</label>
           <div class="seg-btn-group color-mode-switch" id="colorModeSwitch" role="group" aria-label="Color mode">
-            <button type="button" class="seg-btn seg-text-btn active" data-color-mode="solid">Solid</button>
-            <button type="button" class="seg-btn seg-text-btn" data-color-mode="gradient">✨ Gradient</button>
+            <button type="button" class="seg-btn seg-text-btn active" data-color-mode="solid" data-i18n="btnColorSolid">Solid</button>
+            <button type="button" class="seg-btn seg-text-btn" data-color-mode="gradient" data-i18n="btnColorGradient">✨ Gradient</button>
           </div>
         </div>
         <div class="color-select-row" id="solidColorRow">
@@ -436,11 +445,11 @@
               <option value="sakura" data-i18n="gradSakura">🌸 Sakura Sunset</option>
               <option value="crimson" data-i18n="gradCrimson">❤️‍🔥 Red Crimson</option>
               <option value="ice" data-i18n="gradIce">❄️ Ice Blue</option>
-          <option value="emerald" data-i18n="gradEmerald">🌿 Emerald Matrix</option>
-          <option value="sunset" data-i18n="gradSunset">🌅 Sunset Amber</option>
-          <option value="amethyst" data-i18n="gradAmethyst">🔮 Royal Violet</option>
-          <option value="aurora" data-i18n="gradAurora">🌌 Aurora Mint</option>
-          <option value="chrome" data-i18n="gradChrome">🪩 Chrome Silver</option>
+              <option value="emerald" data-i18n="gradEmerald">🌿 Emerald Matrix</option>
+              <option value="sunset" data-i18n="gradSunset">🌅 Sunset Amber</option>
+              <option value="amethyst" data-i18n="gradAmethyst">🔮 Royal Violet</option>
+              <option value="aurora" data-i18n="gradAurora">🌌 Aurora Mint</option>
+              <option value="chrome" data-i18n="gradChrome">🪩 Chrome Silver</option>
             </select>
           </div>
         </div>
@@ -535,9 +544,9 @@
       <div class="setting-header">
         <div class="label-info-row">
           <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
-          <span data-i18n="lblTypography">Typography &amp; Gradient</span>
+          <span data-i18n="lblTypography">Typography Studio</span>
           <span class="info-badge" tabindex="0" aria-label="Info">i</span>
-          <span class="info-tooltip tooltip-up" data-i18n="hintTypography">Customize font family, weight, letter spacing, and text gradient</span>
+          <span class="info-tooltip tooltip-up" data-i18n="hintTypography">Customize font family, weight, letter spacing, and line height</span>
         </div>
         <button type="button" id="typoCollapseBtn" class="card-collapse-btn" title="Minimize / Expand">▾</button>
       </div>
@@ -576,7 +585,12 @@
         <span class="ifx-ctrl"><input type="range" id="letterSpacing" min="-1" max="6" step="0.5" value="0"><span class="ifx-val" id="letterSpacingVal">0px</span></span>
       </div>
 
-      <!-- textGradient moved to Subtitle Text Color (Solid | Gradient switcher) -->
+      <div class="ifx-row">
+        <label for="subtitleLineHeight" data-i18n="lblLineHeight">Line Height</label>
+        <span class="ifx-ctrl"><input type="range" id="subtitleLineHeight" min="1.15" max="1.65" step="0.05" value="1.4"><span class="ifx-val" id="subtitleLineHeightVal">1.40</span></span>
+      </div>
+
+      
 
       <div class="dual-opt-divider">
         <div class="label-info-row">
@@ -660,6 +674,27 @@
             </select>
           </div>
         </div>
+
+        <div class="ifx-row">
+          <span data-i18n="lblPosAnchor">Quick Position</span>
+          <div class="seg-btn-group" id="subtitleAnchorGroup" role="group" aria-label="Quick subtitle position">
+            <button type="button" class="seg-btn seg-text-btn active" data-anchor-val="bottom" data-i18n="anchorBottom">Bottom</button>
+            <button type="button" class="seg-btn seg-text-btn" data-anchor-val="above-hud" data-i18n="anchorAboveHud">Above HUD</button>
+            <button type="button" class="seg-btn seg-text-btn" data-anchor-val="top" data-i18n="anchorTop">Top</button>
+          </div>
+        </div>
+
+        <div class="dual-opt-divider">
+          <div class="label-info-row">
+            <label for="cinemaScrimEnabled" data-i18n="lblCinemaScrim">Cinema Bottom Scrim</label>
+            <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+            <span class="info-tooltip tooltip-up" data-i18n="hintCinemaScrim">Adds a soft cinema-style dark gradient behind bottom subtitles for effortless legibility</span>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="cinemaScrimEnabled">
+            <span class="slider"></span>
+          </label>
+        </div>
       </div>
     </div>
   </div>
@@ -680,17 +715,53 @@
       </div>
     </div>
 
-    <div class="feature-section-title" data-i18n="secModePos">⚙️ Mode &amp; Positioning</div>
+    <div class="feature-section-title" data-i18n="secModePos">Mode &amp; Positioning</div>
 
-    <div class="setting-group toggle-container accent-highlight-card">
+    <div class="setting-group accent-highlight-card rl-native-card">
+      <div class="toggle-container rl-native-toggle-row">
+        <div class="label-info-row">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <label for="useNativeTranslation" data-i18n="lblUseNative" class="accent-highlight-label">Bypass Google (Instant)</label>
+          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+          <span class="info-tooltip toggle-hint" data-i18n="hintUseNative">Display raw YouTube captions without API translation</span>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="useNativeTranslation">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div id="rateLimitStatusNative" class="rl-status-strip is-ready">
+        <div class="rl-status-row">
+          <span class="rl-status-dot" aria-hidden="true"></span>
+          <span class="rl-status-label">YT Instant: Ready</span>
+          <button type="button" class="rl-status-action" style="display:none;"></button>
+        </div>
+        <div class="rl-status-sub" style="display:none;"></div>
+      </div>
+    </div>
+
+    <div class="setting-group toggle-container">
       <div class="label-info-row">
-        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-        <label for="useNativeTranslation" data-i18n="lblUseNative" class="accent-highlight-label">Bypass Google (Instant)</label>
+        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+        <label for="voiceSyncExtension" data-i18n="lblVoiceSyncExt">Voice Sync (Extension)</label>
         <span class="info-badge" tabindex="0" aria-label="Info">i</span>
-        <span class="info-tooltip toggle-hint" data-i18n="hintUseNative">Display raw YouTube captions without API translation</span>
+        <span class="info-tooltip toggle-hint" data-i18n="hintVoiceSyncExt">Sync long TL Extension subtitles to word-level speech timing and hold until the speaker finishes</span>
       </div>
       <label class="toggle-switch">
-        <input type="checkbox" id="useNativeTranslation">
+        <input type="checkbox" id="voiceSyncExtension">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="setting-group toggle-container">
+      <div class="label-info-row">
+        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <label for="voiceSyncYtInstant" data-i18n="lblVoiceSyncYt">Voice Sync (YT Instant)</label>
+        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+        <span class="info-tooltip toggle-hint" data-i18n="hintVoiceSyncYt">Sync YT Instant bursts to cue-level timing with 0ms short-line delay and smooth hold</span>
+      </div>
+      <label class="toggle-switch">
+        <input type="checkbox" id="voiceSyncYtInstant">
         <span class="slider"></span>
       </label>
     </div>
@@ -721,7 +792,20 @@
       </label>
     </div>
 
-    <div class="feature-section-title" data-i18n="secVisualFx">✨ Visual Effects &amp; Expression</div>
+    <div class="setting-group toggle-container">
+      <div class="label-info-row">
+        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-7 4 14 3-7h6"/></svg>
+        <label for="pendingPulseEnabled" data-i18n="lblPendingPulse">Pending-Translation Pulse</label>
+        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+        <span class="info-tooltip toggle-hint" data-i18n="hintPendingPulse">Shows an ultra-subtle bottom hairline pulse if a translation takes longer than 350ms</span>
+      </div>
+      <label class="toggle-switch">
+        <input type="checkbox" id="pendingPulseEnabled">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="feature-section-title" data-i18n="secVisualFx">Visual Effects &amp; Expression</div>
 
     <div class="setting-group toggle-container">
       <div class="label-info-row">
@@ -801,7 +885,7 @@
       </label>
     </div>
 
-    <div class="feature-section-title" data-i18n="secHistory">📋 Transcript Log</div>
+    <div class="feature-section-title" data-i18n="secHistory">Transcript Log</div>
 
     <div class="setting-group toggle-container">
       <div class="label-info-row">
@@ -817,7 +901,7 @@
     </div>
   </div>
 
-  <!-- TAB 3: TOOLS & SYSTEM -->
+  <!-- TAB 4: TOOLS & SYSTEM -->
   <div id="tab-tools" class="tab-panel">
     <!-- Interface Language (UI) -->
     <div class="setting-group">
@@ -862,14 +946,14 @@
         </select>
       </div>
       <div class="accent-swatch-row" id="uiAccentSwatches" role="group" aria-label="Accent color presets">
-        <button type="button" class="accent-swatch active" data-accent-val="red" style="--swatch-color:#ff3333;" title="Crimson Red (Default)" aria-label="Crimson Red"></button>
-        <button type="button" class="accent-swatch" data-accent-val="blue" style="--swatch-color:#3b82f6;" title="Ocean Blue" aria-label="Ocean Blue"></button>
-        <button type="button" class="accent-swatch" data-accent-val="pink" style="--swatch-color:#ec4899;" title="Sakura Pink" aria-label="Sakura Pink"></button>
-        <button type="button" class="accent-swatch" data-accent-val="yellow" style="--swatch-color:#f59e0b;" title="Amber Gold" aria-label="Amber Gold"></button>
-        <button type="button" class="accent-swatch" data-accent-val="emerald" style="--swatch-color:#10b981;" title="Emerald Mint" aria-label="Emerald Mint"></button>
-        <button type="button" class="accent-swatch" data-accent-val="violet" style="--swatch-color:#8b5cf6;" title="Cyber Violet" aria-label="Cyber Violet"></button>
-        <button type="button" class="accent-swatch" data-accent-val="cyan" style="--swatch-color:#06b6d4;" title="Arctic Cyan" aria-label="Arctic Cyan"></button>
-        <button type="button" class="accent-swatch" data-accent-val="mono" style="--swatch-color:#e4e4e7;" title="Monochrome Silver" aria-label="Monochrome Silver"></button>
+        <button type="button" class="accent-swatch active" data-accent-val="red" style="--swatch-color:#ff3333;" data-i18n-title="accentRed" title="Crimson Red (Default)" aria-label="Crimson Red"></button>
+        <button type="button" class="accent-swatch" data-accent-val="blue" style="--swatch-color:#3b82f6;" data-i18n-title="accentBlue" title="Ocean Blue" aria-label="Ocean Blue"></button>
+        <button type="button" class="accent-swatch" data-accent-val="pink" style="--swatch-color:#ec4899;" data-i18n-title="accentPink" title="Sakura Pink" aria-label="Sakura Pink"></button>
+        <button type="button" class="accent-swatch" data-accent-val="yellow" style="--swatch-color:#f59e0b;" data-i18n-title="accentYellow" title="Amber Gold" aria-label="Amber Gold"></button>
+        <button type="button" class="accent-swatch" data-accent-val="emerald" style="--swatch-color:#10b981;" data-i18n-title="accentEmerald" title="Emerald Mint" aria-label="Emerald Mint"></button>
+        <button type="button" class="accent-swatch" data-accent-val="violet" style="--swatch-color:#8b5cf6;" data-i18n-title="accentViolet" title="Cyber Violet" aria-label="Cyber Violet"></button>
+        <button type="button" class="accent-swatch" data-accent-val="cyan" style="--swatch-color:#06b6d4;" data-i18n-title="accentCyan" title="Arctic Cyan" aria-label="Arctic Cyan"></button>
+        <button type="button" class="accent-swatch" data-accent-val="mono" style="--swatch-color:#e4e4e7;" data-i18n-title="accentMono" title="Monochrome Silver" aria-label="Monochrome Silver"></button>
       </div>
     </div>
 
@@ -968,7 +1052,6 @@
 
   <div id="popupToast" class="popup-toast" aria-live="polite"></div>
 
-  <script src="data/glossaries.js"></script>
   <script src="common.js"></script>
   <script src="locales.js"></script>
   <script src="popup/popup-core.js"></script>

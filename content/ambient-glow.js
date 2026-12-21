@@ -155,17 +155,26 @@ window.ImmerseTL = window.ImmerseTL || {};
     return true;
   }
 
+  function isUsableVideo(v) {
+    if (!v || v.isConnected === false) return false;
+    if (typeof v.closest === 'function' && v.closest('[hidden]')) return false;
+    if (typeof v.offsetWidth === 'number' && v.offsetWidth === 0 && typeof v.offsetHeight === 'number' && v.offsetHeight === 0) return false;
+    return true;
+  }
+
   function resolveActiveVideo() {
     if (typeof document === 'undefined') return null;
     if (typeof document.querySelector === 'function') {
+      const isWatch = typeof location !== 'undefined' && typeof location.pathname === 'string' && location.pathname.startsWith('/watch');
       const prioritySelectors = [
         'ytd-reel-video-renderer[is-active] video',
-        '.html5-video-player.playing-mode video',
+        'ytd-miniplayer[active] video',
+        isWatch ? '.html5-video-player.playing-mode:not(#inline-preview-player) video' : '.html5-video-player.playing-mode video',
         '#movie_player video'
       ];
       for (const sel of prioritySelectors) {
         const cand = document.querySelector(sel);
-        if (cand && !cand.paused && !cand.ended && cand.readyState >= 2 && (cand.videoWidth || 0) > 0) {
+        if (isUsableVideo(cand) && !cand.paused && !cand.ended && cand.readyState >= 2 && (cand.videoWidth || 0) > 0) {
           return cand;
         }
       }
@@ -173,7 +182,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (typeof document.querySelectorAll === 'function') {
       const videos = document.querySelectorAll('video');
       for (const v of videos) {
-        if (v && !v.paused && !v.ended && v.readyState >= 2 && (v.videoWidth || 0) > 0) {
+        if (isUsableVideo(v) && !v.paused && !v.ended && v.readyState >= 2 && (v.videoWidth || 0) > 0) {
           return v;
         }
       }
@@ -181,12 +190,24 @@ window.ImmerseTL = window.ImmerseTL || {};
     return typeof document.querySelector === 'function' ? document.querySelector('video') : null;
   }
 
+  let lastSampledVideoEl = null;
+  let lastSampledVideoSrc = '';
+
   function sampleOnce() {
-    if (!isAmbientEnabled() || securityBlocked) return null;
+    if (!isAmbientEnabled()) return null;
     if (typeof document === 'undefined' || document.hidden) return null;
+    if (ITL.captionSource && typeof ITL.captionSource.isAdShowing === 'function' && ITL.captionSource.isAdShowing()) return null;
 
     const video = resolveActiveVideo();
     if (!video || video.paused || video.ended || video.readyState < 2) return null;
+
+    const curSrc = video.currentSrc || video.src || '';
+    if (video !== lastSampledVideoEl || curSrc !== lastSampledVideoSrc) {
+      lastSampledVideoEl = video;
+      lastSampledVideoSrc = curSrc;
+      securityBlocked = false;
+    }
+    if (securityBlocked) return null;
 
     const vw = video.videoWidth || 0;
     const vh = video.videoHeight || 0;
@@ -194,21 +215,30 @@ window.ImmerseTL = window.ImmerseTL || {};
 
     const overlayEl = getOverlayElement();
     if (!overlayEl) return null;
+    const textEl = (ITL.overlay && ITL.overlay.currentTextElement)
+      || (typeof overlayEl.querySelector === 'function' ? overlayEl.querySelector('.yt-smart-translate-text') : null);
+    const hasCaptionText = Boolean(textEl ? textEl.textContent : overlayEl.textContent);
+    if (overlayEl.classList && typeof overlayEl.classList.contains === 'function' && !overlayEl.classList.contains('itl-has-caption') && !hasCaptionText) {
+      return null;
+    }
     if (!ensureCanvas()) return null;
 
     let imageData = null;
     try {
-      // Sample bottom 35% of the video frame (the exact region behind subtitles)
-      const sy = Math.floor(vh * 0.65);
-      const sh = Math.max(1, vh - sy);
+      const isTopAnchor = ITL.settings && ITL.settings.subtitlePositionAnchor === 'top';
+      const sy = isTopAnchor ? 0 : Math.floor(vh * 0.65);
+      const sh = isTopAnchor ? Math.max(1, Math.floor(vh * 0.35)) : Math.max(1, vh - sy);
       offscreenCtx.drawImage(video, 0, sy, vw, sh, 0, 0, SAMPLE_W, SAMPLE_H);
       imageData = offscreenCtx.getImageData(0, 0, SAMPLE_W, SAMPLE_H);
     } catch (e) {
-      // Cross-origin or DRM-protected stream: disable silently for current video
-      securityBlocked = true;
-      if (samplerIntervalId) {
-        clearInterval(samplerIntervalId);
-        samplerIntervalId = null;
+      if (e && e.name === 'SecurityError') {
+        securityBlocked = true;
+        offscreenCanvas = null;
+        offscreenCtx = null;
+        if (samplerIntervalId) {
+          clearInterval(samplerIntervalId);
+          samplerIntervalId = null;
+        }
       }
       clearGlowStyle();
       return null;
@@ -235,6 +265,16 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function syncState() {
     if (isAmbientEnabled()) {
+      if (securityBlocked) {
+        const curVideo = resolveActiveVideo();
+        const curSrc = curVideo ? (curVideo.currentSrc || curVideo.src || '') : '';
+        if (!curVideo || (curVideo === lastSampledVideoEl && curSrc === lastSampledVideoSrc)) {
+          return;
+        }
+        lastSampledVideoEl = curVideo;
+        lastSampledVideoSrc = curSrc;
+        securityBlocked = false;
+      }
       if (!samplerIntervalId) {
         samplerIntervalId = setInterval(sampleOnce, SAMPLE_INTERVAL_MS);
       }
@@ -245,6 +285,8 @@ window.ImmerseTL = window.ImmerseTL || {};
         samplerIntervalId = null;
       }
       securityBlocked = false;
+      lastSampledVideoEl = null;
+      lastSampledVideoSrc = '';
       clearGlowStyle();
     }
   }
@@ -255,6 +297,10 @@ window.ImmerseTL = window.ImmerseTL || {};
       samplerIntervalId = null;
     }
     securityBlocked = false;
+    offscreenCanvas = null;
+    offscreenCtx = null;
+    lastSampledVideoEl = null;
+    lastSampledVideoSrc = '';
     clearGlowStyle();
   }
 

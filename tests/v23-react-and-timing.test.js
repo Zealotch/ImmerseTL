@@ -80,8 +80,8 @@ describe('v2.3.x Script-Switch Guard, Subtitle Delay & Channel Mute', () => {
 
   it('wuwaGlossaryEnabled pack toggle & generic false-positive words removed', () => {
     const common = require(path.join(ROOT, 'common.js'));
-    assert.strictEqual(common.DEFAULT_SETTINGS.wuwaGlossaryEnabled, true);
-    assert.strictEqual(common.validateSettings({ wuwaGlossaryEnabled: false }).wuwaGlossaryEnabled, false);
+    assert.strictEqual(common.DEFAULT_SETTINGS.wuwaGlossaryEnabled, false);
+    assert.strictEqual(common.validateSettings({ wuwaGlossaryEnabled: true }).wuwaGlossaryEnabled, true);
 
     const noWuwa = common.getMergedGlossaryEntries([], { includeWuwa: false });
     assert.strictEqual(common.applyGlossaryPostTranslate('原神と鳴潮', noWuwa, []), 'Genshin Impactと鳴潮');

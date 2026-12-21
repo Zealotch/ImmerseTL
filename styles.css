@@ -7,6 +7,7 @@
   --drag-y: 0px;
   --controls-offset-y: 0px;
   transform: translateX(calc(-50% + var(--drag-x))) translateY(calc(var(--drag-y) + var(--controls-offset-y)));
+  will-change: transform;
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   width: var(--itl-sub-max-width, 80%);
   max-width: min(95%, 980px);
@@ -30,7 +31,7 @@
   font-size: var(--font-size);
   font-weight: var(--itl-font-weight, 600);
   letter-spacing: var(--itl-letter-spacing, 0px);
-  line-height: 1.4;
+  line-height: var(--itl-line-height, 1.4);
   color: var(--font-color, #ffffff) !important;
   padding: 12px 24px;
   border-radius: 12px;
@@ -66,6 +67,12 @@
 
 .yt-smart-translate-text:active {
   cursor: grabbing;
+}
+
+.itl-is-dragging,
+.itl-is-dragging * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
 }
 
 #yt-smart-translate-overlay.itl-position-locked .yt-smart-translate-text,
@@ -301,6 +308,11 @@
   background: none !important;
   text-shadow: none !important;
   filter: none !important;
+}
+
+#yt-smart-translate-overlay.itl-text-gradient .itl-inline-speaker {
+  -webkit-text-fill-color: currentColor !important;
+  background: none !important;
 }
 
 /* Prevent Chromium background-clip:text corner/flag glitch on inline-block highlight spans */
@@ -603,6 +615,7 @@
   box-shadow: none !important;
   padding: 0 !important;
   margin: 0 !important;
+  max-width: 100%;
   overflow: visible !important;
 }
 
@@ -624,7 +637,7 @@
   z-index: 2;
   min-height: 52px;
   min-width: 140px;
-  max-width: calc(100vw - 160px);
+  max-width: min(100%, calc(100vw - 160px));
 }
 
 /* Unified 3D Multi-layer SVG Frame */
@@ -669,7 +682,7 @@
   font-family: 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif !important;
   font-weight: 700 !important;
   font-size: var(--font-size) !important;
-  line-height: 1.38 !important;
+  line-height: var(--itl-line-height, 1.38) !important;
   letter-spacing: 0.5px !important;
   text-shadow: 2px 2px 0px #000000;
   word-break: break-word;
@@ -856,6 +869,11 @@
 
 /* Comic Heist uses .itl-p5-motion above. It intentionally has no idle wiggle. */
 
+/* Universal fallback entrance animation so all 20 themes animate smoothly */
+.yt-smart-translate-text.anim-cue-in {
+  animation: smooth-fade-in 0.2s ease-out forwards;
+}
+
 /* Neon Glow: Glitch Entrance */
 .yt-smart-translate-text.theme-neon.anim-cue-in {
   animation: glitch-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
@@ -926,8 +944,8 @@
 }
 
 /* --- REAL-TIME AUTO WORD GLOW & KARAOKE AURA SYSTEM --- */
-.word-glow-active .yt-smart-translate-text,
-.word-glow-active.yt-smart-translate-text {
+.word-glow-active .yt-smart-translate-text:not(.theme-invisible),
+.word-glow-active.yt-smart-translate-text:not(.theme-invisible) {
   text-shadow:
     0 0 10px rgba(255, 255, 255, 0.45),
     0 0 20px rgba(255, 255, 255, 0.2),
@@ -1476,12 +1494,17 @@
   0% { transform: translateY(10px); opacity: 0; filter: grayscale(50%); }
   100% { transform: translateY(0); opacity: 0.9; filter: grayscale(50%); }
 }
-.emotion-sad {
+.emotion-sad,
+.yt-smart-translate-text.emotion-sad {
   animation: emotion-drift 1.5s ease-out;
   opacity: 0.9;
 }
 .yt-smart-translate-text.emotion-sad,
-.emotion-sad .yt-smart-translate-text {
+.emotion-sad .yt-smart-translate-text,
+.yt-smart-translate-text.emotion-sad .yt-dual-translation,
+.yt-smart-translate-text.emotion-sad .itl-p5-text,
+.yt-smart-translate-text.emotion-sad .itl-manga-bubble,
+.yt-smart-translate-text.emotion-sad .itl-medieval-text {
   color: #d0d0e0 !important;
   text-shadow: 0 0 5px rgba(200, 200, 255, 0.5), 0 2px 4px rgba(0,0,0,0.8) !important;
 }
@@ -1491,11 +1514,16 @@
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-8px); }
 }
-.emotion-sing {
+.emotion-sing,
+.yt-smart-translate-text.emotion-sing {
   animation: emotion-bounce 1.5s infinite ease-in-out;
 }
 .yt-smart-translate-text.emotion-sing,
-.emotion-sing .yt-smart-translate-text {
+.emotion-sing .yt-smart-translate-text,
+.yt-smart-translate-text.emotion-sing .yt-dual-translation,
+.yt-smart-translate-text.emotion-sing .itl-p5-text,
+.yt-smart-translate-text.emotion-sing .itl-manga-bubble,
+.yt-smart-translate-text.emotion-sing .itl-medieval-text {
   color: #ffccff !important;
   text-shadow: 0 0 8px rgba(255, 100, 255, 0.8), 0 2px 4px rgba(0,0,0,0.8) !important;
 }
@@ -1505,11 +1533,16 @@
   0%, 100% { transform: rotate(-2deg); }
   50% { transform: rotate(2deg); }
 }
-.emotion-flirt {
+.emotion-flirt,
+.yt-smart-translate-text.emotion-flirt {
   animation: emotion-sway 3s infinite ease-in-out;
 }
 .yt-smart-translate-text.emotion-flirt,
-.emotion-flirt .yt-smart-translate-text {
+.emotion-flirt .yt-smart-translate-text,
+.yt-smart-translate-text.emotion-flirt .yt-dual-translation,
+.yt-smart-translate-text.emotion-flirt .itl-p5-text,
+.yt-smart-translate-text.emotion-flirt .itl-manga-bubble,
+.yt-smart-translate-text.emotion-flirt .itl-medieval-text {
   color: #ffcccc !important;
 }
 
@@ -1578,12 +1611,12 @@
    NEW ENTRANCE ANIMATION: SLIDE UP
    ========================================= */
 @keyframes cinematic-slide-in {
-  0% { transform: translateY(40px); opacity: 0; }
+  0% { transform: translateY(14px); opacity: 0; }
   100% { transform: translateY(0); opacity: 1; }
 }
 
 .anim-slide-up {
-  animation: cinematic-slide-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) forwards !important;
+  animation: cinematic-slide-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) forwards !important;
 }
 
 /* =========================================
@@ -1596,76 +1629,71 @@
 }
 
 .anim-expand {
-  animation: sci-fi-expand 0.4s cubic-bezier(0.1, 0.9, 0.2, 1) forwards !important;
+  animation: sci-fi-expand 0.24s cubic-bezier(0.1, 0.9, 0.2, 1) forwards !important;
 }
 
 /* =========================================
    NEW ENTRANCE ANIMATION: DYNAMIC SLICE
    ========================================= */
 @keyframes dynamic-slice-in {
-  0% { transform: translateX(-50px) skewX(-15deg); opacity: 0; filter: blur(4px); }
-  70% { transform: translateX(10px) skewX(-15deg); opacity: 1; filter: blur(0px); }
+  0% { transform: translateX(-22px) skewX(-10deg); opacity: 0; filter: blur(2px); }
+  70% { transform: translateX(4px) skewX(-4deg); opacity: 1; filter: blur(0px); }
   100% { transform: translateX(0) skewX(0deg); opacity: 1; filter: blur(0px); }
 }
 
 .anim-slice {
-  animation: dynamic-slice-in 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards !important;
+  animation: dynamic-slice-in 0.24s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards !important;
 }
 
 /* =========================================
    NEW ENTRANCE ANIMATION: PLAYFUL BOUNCE
    ========================================= */
 @keyframes playful-bounce-in {
-  0% { transform: scale(0.3) translateY(30px); opacity: 0; }
-  50% { transform: scale(1.1) translateY(-10px); opacity: 1; }
-  70% { transform: scale(0.9) translateY(5px); }
+  0% { transform: scale(0.88) translateY(12px); opacity: 0; }
+  65% { transform: scale(1.03) translateY(-3px); opacity: 1; }
   100% { transform: scale(1) translateY(0); opacity: 1; }
 }
 
 .anim-bounce {
-  animation: playful-bounce-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
+  animation: playful-bounce-in 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
 }
 
 /* =========================================
    NEW ENTRANCE ANIMATION: BURN-IN
    ========================================= */
 @keyframes cinematic-burn-in {
-  0% { opacity: 0; filter: blur(8px) brightness(200%) sepia(100%) hue-rotate(-30deg) saturate(300%); transform: scale(1.05); }
-  50% { opacity: 0.8; filter: blur(3px) brightness(150%) sepia(50%) hue-rotate(-15deg) saturate(200%); transform: scale(1.02); }
+  0% { opacity: 0; filter: blur(3px) brightness(150%) sepia(50%) hue-rotate(-20deg) saturate(180%); transform: scale(1.02); }
   100% { opacity: 1; filter: blur(0) brightness(100%) sepia(0) hue-rotate(0deg) saturate(100%); transform: scale(1); }
 }
 
 .anim-burn {
-  animation: cinematic-burn-in 0.6s ease-out forwards !important;
+  animation: cinematic-burn-in 0.28s ease-out forwards !important;
 }
 
 /* =========================================
    NEW ENTRANCE ANIMATION: RIPPLE
    ========================================= */
 @keyframes ripple-in {
-  0% { opacity: 0; transform: scale(0.9) skewX(5deg); filter: blur(4px) drop-shadow(0 0 10px rgba(0, 200, 255, 0.5)); }
-  25% { opacity: 0.8; transform: scale(1.05) skewX(-3deg); filter: blur(1px) drop-shadow(0 0 5px rgba(0, 200, 255, 0.3)); }
-  50% { opacity: 1; transform: scale(0.98) skewX(2deg); filter: blur(0px); }
-  75% { transform: scale(1.01) skewX(-1deg); }
+  0% { opacity: 0; transform: scale(0.96) skewX(2deg); filter: blur(2px) drop-shadow(0 0 6px rgba(0, 200, 255, 0.35)); }
+  55% { opacity: 1; transform: scale(1.01) skewX(-1deg); filter: blur(0px); }
   100% { transform: scale(1) skewX(0); opacity: 1; filter: blur(0px); }
 }
 
 .anim-ripple {
-  animation: ripple-in 0.9s ease-in-out forwards !important;
+  animation: ripple-in 0.30s ease-out forwards !important;
 }
 
 /* =========================================
    NEW ENTRANCE ANIMATION: 3D FLIP
    ========================================= */
 @keyframes cinematic-flip-in {
-  0% { opacity: 0; transform: perspective(600px) rotateX(-90deg) scale(0.9); }
-  60% { opacity: 1; transform: perspective(600px) rotateX(15deg) scale(1.02); }
-  80% { transform: perspective(600px) rotateX(-5deg) scale(0.98); }
+  0% { opacity: 0; transform: perspective(600px) rotateX(-35deg) scale(0.96); }
+  70% { opacity: 1; transform: perspective(600px) rotateX(6deg) scale(1.01); }
   100% { opacity: 1; transform: perspective(600px) rotateX(0deg) scale(1); }
 }
 
 .anim-flip {
-  animation: cinematic-flip-in 0.65s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards !important;
+  animation: cinematic-flip-in 0.28s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards !important;
   transform-origin: center top;
 }
 
@@ -1874,7 +1902,7 @@
   position: relative;
   z-index: 2;
   font-weight: 500;
-  line-height: 1.4;
+  line-height: var(--itl-line-height, 1.4);
   letter-spacing: 0.5px;
   /* Since ink can bleed, add a tiny blur shadow */
   text-shadow: 0px 0px 1px rgba(44, 30, 22, 0.3);
@@ -2051,6 +2079,14 @@
   display: none !important;
 }
 
+#yt-smart-translate-overlay.itl-compact-player .yt-smart-translate-text {
+  cursor: default;
+}
+
+#yt-smart-translate-overlay.itl-compact-player .itl-p5-dialog .itl-p5-content {
+  padding: 6px 12px !important;
+}
+
 #yt-smart-translate-overlay.itl-compact-player .itl-p5-dialog,
 #yt-smart-translate-overlay.itl-compact-player .itl-metaphor-box,
 #yt-smart-translate-overlay.itl-compact-player .itl-medieval-box,
@@ -2058,17 +2094,16 @@
 #yt-smart-translate-overlay.itl-compact-player .itl-scifi-box,
 #yt-smart-translate-overlay.itl-compact-player .itl-manga-bubble,
 #yt-smart-translate-overlay.itl-compact-player .itl-wuwa-container {
+  min-width: 0 !important;
   padding: 5px 10px !important;
   border-width: 1.5px !important;
 }
 
-#yt-smart-translate-overlay.itl-compact-player .itl-p5-content,
 #yt-smart-translate-overlay.itl-compact-player .itl-metaphor-speaker,
 #yt-smart-translate-overlay.itl-compact-player .itl-medieval-speaker,
 #yt-smart-translate-overlay.itl-compact-player .itl-vn-speaker,
 #yt-smart-translate-overlay.itl-compact-player .itl-scifi-speaker,
 #yt-smart-translate-overlay.itl-compact-player .itl-manga-speaker,
-#yt-smart-translate-overlay.itl-compact-player .itl-wuwa-content,
 #yt-smart-translate-overlay.itl-compact-player .itl-wuwa-speaker {
   font-size: 0.65em !important;
   padding: 1px 6px !important;
@@ -2090,26 +2125,66 @@
   font-size: var(--font-size);
   padding: 6px 12px !important;
   border-radius: 9px !important;
-  line-height: 1.35 !important;
+  line-height: var(--itl-line-height, 1.35) !important;
 }
 
 #yt-smart-translate-overlay.itl-shorts-mode .yt-dual-romaji {
   font-size: 0.72em !important;
 }
 
+#yt-smart-translate-overlay.itl-align-left .itl-mini-toolbar {
+  left: 0;
+  right: auto;
+  transform: translateY(4px) scale(0.96);
+}
+
+#yt-smart-translate-overlay.itl-align-left.itl-has-caption .yt-smart-translate-text:hover ~ .itl-mini-toolbar,
+#yt-smart-translate-overlay.itl-align-left.itl-has-caption .itl-mini-toolbar:hover,
+#yt-smart-translate-overlay.itl-align-left.itl-has-caption .itl-mini-toolbar:focus-within,
+#yt-smart-translate-overlay.itl-align-left:hover .itl-mini-toolbar,
+#yt-smart-translate-overlay.itl-align-left .itl-mini-toolbar:hover,
+#yt-smart-translate-overlay.itl-align-left:focus-within .itl-mini-toolbar {
+  transform: translateY(0) scale(1);
+}
+
+#yt-smart-translate-overlay.itl-align-right .itl-mini-toolbar {
+  left: auto;
+  right: 0;
+  transform: translateY(4px) scale(0.96);
+}
+
+#yt-smart-translate-overlay.itl-align-right.itl-has-caption .yt-smart-translate-text:hover ~ .itl-mini-toolbar,
+#yt-smart-translate-overlay.itl-align-right.itl-has-caption .itl-mini-toolbar:hover,
+#yt-smart-translate-overlay.itl-align-right.itl-has-caption .itl-mini-toolbar:focus-within,
+#yt-smart-translate-overlay.itl-align-right:hover .itl-mini-toolbar,
+#yt-smart-translate-overlay.itl-align-right .itl-mini-toolbar:hover,
+#yt-smart-translate-overlay.itl-align-right:focus-within .itl-mini-toolbar {
+  transform: translateY(0) scale(1);
+}
+
 #yt-smart-translate-overlay.itl-shorts-mode .itl-mini-toolbar {
+  left: 50%;
+  right: auto;
   padding: 2px 6px;
   gap: 3px;
   transform: translateX(-50%) translateY(4px) scale(0.88);
 }
 
+#yt-smart-translate-overlay.itl-shorts-mode.itl-has-caption .yt-smart-translate-text:hover ~ .itl-mini-toolbar,
+#yt-smart-translate-overlay.itl-shorts-mode.itl-has-caption .itl-mini-toolbar:hover,
+#yt-smart-translate-overlay.itl-shorts-mode.itl-has-caption .itl-mini-toolbar:focus-within,
 #yt-smart-translate-overlay.itl-shorts-mode:hover .itl-mini-toolbar,
-#yt-smart-translate-overlay.itl-shorts-mode .itl-mini-toolbar:hover {
+#yt-smart-translate-overlay.itl-shorts-mode .itl-mini-toolbar:hover,
+#yt-smart-translate-overlay.itl-shorts-mode:focus-within .itl-mini-toolbar {
   transform: translateX(-50%) translateY(0) scale(0.88);
 }
 
 #yt-smart-translate-overlay.itl-shorts-mode #itl-manga-sfx-layer {
   display: none !important;
+}
+
+#yt-smart-translate-overlay.itl-shorts-mode .itl-p5-dialog .itl-p5-content {
+  padding: 8px 14px !important;
 }
 
 #yt-smart-translate-overlay.itl-shorts-mode .itl-p5-dialog,
@@ -2119,17 +2194,16 @@
 #yt-smart-translate-overlay.itl-shorts-mode .itl-scifi-box,
 #yt-smart-translate-overlay.itl-shorts-mode .itl-manga-bubble,
 #yt-smart-translate-overlay.itl-shorts-mode .itl-wuwa-container {
+  min-width: 0 !important;
   padding: 7px 12px !important;
   border-width: 2px !important;
 }
 
-#yt-smart-translate-overlay.itl-shorts-mode .itl-p5-content,
 #yt-smart-translate-overlay.itl-shorts-mode .itl-metaphor-speaker,
 #yt-smart-translate-overlay.itl-shorts-mode .itl-medieval-speaker,
 #yt-smart-translate-overlay.itl-shorts-mode .itl-vn-speaker,
 #yt-smart-translate-overlay.itl-shorts-mode .itl-scifi-speaker,
 #yt-smart-translate-overlay.itl-shorts-mode .itl-manga-speaker,
-#yt-smart-translate-overlay.itl-shorts-mode .itl-wuwa-content,
 #yt-smart-translate-overlay.itl-shorts-mode .itl-wuwa-speaker {
   font-size: 0.68em !important;
   padding: 2px 7px !important;
@@ -2212,7 +2286,7 @@
   border: 2px dashed rgba(244, 241, 234, 0.45) !important;
   border-radius: 8px !important;
   box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.35), 0 8px 22px rgba(0, 0, 0, 0.55) !important;
-  color: #f4f1ea !important;
+  color: var(--font-color, #f4f1ea) !important;
   padding: 11px 22px !important;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65) !important;
 }
@@ -2254,13 +2328,13 @@
 }
 
 .anim-elastic-wave {
-  animation: itl-elastic-wave 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
+  animation: itl-elastic-wave 0.24s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
 }
 
 @keyframes itl-word-pop-in {
   0% {
     opacity: 0;
-    transform: translateY(5px) scale(0.95);
+    transform: translateY(3px) scale(0.96);
   }
   100% {
     opacity: 1;
@@ -2271,8 +2345,8 @@
 .itl-word-pop {
   display: inline-block;
   opacity: 0;
-  animation: itl-word-pop-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  animation-delay: calc(var(--word-idx, 0) * 28ms);
+  animation: itl-word-pop-in 0.16s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: calc(var(--word-idx, 0) * var(--itl-word-step, 18ms));
 }
 
 /* =========================================================================
@@ -2490,9 +2564,29 @@
   transition: bottom 0.16s ease !important;
 }
 
-#yt-smart-translate-overlay.itl-has-caption:has(.itl-mini-toolbar:not(.toolbar-below)):hover .itl-rate-limit-pill,
-#yt-smart-translate-overlay.itl-has-caption:has(.itl-mini-toolbar:not(.toolbar-below)):focus-within .itl-rate-limit-pill {
+#yt-smart-translate-overlay.itl-has-caption:not(.itl-anchor-top):has(.itl-mini-toolbar:not(.toolbar-below):not(.itl-toolbar-disabled)):hover .itl-rate-limit-pill,
+#yt-smart-translate-overlay.itl-has-caption:not(.itl-anchor-top):has(.itl-mini-toolbar:not(.toolbar-below):not(.itl-toolbar-disabled)):focus-within .itl-rate-limit-pill {
   bottom: calc(100% + 40px) !important;
+}
+
+#yt-smart-translate-overlay.itl-anchor-top:not(.itl-compact-player) .itl-rate-limit-pill {
+  bottom: auto !important;
+  top: calc(100% + 8px) !important;
+}
+
+#yt-smart-translate-overlay.itl-anchor-top:not(.itl-compact-player).itl-has-caption:has(.itl-mini-toolbar.toolbar-below:not(.itl-toolbar-disabled)):hover .itl-rate-limit-pill,
+#yt-smart-translate-overlay.itl-anchor-top:not(.itl-compact-player).itl-has-caption:has(.itl-mini-toolbar.toolbar-below:not(.itl-toolbar-disabled)):focus-within .itl-rate-limit-pill {
+  bottom: auto !important;
+  top: calc(100% + 40px) !important;
+}
+
+#yt-smart-translate-overlay.itl-shorts-mode .itl-rate-limit-pill,
+#yt-smart-translate-overlay.itl-compact-player .itl-rate-limit-pill {
+  max-width: calc(100% - 8px) !important;
+  white-space: normal !important;
+  flex-wrap: wrap !important;
+  justify-content: center !important;
+  row-gap: 4px !important;
 }
 
 .itl-rate-limit-pill .itl-rl-switch {
@@ -2509,6 +2603,21 @@
 
 .itl-rate-limit-pill .itl-rl-switch:hover {
   background: rgba(251, 191, 36, 0.35) !important;
+}
+
+.itl-rate-limit-pill.itl-rl-yt-instant {
+  border-color: rgba(251, 113, 133, 0.55) !important;
+  color: #fecdd3 !important;
+}
+
+.itl-rate-limit-pill.itl-rl-yt-instant .itl-rl-switch {
+  background: rgba(251, 113, 133, 0.22) !important;
+  color: #fff1f2 !important;
+  border-color: rgba(251, 113, 133, 0.55) !important;
+}
+
+.itl-rate-limit-pill.itl-rl-yt-instant .itl-rl-switch:hover {
+  background: rgba(251, 113, 133, 0.36) !important;
 }
 
 .itl-rate-limit-pill .itl-rl-dismiss {
@@ -2542,7 +2651,7 @@
 .itl-clamp-2 .yt-dual-translation,
 .itl-clamp-2 .yt-dual-romaji {
   display: block !important;
-  max-height: 3.1em !important;
+  max-height: calc(var(--itl-line-height, 1.4) * 2.2em) !important;
   overflow: hidden !important;
 }
 
@@ -2550,14 +2659,101 @@
 .itl-clamp-3 .yt-dual-translation,
 .itl-clamp-3 .yt-dual-romaji {
   display: block !important;
-  max-height: 4.55em !important;
+  max-height: calc(var(--itl-line-height, 1.4) * 3.25em) !important;
   overflow: hidden !important;
+}
+
+/* Quick Position Anchors (Bottom / Above HUD / Top) */
+#yt-smart-translate-overlay.itl-anchor-above-hud:not(.itl-compact-player) {
+  bottom: 22% !important;
+  top: auto !important;
+}
+
+#yt-smart-translate-overlay.itl-anchor-top:not(.itl-compact-player) {
+  top: 8% !important;
+  bottom: auto !important;
+  justify-content: flex-start !important;
+}
+
+#yt-smart-translate-overlay.itl-shorts-mode.itl-anchor-above-hud {
+  bottom: 26% !important;
+}
+
+#yt-smart-translate-overlay.itl-shorts-mode.itl-anchor-top {
+  top: 12% !important;
+}
+
+/* Cinema Bottom Gradient Scrim (Netflix/Disney+ style soft legibility strip) */
+.itl-cinema-scrim {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 30%;
+  max-height: 220px;
+  min-height: 90px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.28) 48%, transparent 100%);
+  pointer-events: none;
+  z-index: 55;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.itl-cinema-scrim.is-visible {
+  opacity: 1;
+}
+
+/* Inline Speaker Color Accent for standard/non-nameplate themes */
+.itl-inline-speaker {
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  margin-right: 4px;
+}
+
+#yt-smart-translate-overlay .itl-inline-speaker .yt-highlight-bracket {
+  color: inherit !important;
+  font-style: normal;
+  opacity: 1;
+}
+
+/* Pending-Translation Micro-Pulse (subtle 2px bottom hairline shown only if fetch > 350ms) */
+@keyframes itlPendingPulse {
+  0%, 100% { opacity: 0.25; transform: translateX(-50%) scaleX(0.42); }
+  50% { opacity: 0.85; transform: translateX(-50%) scaleX(0.92); }
+}
+
+#yt-smart-translate-overlay.itl-pending-pulse::after {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  display: block;
+  width: min(160px, 40%);
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85), transparent);
+  margin-top: 0;
+  pointer-events: none;
+  animation: itlPendingPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes itlRollingTailIn {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+
+.itl-rolling-new {
+  display: inline;
+  animation: itlRollingTailIn 0.18s ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {
   #yt-smart-translate-overlay,
+  #yt-smart-translate-overlay.itl-pending-pulse::after,
   .yt-smart-translate-text,
-  .itl-rate-limit-pill {
+  .itl-rate-limit-pill,
+  .itl-rolling-new,
+  .itl-cinema-scrim {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }

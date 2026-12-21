@@ -420,7 +420,7 @@
     "message": "Original Caption (CC)"
   },
   "lblDualSwapOrder": {
-    "message": "↕️ Translation on Top"
+    "message": "Translation on Top"
   },
   "hintDualSwapOrder": {
     "message": "Place the main translation on the top line and reference text below"
@@ -549,10 +549,10 @@
     "message": "Invalid ImmerseTL share code."
   },
   "lblTypography": {
-    "message": "Typography & Gradient"
+    "message": "Typography Studio"
   },
   "hintTypography": {
-    "message": "Customize font family, weight, letter spacing, and text gradient"
+    "message": "Customize font family, weight, letter spacing, and line height"
   },
   "lblFontFamily": {
     "message": "Font Family"
@@ -901,5 +901,98 @@
   },
   "tipHistoryCopied": {
     "message": "Copied!"
+  },
+  "optMinHoldAuto": {
+    "message": "Auto (Reading Pace)"
+  },
+  "lblLineHeight": {
+    "message": "Line Height"
+  },
+  "lblPosAnchor": {
+    "message": "Quick Position"
+  },
+  "anchorBottom": {
+    "message": "Bottom"
+  },
+  "anchorAboveHud": {
+    "message": "Above HUD"
+  },
+  "anchorTop": {
+    "message": "Top"
+  },
+  "lblCinemaScrim": {
+    "message": "Cinema Bottom Scrim"
+  },
+  "hintCinemaScrim": {
+    "message": "Adds a soft cinema-style dark gradient behind bottom subtitles for effortless legibility"
+  },
+  "lblPendingPulse": {
+    "message": "Pending-Translation Pulse"
+  },
+  "hintPendingPulse": {
+    "message": "Shows an ultra-subtle bottom hairline pulse if a translation takes longer than 350ms"
+  },
+  "msgGlossaryInvalid": {
+    "message": "Invalid glossary JSON file"
+  },
+  "msgGlossaryEmpty": {
+    "message": "No custom glossary entries to share"
+  },
+  "msgGlossaryEmptyExport": {
+    "message": "No custom glossary entries to export"
+  },
+  "msgGlossaryLimitReached": {
+    "message": "Max 500 custom glossary entries reached"
+  },
+  "rateLimitPill": {
+    "message": "⚠️ Translate limited"
+  },
+  "rateLimitSwitchBtn": {
+    "message": "Switch to YT Instant"
+  },
+  "rateLimitYtInstantPill": {
+    "message": "⚠️ YT Instant limited"
+  },
+  "rateLimitSwitchExtBtn": {
+    "message": "Switch to Extension"
+  },
+  "rlStatusReady": {
+    "message": "YT Instant: Ready"
+  },
+  "rlStatusExtReady": {
+    "message": "Translate Engine: Ready"
+  },
+  "rlStatusYtLimited": {
+    "message": "YT Instant limited"
+  },
+  "rlStatusExtLimited": {
+    "message": "Extension Translate limited"
+  },
+  "rlStatusExtDegraded": {
+    "message": "Mirror cooling down (backup active)"
+  },
+  "btnColorSolid": {
+    "message": "Solid"
+  },
+  "btnColorGradient": {
+    "message": "✨ Gradient"
+  },
+  "rlStatusYtHint": {
+    "message": "YouTube timedtext quota hit — est. cooldown, auto-clears on recovery"
+  },
+  "rlStatusExtHint": {
+    "message": "Google Translate cooldown — switch to YT Instant to keep watching"
+  },
+  "lblVoiceSyncExt": {
+    "message": "Voice Sync (Extension)"
+  },
+  "hintVoiceSyncExt": {
+    "message": "Sync long TL Extension subtitles to word-level speech timing and hold until the speaker finishes"
+  },
+  "lblVoiceSyncYt": {
+    "message": "Voice Sync (YT Instant)"
+  },
+  "hintVoiceSyncYt": {
+    "message": "Sync YT Instant bursts to cue-level timing with 0ms short-line delay and smooth hold"
   }
 }

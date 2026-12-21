@@ -28,7 +28,7 @@ test('theme-renderer.js HTML Formatting', async (t) => {
     assert.ok(!result.includes('[Ryuji]'), 'Speaker bracket should be stripped from inner P5 rendering text');
     
     // Check font color
-    assert.ok(result.includes('color: #ff0000 !important;'), 'Should inject correct font color inline');
+    assert.ok(result.includes('color: #ff0000;'), 'Should inject correct font color inline');
   });
 
   await t.test('CASE 1 & 2 & 3: Wuthering Waves Theme', () => {

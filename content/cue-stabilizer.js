@@ -10,39 +10,93 @@ window.ImmerseTL = window.ImmerseTL || {};
   const MAX_BUILD_WAIT_MS = 650;
   const FAST_PUNCTUATION_MS = 120;
   const LIVE_ROLLING_TTL_MS = 20000;
-  const LIVE_DEFER_MIN_DELTA_WEIGHT = 6;
-  const LIVE_DEFER_MAX_HOLD_MS = 1500;
+  const LIVE_DEFER_MIN_DELTA_WEIGHT = 4;
+  const LIVE_DEFER_MAX_HOLD_MS = 1050;
   const TERMINAL_PUNCT_RE = /[.!?。！？…]$/;
   const CJK_HANGUL_CHAR_RE = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF\u3400-\u4DBF\uAC00-\uD7AF]/;
 
   let rollingWindowActive = false;
   let rollingDetectedAt = 0;
 
+  function isVisibleVideo(el) {
+    if (!el || el.isConnected === false) return false;
+    if (typeof el.closest === 'function' && el.closest('[hidden]')) return false;
+    return (typeof el.offsetWidth !== 'number' || el.offsetWidth > 0);
+  }
+
+  function isShortsPath() {
+    return typeof location !== 'undefined' && typeof location.pathname === 'string' && location.pathname.startsWith('/shorts/');
+  }
+
   function isLiveDomStream() {
     try {
+      const ownerPlayer = ITL.captionSource && ITL.captionSource.activePlayerElement;
+      const hasOwner = Boolean(ownerPlayer && ownerPlayer.isConnected !== false && (typeof ownerPlayer.offsetWidth !== 'number' || ownerPlayer.offsetWidth > 0));
+      if (hasOwner) {
+        if (ownerPlayer.classList && ownerPlayer.classList.contains('ytp-live')) return true;
+        if (typeof ownerPlayer.querySelector === 'function') {
+          const liveBadge = ownerPlayer.querySelector('.ytp-live-badge[disabled]');
+          if (liveBadge && (liveBadge.offsetWidth > 0 || liveBadge.offsetHeight > 0)) return true;
+          const ownerVid = ownerPlayer.querySelector('video');
+          if (ownerVid && ownerVid.readyState >= 1 && ownerVid.duration === Infinity) return true;
+        }
+        return false;
+      }
       if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
-        if (document.querySelector('.html5-video-player.ytp-live')) return true;
-        const liveBadge = document.querySelector('.ytp-live-badge[disabled]');
-        if (liveBadge && (liveBadge.offsetWidth > 0 || liveBadge.offsetHeight > 0)) return true;
-        const vid = document.querySelector('ytd-reel-video-renderer[is-active] video')
-          || document.querySelector('.html5-video-player.playing-mode video')
+        const activeShortsPlayer = isShortsPath() ? document.querySelector('ytd-reel-video-renderer[is-active] .html5-video-player') : null;
+        const activeMiniPlayer = document.querySelector('ytd-miniplayer[active] .html5-video-player, .ytp-miniplayer-active');
+        const mainPlayer = document.querySelector('#movie_player');
+        const scopedPlayer = (activeShortsPlayer && isVisibleVideo(activeShortsPlayer))
+          ? activeShortsPlayer
+          : ((activeMiniPlayer && isVisibleVideo(activeMiniPlayer)) ? activeMiniPlayer : (mainPlayer && isVisibleVideo(mainPlayer) ? mainPlayer : null));
+        if (scopedPlayer) {
+          if (scopedPlayer.classList && scopedPlayer.classList.contains('ytp-live')) return true;
+          const liveBadge = scopedPlayer.querySelector('.ytp-live-badge[disabled]');
+          if (liveBadge && (liveBadge.offsetWidth > 0 || liveBadge.offsetHeight > 0)) return true;
+          const vid = scopedPlayer.querySelector('video');
+          if (vid && vid.readyState >= 1 && vid.duration === Infinity) return true;
+          return false;
+        }
+        const vid = (isShortsPath() && document.querySelector('ytd-reel-video-renderer[is-active] video'))
+          || document.querySelector('.html5-video-player.playing-mode:not(#inline-preview-player) video')
           || document.querySelector('#movie_player video')
           || document.querySelector('video');
-        if (vid && vid.readyState >= 1 && vid.duration === Infinity) return true;
+        if (vid && isVisibleVideo(vid) && vid.readyState >= 1 && vid.duration === Infinity) return true;
       }
     } catch (e) {}
     return false;
   }
 
-  function isLiveStream() {
-    if (isLiveDomStream()) return true;
+  function getActivePlaybackRate() {
+    try {
+      if (ITL.captionSource && typeof ITL.captionSource.getActivePlaybackRate === 'function') {
+        return ITL.captionSource.getActivePlaybackRate();
+      }
+      if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+        const vid = (isShortsPath() && document.querySelector('ytd-reel-video-renderer[is-active] video'))
+          || document.querySelector('ytd-miniplayer[active] video')
+          || document.querySelector('.html5-video-player.playing-mode:not(#inline-preview-player) video')
+          || document.querySelector('#movie_player video')
+          || document.querySelector('video');
+        const rate = vid && typeof vid.playbackRate === 'number' && Number.isFinite(vid.playbackRate) ? vid.playbackRate : 1;
+        return Math.max(0.75, Math.min(2.0, rate));
+      }
+    } catch (e) {}
+    return 1;
+  }
+
+  function isRollingCaptionActive() {
     return Boolean(rollingWindowActive && (Date.now() - rollingDetectedAt < LIVE_ROLLING_TTL_MS));
+  }
+
+  function isLiveStream() {
+    return isLiveDomStream();
   }
 
   function isLiveAntiBurstActive() {
     const mode = ITL.settings && ITL.settings.translationQuality;
     if (mode === 'fast') return false;
-    return isLiveStream();
+    return isLiveStream() || isRollingCaptionActive();
   }
 
   function computeMeaningfulDelta(prevText, nextText) {
@@ -77,20 +131,33 @@ window.ImmerseTL = window.ImmerseTL || {};
     return weight;
   }
 
+  function scaleForPlaybackRate(profile, rate) {
+    if (!rate || Math.abs(rate - 1) < 0.05) return profile;
+    return {
+      naturalPause: Math.max(60, Math.round(profile.naturalPause / rate)),
+      maxBuild: Math.max(160, Math.round(profile.maxBuild / rate)),
+      fastPunct: Math.max(25, Math.round(profile.fastPunct / rate)),
+      liveCoalescing: profile.liveCoalescing
+    };
+  }
+
   function getTimingProfile() {
     const mode = ITL.settings && ITL.settings.translationQuality;
-    if (mode === 'fast') {
-      return { naturalPause: 90, maxBuild: 260, fastPunct: 30, liveCoalescing: false };
-    }
     const live = isLiveAntiBurstActive();
-    if (mode === 'balanced') {
-      return live
-        ? { naturalPause: 340, maxBuild: 720, fastPunct: 90, liveCoalescing: true }
-        : { naturalPause: 220, maxBuild: 450, fastPunct: 70, liveCoalescing: false };
+    const rate = live ? 1 : getActivePlaybackRate();
+    if (mode === 'fast') {
+      return scaleForPlaybackRate({ naturalPause: 90, maxBuild: 260, fastPunct: 30, liveCoalescing: false }, rate);
     }
-    return live
-      ? { naturalPause: 480, maxBuild: 950, fastPunct: 120, liveCoalescing: true }
-      : { naturalPause: NATURAL_PAUSE_MS, maxBuild: MAX_BUILD_WAIT_MS, fastPunct: FAST_PUNCTUATION_MS, liveCoalescing: false };
+    if (mode === 'balanced') {
+      if (live) {
+        return { naturalPause: 340, maxBuild: 720, fastPunct: 90, liveCoalescing: true };
+      }
+      return scaleForPlaybackRate({ naturalPause: 220, maxBuild: 450, fastPunct: 70, liveCoalescing: false }, rate);
+    }
+    if (live) {
+      return { naturalPause: 480, maxBuild: 950, fastPunct: 120, liveCoalescing: true };
+    }
+    return scaleForPlaybackRate({ naturalPause: NATURAL_PAUSE_MS, maxBuild: MAX_BUILD_WAIT_MS, fastPunct: FAST_PUNCTUATION_MS, liveCoalescing: false }, rate);
   }
 
   let currentCueId = 0;
@@ -125,7 +192,28 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
 
     if (isNewCue) {
-      finalize(); // Finalize any pending old cue before updating overlay with new cue
+      hasFinalized = true;
+      clearTimers();
+    }
+
+    if (ITL.settings && ITL.settings.useNativeTranslation === true) {
+      clearTimers();
+      if (isNewCue) {
+        currentCueId++;
+        currentVersion = 1;
+      } else if (rawText !== currentText) {
+        currentVersion++;
+      }
+      currentText = rawText;
+      lastEmittedVersion = currentVersion;
+      lastEmittedNormText = rawText.trim().replace(/\s+/g, ' ');
+      lastEmitTimestamp = now;
+      hasFinalized = false;
+      lastCueTime = now;
+      if (ITL.overlay && typeof ITL.overlay.updateCustomSubtitle === 'function') {
+        ITL.overlay.updateCustomSubtitle(rawText, false, isNewCue, false);
+      }
+      return;
     }
 
     // 1. Pass raw text to overlay for immediate display logic (native/cached)
@@ -264,12 +352,31 @@ window.ImmerseTL = window.ImmerseTL || {};
   }
 
   function retranslateCurrentCue() {
-    if (!currentText || lastEmittedVersion === 0) return;
+    if (!currentText || lastEmittedVersion === 0) return false;
     
     // Force overlay to re-process the current text with the newly updated targetLang,
     // bypassing the unchanged check, but preventing a new entrance animation.
     if (ITL.overlay && typeof ITL.overlay.updateCustomSubtitle === 'function') {
       ITL.overlay.updateCustomSubtitle(currentText, true, false, false);
+      return true;
+    }
+    return false;
+  }
+
+  function seedAndEmit(rawText) {
+    if (!rawText || !rawText.trim()) return;
+    const normText = rawText.trim().replace(/\s+/g, ' ');
+    clearTimers();
+    currentCueId++;
+    currentVersion = 1;
+    currentText = rawText;
+    lastEmittedVersion = 1;
+    lastEmittedNormText = normText;
+    lastEmitTimestamp = Date.now();
+    hasFinalized = false;
+    lastCueTime = lastEmitTimestamp;
+    if (ITL.overlay && typeof ITL.overlay.updateCustomSubtitle === 'function') {
+      ITL.overlay.updateCustomSubtitle(rawText, true, true, false);
     }
   }
 
@@ -277,9 +384,11 @@ window.ImmerseTL = window.ImmerseTL || {};
     process,
     finalize,
     cleanup,
+    seedAndEmit,
     retranslateCurrentCue,
     computeMeaningfulDelta,
     isLiveStream,
+    isRollingCaptionActive,
     isLiveAntiBurstActive,
     getTimingProfile,
     get currentCueId() { return currentCueId; },
@@ -289,8 +398,8 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = { 
-      process, finalize, cleanup, retranslateCurrentCue,
-      computeMeaningfulDelta, isLiveStream, isLiveAntiBurstActive, getTimingProfile,
+      process, finalize, cleanup, seedAndEmit, retranslateCurrentCue,
+      computeMeaningfulDelta, isLiveStream, isRollingCaptionActive, isLiveAntiBurstActive, getTimingProfile,
       get currentState() { return { currentCueId, currentVersion, currentText, lastEmittedVersion, hasFinalized, rollingWindowActive }; }
     };
   }

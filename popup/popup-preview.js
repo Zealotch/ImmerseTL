@@ -49,11 +49,12 @@
       tr,
       ambientGlowEnabledCheckbox,
       wordGlowEnabledCheckbox,
-      autoEmojiEnabledCheckbox
+      autoEmojiEnabledCheckbox,
+      elements = {}
     } = deps || {};
 
-    const featurePreviewBadge = typeof document !== 'undefined' ? document.getElementById('featurePreviewBadge') : null;
-    const featurePreviewCanvas = typeof document !== 'undefined' ? document.getElementById('featurePreviewCanvas') : null;
+    const featurePreviewBadge = elements.featurePreviewBadge || (typeof document !== 'undefined' ? document.getElementById('featurePreviewBadge') : null);
+    const featurePreviewCanvas = elements.featurePreviewCanvas || (typeof document !== 'undefined' ? document.getElementById('featurePreviewCanvas') : null);
     let activeFeaturePreviewId = 'combo';
     let featureTypewriterTimer = null;
 
@@ -71,8 +72,11 @@
 
       const labelMap = {
         useNativeTranslation: tr('lblUseNative') || 'Bypass Google (Instant)',
+        voiceSyncExtension: tr('lblVoiceSyncExt') || 'Voice Sync (Extension)',
+        voiceSyncYtInstant: tr('lblVoiceSyncYt') || 'Voice Sync (YT Instant)',
         isFreeFloating: tr('lblFreeFloating') || 'Free-Floating Mode',
         showHoverToolbar: tr('lblHoverToolbar') || 'Mini Hover Toolbar',
+        pendingPulseEnabled: tr('lblPendingPulse') || 'Pending-Translation Pulse',
         showHistory: tr('lblShowHistory') || 'Show Subtitle History',
         ambientGlowEnabled: tr('lblAmbientGlow') || 'Dynamic Video Ambient Glow',
         wordGlowEnabled: tr('lblWordGlow') || 'Auto Word Glow & Highlight',
@@ -90,11 +94,20 @@
         case 'useNativeTranslation':
           featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill"><span class="fp-instant-tag">⚡ 0ms</span>Original YouTube CC (Instant)</div>';
           break;
+        case 'voiceSyncExtension':
+          featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill"><span class="fp-instant-tag">🎙 Word Sync</span>Paced with speech &amp; smart hold</div>';
+          break;
+        case 'voiceSyncYtInstant':
+          featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill"><span class="fp-instant-tag">⚡ Cue Sync</span>0ms short lines &amp; smooth burst pacing</div>';
+          break;
         case 'isFreeFloating':
           featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill fp-floating-pill">✥ Drag anywhere on screen</div>';
           break;
         case 'showHoverToolbar':
           featurePreviewCanvas.innerHTML = '<div class="fp-mini-toolbar"><span>A-</span><span>A+</span><span>|</span><b>Dual</b><span>|</span><span>🔒</span></div><div class="fp-sub-pill">Hover subtitle for quick controls</div>';
+          break;
+        case 'pendingPulseEnabled':
+          featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill">Translating next sentence...<span class="fp-pending-pulse"></span></div>';
           break;
         case 'showHistory':
           featurePreviewCanvas.innerHTML = '<div class="fp-history-box"><div class="fp-history-row"><span class="fp-history-ts">01:12</span><span>Hello everyone!</span></div><div class="fp-history-row"><span class="fp-history-ts">01:18</span><span>Click timestamp to jump</span></div></div>';
@@ -141,7 +154,7 @@
     }
 
     const featureIdsForPreview = [
-      'useNativeTranslation', 'isFreeFloating', 'showHoverToolbar', 'showHistory',
+      'useNativeTranslation', 'voiceSyncExtension', 'voiceSyncYtInstant', 'isFreeFloating', 'showHoverToolbar', 'pendingPulseEnabled', 'showHistory',
       'ambientGlowEnabled', 'wordGlowEnabled', 'autoEmojiEnabled', 'typewriterEffect',
       'emotionDetection', 'mangaSfxEnabled'
     ];

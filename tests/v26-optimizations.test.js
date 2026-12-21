@@ -55,6 +55,7 @@ test('v2.6 Stage 5 Optimizations: History O(1), Zero-GC Glossary, Timeouts, FIFO
     global.document = {
       createElement: () => ({ style: {}, classList: { add: () => {}, remove: () => {} } }),
       querySelector: (sel) => {
+        if (sel === '#movie_player') return { classList: { contains: (c) => c === 'ytp-live' && isLiveBadgePresent }, querySelector: () => null };
         if (sel.includes('ytp-live')) return isLiveBadgePresent ? {} : null;
         return null;
       }

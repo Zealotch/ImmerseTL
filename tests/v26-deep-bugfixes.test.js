@@ -229,7 +229,7 @@ test('v2.6 Deep Bugfix Pack: Overlay, Settings, Channel Unpin, Background CAPTCH
         cueStabilizer: { retranslateCurrentCue() { retranslated++; }, currentText: '안녕' },
         overlay: { applyThemeAndStyles() {}, updateVisibility() {}, setRateLimitBanner() {} }
       },
-      dispatchEvent(ev) { dispatched.push(ev.detail); }
+      dispatchEvent(ev) { if (ev && ev.type === 'itl-set-yt-track') dispatched.push(ev.detail); }
     };
 
     delete require.cache[require.resolve('../content/channel-profile.js')];
@@ -344,7 +344,12 @@ test('v2.6 Deep Bugfix Pack: Overlay, Settings, Channel Unpin, Background CAPTCH
     assert.ok(scifiHtml.includes('#ffd166'), 'Sci-Fi Terminal applies speaker color');
 
     // Fast-mode live stream still reports isLiveStream() === true so caption-source keeps 1100ms live hide-grace
-    global.document = { querySelector: (sel) => sel.includes('ytp-live') ? {} : null };
+    global.document = {
+      querySelector: (sel) => {
+        if (sel === '#movie_player') return { classList: { contains: (c) => c === 'ytp-live' }, querySelector: () => null };
+        return sel.includes('ytp-live') ? {} : null;
+      }
+    };
     global.window.ImmerseTL = { settings: { translationQuality: 'fast' } };
     delete require.cache[require.resolve('../content/cue-stabilizer.js')];
     const cs = require('../content/cue-stabilizer.js');

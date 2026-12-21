@@ -35,30 +35,56 @@
 
   function createCustomSelectManager() {
     const controllers = [];
+    let globalListenersBound = false;
+    let cachedLabelMap = null;
+
+    const closeAll = (exceptWrap = null) => {
+      controllers.forEach((ctrl) => {
+        if (ctrl.wrap !== exceptWrap) {
+          ctrl.wrap.classList.remove('open', 'open-up');
+          if (ctrl.trigger && typeof ctrl.trigger.setAttribute === 'function') {
+            ctrl.trigger.setAttribute('aria-expanded', 'false');
+          }
+          const grp = ctrl.wrap.closest ? ctrl.wrap.closest('.setting-group') : null;
+          if (grp) grp.classList.remove('has-open-select');
+        }
+      });
+    };
+
+    const getLabelMap = () => {
+      if (cachedLabelMap) return cachedLabelMap;
+      cachedLabelMap = new Map();
+      if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+        const labels = document.querySelectorAll('label[for]');
+        if (labels && typeof labels.forEach === 'function') {
+          labels.forEach((lbl) => {
+            const forId = lbl && typeof lbl.getAttribute === 'function' ? lbl.getAttribute('for') : '';
+            if (!forId) return;
+            if (!cachedLabelMap.has(forId)) cachedLabelMap.set(forId, []);
+            cachedLabelMap.get(forId).push(lbl);
+          });
+        }
+      }
+      return cachedLabelMap;
+    };
 
     function refreshAll() {
       controllers.forEach((ctrl) => ctrl.sync());
     }
 
-    function init() {
+    function init(rootEl) {
       if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
-      const selects = document.querySelectorAll('.select-wrapper > select');
+      const scope = (rootEl && typeof rootEl.querySelectorAll === 'function') ? rootEl : document;
+      const selects = scope.querySelectorAll('.select-wrapper > select');
       if (!selects || selects.length === 0) return;
-
-      const closeAll = (exceptWrap = null) => {
-        controllers.forEach((ctrl) => {
-          if (ctrl.wrap !== exceptWrap) {
-            ctrl.wrap.classList.remove('open', 'open-up');
-            const grp = ctrl.wrap.closest ? ctrl.wrap.closest('.setting-group') : null;
-            if (grp) grp.classList.remove('has-open-select');
-          }
-        });
-      };
+      const labelMap = getLabelMap();
 
       selects.forEach((select) => {
         if (!select || select._itlEnhanced || !select.parentElement) return;
         select._itlEnhanced = true;
         select.classList.add('itl-native-select-hidden');
+        select.tabIndex = -1;
+        if (typeof select.setAttribute === 'function') select.setAttribute('aria-hidden', 'true');
 
         const wrap = document.createElement('div');
         wrap.className = 'itl-cs-wrap';
@@ -66,6 +92,10 @@
         const trigger = document.createElement('button');
         trigger.type = 'button';
         trigger.className = 'itl-cs-trigger';
+        if (typeof trigger.setAttribute === 'function') {
+          trigger.setAttribute('aria-haspopup', 'listbox');
+          trigger.setAttribute('aria-expanded', 'false');
+        }
 
         const labelSpan = document.createElement('span');
         labelSpan.className = 'itl-cs-label';
@@ -102,17 +132,22 @@
             select.value = nextOpt.value;
             select.dispatchEvent(new Event('change', { bubbles: true }));
           }
-          sync();
+          sync(false);
           const selBtn = menu.querySelector ? menu.querySelector('.itl-cs-option.is-selected') : null;
           if (selBtn && typeof selBtn.scrollIntoView === 'function') {
             selBtn.scrollIntoView({ block: 'nearest' });
           }
         };
 
-        const sync = () => {
-          menu.innerHTML = '';
+        const syncLabel = () => {
           const selectedOpt = select.options && select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
           labelSpan.textContent = selectedOpt ? selectedOpt.textContent : '';
+        };
+
+        const sync = (forceMenu = false) => {
+          syncLabel();
+          if (forceMenu !== true && !wrap.classList.contains('open')) return;
+          menu.innerHTML = '';
 
           const appendOptionBtn = (opt) => {
             if (opt.hidden) return;
@@ -123,14 +158,15 @@
             btn.disabled = Boolean(opt.disabled);
             btn.addEventListener('click', (e) => {
               e.stopPropagation();
-              if (select.value !== opt.value) {
+              if (select.value !== opt.value || (select.id === 'fontColor' && opt.value === 'custom')) {
                 select.value = opt.value;
                 select.dispatchEvent(new Event('change', { bubbles: true }));
               }
               wrap.classList.remove('open', 'open-up');
+              if (typeof trigger.setAttribute === 'function') trigger.setAttribute('aria-expanded', 'false');
               const pg = wrap.closest ? wrap.closest('.setting-group') : null;
               if (pg) pg.classList.remove('has-open-select');
-              sync();
+              sync(false);
             });
             menu.appendChild(btn);
           };
@@ -219,11 +255,12 @@
           closeAll(willOpen ? wrap : null);
           const parentGroup = wrap.closest ? wrap.closest('.setting-group') : null;
           if (willOpen) {
-            sync();
+            sync(true);
             const rect = trigger.getBoundingClientRect();
             if (rect && rect.bottom > 360) wrap.classList.add('open-up');
             else wrap.classList.remove('open-up');
             wrap.classList.add('open');
+            if (typeof trigger.setAttribute === 'function') trigger.setAttribute('aria-expanded', 'true');
             if (parentGroup) parentGroup.classList.add('has-open-select');
             const selBtn = menu.querySelector ? menu.querySelector('.itl-cs-option.is-selected') : null;
             if (selBtn && typeof selBtn.scrollIntoView === 'function') {
@@ -231,32 +268,78 @@
             }
           } else {
             wrap.classList.remove('open', 'open-up');
+            if (typeof trigger.setAttribute === 'function') trigger.setAttribute('aria-expanded', 'false');
             if (parentGroup) parentGroup.classList.remove('has-open-select');
           }
         });
 
-        select.addEventListener('change', sync);
+        select.addEventListener('change', () => sync(false));
+        select.addEventListener('focus', () => {
+          if (typeof trigger.focus === 'function') trigger.focus();
+        });
+        if (select.id) {
+          const labels = labelMap.get(select.id);
+          if (labels) {
+            labels.forEach((lbl) => {
+              lbl.addEventListener('click', (e) => {
+                if (e && typeof e.preventDefault === 'function') e.preventDefault();
+                if (typeof trigger.focus === 'function') trigger.focus();
+              });
+            });
+          }
+        }
 
         wrap.appendChild(trigger);
         wrap.appendChild(menu);
         select.parentElement.appendChild(wrap);
-        controllers.push({ wrap, sync });
+        controllers.push({ wrap, trigger, sync });
         sync();
       });
 
-      document.addEventListener('click', () => closeAll(null));
-      document.addEventListener('keydown', (e) => {
-        if (e && e.key === 'Escape') closeAll(null);
-      });
+      if (!globalListenersBound && typeof document.addEventListener === 'function') {
+        globalListenersBound = true;
+        document.addEventListener('click', () => closeAll(null));
+        document.addEventListener('keydown', (e) => {
+          if (e && e.key === 'Escape' && controllers.some((c) => c.wrap && c.wrap.classList && c.wrap.classList.contains('open'))) {
+            if (typeof e.preventDefault === 'function') e.preventDefault();
+            closeAll(null);
+          }
+        });
+      }
     }
 
     return { init, refreshAll };
+  }
+
+  function copyTextToClipboard(text) {
+    const str = String(text == null ? '' : text);
+    const fallback = () => new Promise((resolve) => {
+      let ok = false;
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = str;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { ok = Boolean(document.execCommand('copy')); } catch (e) { ok = false; }
+        ta.remove();
+      } catch (e) {
+        ok = false;
+      }
+      resolve(ok);
+    });
+    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      return navigator.clipboard.writeText(str).then(() => true).catch(fallback);
+    }
+    return fallback();
   }
 
   root.ImmerseTL_Popup.core = {
     applyCachedUiAccent,
     normalizeUiAccent,
     updateRangeFill,
-    createCustomSelectManager
+    createCustomSelectManager,
+    copyTextToClipboard
   };
 })();

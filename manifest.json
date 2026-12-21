@@ -32,6 +32,7 @@
         "content/translation-trigger.js",
         "content/caption-processor.js",
         "content/cue-stabilizer.js",
+        "content/voice-sync.js",
         "content/theme-renderer.js",
         "content/overlay.js",
         "content/ambient-glow.js",
@@ -39,6 +40,12 @@
         "content/channel-profile.js",
         "content/content.js"
       ]
+    },
+    {
+      "matches": ["*://*.youtube.com/*"],
+      "js": ["content/yt-track-bridge.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
     }
   ],
   "background": {

@@ -35,7 +35,7 @@
     const openGlossaryPacks = {};
     let autoDetectGlossaryPack = true;
     let autoDetectedPackIds = [];
-    let wuwaGlossaryEnabled = true;
+    let wuwaGlossaryEnabled = false;
     let genshinGlossaryEnabled = false;
     let hsrGlossaryEnabled = false;
     let zzzGlossaryEnabled = false;
@@ -44,7 +44,7 @@
     function syncGlossaryPackVars(src) {
       if (!src || typeof src !== 'object') return;
       if (src.autoDetectGlossaryPack !== undefined) autoDetectGlossaryPack = src.autoDetectGlossaryPack !== false;
-      if (src.wuwaGlossaryEnabled !== undefined) wuwaGlossaryEnabled = src.wuwaGlossaryEnabled !== false;
+      if (src.wuwaGlossaryEnabled !== undefined) wuwaGlossaryEnabled = src.wuwaGlossaryEnabled === true;
       if (src.genshinGlossaryEnabled !== undefined) genshinGlossaryEnabled = src.genshinGlossaryEnabled === true;
       if (src.hsrGlossaryEnabled !== undefined) hsrGlossaryEnabled = src.hsrGlossaryEnabled === true;
       if (src.zzzGlossaryEnabled !== undefined) zzzGlossaryEnabled = src.zzzGlossaryEnabled === true;
@@ -88,12 +88,20 @@
       });
 
       const registry = (commonApi && Array.isArray(commonApi.GLOSSARY_PACK_REGISTRY)) ? commonApi.GLOSSARY_PACK_REGISTRY : [];
-      const anyRegistryMatch = Boolean(
-        q && registry.some((reg) => Array.isArray(reg.entries) && reg.entries.some((it) =>
-          !customSet.has(it.source.toLowerCase()) &&
-          (it.source.toLowerCase().includes(q) || it.target.toLowerCase().includes(q))
-        ))
-      );
+      let totalRegistryMatches = 0;
+      if (q) {
+        for (let r = 0; r < registry.length; r++) {
+          const regEntries = registry[r] && registry[r].entries;
+          if (!Array.isArray(regEntries)) continue;
+          for (let j = 0; j < regEntries.length; j++) {
+            const it = regEntries[j];
+            if (!customSet.has(it.source.toLowerCase()) && (it.source.toLowerCase().includes(q) || it.target.toLowerCase().includes(q))) {
+              totalRegistryMatches++;
+            }
+          }
+        }
+      }
+      const anyRegistryMatch = totalRegistryMatches > 0;
 
       if (filtered.length === 0 && filteredBuiltin.length === 0 && !anyRegistryMatch) {
         const empty = document.createElement('div');
@@ -161,7 +169,7 @@
         toggleBtn.type = 'button';
         toggleBtn.className = 'gd-builtin-toggle';
         const titleSpan = document.createElement('span');
-        titleSpan.textContent = `⚡ Built-in (${filteredBuiltin.length})`;
+        titleSpan.textContent = `⚡ Built-in (${q ? totalRegistryMatches : filteredBuiltin.length})`;
         const chevSpan = document.createElement('span');
         chevSpan.textContent = isExpanded ? '▾' : '▸';
         toggleBtn.appendChild(titleSpan);
@@ -338,10 +346,36 @@
       });
     }
 
+    let glossaryDataPromise = null;
+    function ensureGlossaryDataLoaded() {
+      if (typeof window !== 'undefined' && window.ImmerseTL_Glossaries) {
+        return Promise.resolve();
+      }
+      if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+        return Promise.resolve();
+      }
+      if (glossaryDataPromise) return glossaryDataPromise;
+      glossaryDataPromise = new Promise((resolve) => {
+        const script = document.createElement('script');
+        script.src = 'data/glossaries.js';
+        script.onload = () => resolve();
+        script.onerror = () => { glossaryDataPromise = null; resolve(); };
+        (document.head || document.body || document.documentElement).appendChild(script);
+      });
+      return glossaryDataPromise;
+    }
+
     if (openGlossaryBtn && glossaryDrawer) {
       openGlossaryBtn.addEventListener('click', () => {
         renderGlossaryDrawer();
         glossaryDrawer.classList.add('open');
+        if (typeof window === 'undefined' || !window.ImmerseTL_Glossaries) {
+          ensureGlossaryDataLoaded().then(() => {
+            if (glossaryDrawer.classList.contains('open')) {
+              renderGlossaryDrawer();
+            }
+          });
+        }
       });
     }
 
@@ -356,6 +390,12 @@
         const source = glossarySourceInput ? (glossarySourceInput.value || '').trim() : '';
         const target = glossaryTargetInput ? (glossaryTargetInput.value || '').trim() : '';
         if (!source || !target) return;
+        const maxEntries = (commonApi && commonApi.GLOSSARY_MAX_ENTRIES) || 500;
+        const exists = customGlossaryList.some((it) => it.source.toLowerCase() === source.toLowerCase());
+        if (!exists && customGlossaryList.length >= maxEntries) {
+          showToast('⚠️ ' + (tr('msgGlossaryLimitReached') || `Max ${maxEntries} custom glossary entries reached`));
+          return;
+        }
         if (commonApi && typeof commonApi.mergeGlossaryEntries === 'function') {
           customGlossaryList = commonApi.mergeGlossaryEntries(customGlossaryList, [{ source, target }]);
         } else {
@@ -391,21 +431,39 @@
     if (glossaryShareBtn) {
       glossaryShareBtn.addEventListener('click', () => {
         if (!commonApi || typeof commonApi.encodeShareCode !== 'function') return;
-        const code = commonApi.encodeShareCode('glossary', customGlossaryList);
-        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-          navigator.clipboard.writeText(code).catch(() => {});
+        if (!Array.isArray(customGlossaryList) || customGlossaryList.length === 0) {
+          showToast('⚠️ ' + (tr('msgGlossaryEmpty') || 'No custom glossary entries to share'));
+          return;
         }
-        showToast('✓ ' + (tr('msgCodeCopied') || 'Share code copied!'));
+        const code = commonApi.encodeShareCode('glossary', customGlossaryList);
+        const coreApi = window.ImmerseTL_Popup && window.ImmerseTL_Popup.core;
+        if (coreApi && typeof coreApi.copyTextToClipboard === 'function') {
+          coreApi.copyTextToClipboard(code)
+            .then((ok) => { if (ok) showToast('✓ ' + (tr('msgCodeCopied') || 'Share code copied!')); });
+        }
+      });
+    }
+
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && glossaryDrawer && glossaryDrawer.classList && glossaryDrawer.classList.contains('open')) {
+          if (typeof e.preventDefault === 'function') e.preventDefault();
+          glossaryDrawer.classList.remove('open');
+        }
       });
     }
 
     if (glossaryExportBtn) {
       glossaryExportBtn.addEventListener('click', () => {
+        if (!Array.isArray(customGlossaryList) || customGlossaryList.length === 0) {
+          showToast('⚠️ ' + (tr('msgGlossaryEmptyExport') || 'No custom glossary entries to export'));
+          return;
+        }
         const blob = new Blob([JSON.stringify(customGlossaryList, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `immerselt-glossary-${new Date().toISOString().slice(0, 10)}.json`;
+        a.download = `immersetl-glossary-${new Date().toISOString().slice(0, 10)}.json`;
         if (document.body && typeof document.body.appendChild === 'function') {
           document.body.appendChild(a);
         }
@@ -430,16 +488,27 @@
               ? commonApi.validateGlossaryEntries(parsed)
               : (Array.isArray(parsed) ? parsed.filter(it => it && it.source && it.target) : []);
             if (Array.isArray(parsed) && validEntries.length > 0) {
+              const prevSources = new Set(customGlossaryList.map(e => String(e.source || '').trim().toLowerCase()));
+              const newUniqueSources = new Set(prevSources);
+              for (const entry of validEntries) {
+                const key = String(entry.source || '').trim().toLowerCase();
+                if (key) newUniqueSources.add(key);
+              }
               customGlossaryList = (commonApi && typeof commonApi.mergeGlossaryEntries === 'function')
                 ? commonApi.mergeGlossaryEntries(customGlossaryList, validEntries)
                 : customGlossaryList.concat(validEntries);
               saveGlossaryList();
-              showToast(`✓ Imported ${validEntries.length}`);
+              const maxEntries = (commonApi && commonApi.GLOSSARY_MAX_ENTRIES) || 500;
+              if (newUniqueSources.size > maxEntries || (customGlossaryList.length >= maxEntries && customGlossaryList.length < newUniqueSources.size)) {
+                showToast(`⚠️ Glossary limit (${maxEntries}) reached — some entries were truncated`);
+              } else {
+                showToast(`✓ Imported ${validEntries.length}`);
+              }
             } else {
-              showToast('⚠️ ' + (tr('msgCodeInvalid') || 'Invalid glossary JSON file'));
+              showToast('⚠️ ' + (tr('msgGlossaryInvalid') || 'Invalid glossary JSON file'));
             }
           } catch (err) {
-            showToast('⚠️ ' + (tr('msgCodeInvalid') || 'Invalid glossary JSON file'));
+            showToast('⚠️ ' + (tr('msgGlossaryInvalid') || 'Invalid glossary JSON file'));
           }
           glossaryImportFile.value = '';
         };
@@ -460,10 +529,19 @@
 
     function mergeImportedEntries(entries) {
       if (!Array.isArray(entries)) return;
+      const newUniqueSources = new Set(customGlossaryList.map(e => String(e.source || '').trim().toLowerCase()));
+      for (const entry of entries) {
+        const key = String(entry && entry.source || '').trim().toLowerCase();
+        if (key) newUniqueSources.add(key);
+      }
       customGlossaryList = (commonApi && typeof commonApi.mergeGlossaryEntries === 'function')
         ? commonApi.mergeGlossaryEntries(customGlossaryList, entries)
         : customGlossaryList.concat(entries);
       saveGlossaryList();
+      const maxEntries = (commonApi && commonApi.GLOSSARY_MAX_ENTRIES) || 500;
+      if (newUniqueSources.size > maxEntries || (customGlossaryList.length >= maxEntries && customGlossaryList.length < newUniqueSources.size)) {
+        showToast(`⚠️ Glossary limit (${maxEntries}) reached — some entries were truncated`);
+      }
     }
 
     function setAutoDetectedPacks(ids) {

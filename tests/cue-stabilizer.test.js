@@ -79,17 +79,16 @@ test('cue-stabilizer.js Stabilization Tests', async (t) => {
     assert.strictEqual(emitHistory.length, 1, "Should not emit again");
   });
 
-  await t.test('CASE 5: Genuinely new cue arrives', async () => {
+  await t.test('CASE 5: Genuinely new cue supersedes old cue without stale emit race', async () => {
     process("Cue 1");
     await wait(100);
     process("Completely different text");
     
-    assert.strictEqual(emitHistory.length, 1, "Cue 1 should be FINALIZED immediately");
-    assert.strictEqual(emitHistory[0].text, "Cue 1");
+    assert.strictEqual(emitHistory.length, 0, "Superseded Cue 1 must not fire stale FINAL emit");
     
     await wait(410);
-    assert.strictEqual(emitHistory.length, 2, "Cue 2 should emit STABLE");
-    assert.strictEqual(emitHistory[1].text, "Completely different text");
+    assert.strictEqual(emitHistory.length, 1, "Cue 2 should emit STABLE cleanly");
+    assert.strictEqual(emitHistory[0].text, "Completely different text");
   });
 
   await t.test('CASE 6: Repeated dialogue', async () => {

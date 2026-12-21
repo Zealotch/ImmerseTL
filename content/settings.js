@@ -25,17 +25,22 @@ window.ImmerseTL = window.ImmerseTL || {};
         customFontName: '',
         fontWeight: 600,
         letterSpacing: 0,
+        subtitleLineHeight: 1.4,
         speakerColorEnabled: true,
         subtitleTheme: 'default',
         subtitleAlign: 'center',
+        subtitlePositionAnchor: 'bottom',
         subtitleMaxWidth: 80,
         subtitleMaxLines: 'auto',
         subtitleRadius: 'theme',
         subtitleTexture: 'none',
+        cinemaScrimEnabled: false,
+        pendingPulseEnabled: true,
         uiLang: 'en',
+        uiAccent: 'rose',
         targetLang: 'id',
         translateMode: 'default',
-        shortsTranslateMode: 'default',
+        shortsTranslateMode: null,
         minHoldTime: 'off',
         translationQuality: 'balanced',
         subtitleDelayMs: '0',
@@ -60,9 +65,11 @@ window.ImmerseTL = window.ImmerseTL || {};
         emotionDetection: false,
         mangaSfxEnabled: false,
         useNativeTranslation: false,
+        voiceSyncExtension: true,
+        voiceSyncYtInstant: true,
         glossaryEnabled: true,
         autoDetectGlossaryPack: true,
-        wuwaGlossaryEnabled: true,
+        wuwaGlossaryEnabled: false,
         genshinGlossaryEnabled: false,
         hsrGlossaryEnabled: false,
         zzzGlossaryEnabled: false,
@@ -80,11 +87,23 @@ window.ImmerseTL = window.ImmerseTL || {};
         shortsDragX: 0,
         shortsDragY: 0,
         historyDragX: 0,
-        historyDragY: 0
+        historyDragY: 0,
+        invisibleFxEnabled: true,
+        invisibleFxStyle: 'both',
+        invisibleOutlineWidth: 2,
+        invisibleOutlineColor: '#000000',
+        invisibleOutlineOpacity: 100,
+        invisibleShadowBlur: 6,
+        invisibleShadowOffsetX: 2,
+        invisibleShadowOffsetY: 2,
+        invisibleShadowStrength: 2,
+        invisibleShadowColor: '#000000',
+        invisibleShadowOpacity: 90
       };
 
   let trackBridgeLoading = false;
   let pendingTrackSyncDetail = null;
+  let bridgeReadySignaled = false;
 
   function dispatchYouTubeTrackSync(detail) {
     try {
@@ -93,7 +112,15 @@ window.ImmerseTL = window.ImmerseTL || {};
         pendingTrackSyncDetail = detail;
         return;
       }
-      if (!window.__itlTrackBridgeInjected && typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function' && typeof document !== 'undefined' && document.documentElement) {
+      const bridgeAlreadyLoaded = Boolean(typeof document !== 'undefined' && document.documentElement && document.documentElement.dataset && document.documentElement.dataset.itlTrackBridge === '1');
+      if (bridgeAlreadyLoaded) {
+        window.__itlTrackBridgeInjected = true;
+        if (!bridgeReadySignaled) {
+          bridgeReadySignaled = true;
+          window.dispatchEvent(new CustomEvent('itl-yt-bridge-ready'));
+        }
+      }
+      if (!window.__itlTrackBridgeInjected && !bridgeAlreadyLoaded && typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function' && typeof document !== 'undefined' && document.documentElement) {
         window.__itlTrackBridgeInjected = true;
         trackBridgeLoading = true;
         pendingTrackSyncDetail = detail;
@@ -102,6 +129,10 @@ window.ImmerseTL = window.ImmerseTL || {};
         s.onload = () => {
           trackBridgeLoading = false;
           try { s.remove(); } catch (e) {}
+          if (!bridgeReadySignaled) {
+            bridgeReadySignaled = true;
+            window.dispatchEvent(new CustomEvent('itl-yt-bridge-ready'));
+          }
           const nextDetail = pendingTrackSyncDetail || detail;
           pendingTrackSyncDetail = null;
           window.dispatchEvent(new CustomEvent('itl-set-yt-track', { detail: nextDetail }));
@@ -119,13 +150,138 @@ window.ImmerseTL = window.ImmerseTL || {};
     } catch (e) {}
   }
 
+  let suppressTrackSyncBroadcast = false;
+  let hasHydratedSettings = false;
+  let settingsPatchEpoch = 0;
+  const preHydrationPatchedKeys = new Set();
+
   function syncYouTubeCaptionTrack(force = false) {
-    if (!ITL.settings || ITL.settings.isSubtitleOverlayEnabled === false) return;
+    if (suppressTrackSyncBroadcast) return;
+    if (!ITL.settings || ITL.settings.isSubtitleOverlayEnabled === false || ITL.isChannelMuted) return;
     if (ITL.settings.useNativeTranslation === true) {
       dispatchYouTubeTrackSync({ mode: 'translate', targetLang: ITL.settings.targetLang || 'id', force: Boolean(force) });
     } else {
       dispatchYouTubeTrackSync({ mode: 'original' });
     }
+  }
+
+  function syncActiveModeRateLimitBanner() {
+    try {
+      if (!isExtensionValid() || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') return;
+      chrome.runtime.sendMessage({ action: 'getRateLimitStatus' }, (res) => {
+        if (chrome.runtime && chrome.runtime.lastError) return;
+        const statusObj = (res && res.status && typeof res.status === 'object') ? res.status : res;
+        if (!statusObj || !ITL.overlay || typeof ITL.overlay.setRateLimitBanner !== 'function') return;
+        const isNative = Boolean(ITL.settings && ITL.settings.useNativeTranslation === true);
+        const source = isNative ? 'yt-instant' : 'extension';
+        const info = isNative ? statusObj.ytInstant : statusObj.extension;
+        if (info && info.limited === true && typeof info.cooldownUntil === 'number' && info.cooldownUntil > Date.now()) {
+          ITL.overlay.setRateLimitBanner(true, {
+            source,
+            cooldownUntil: info.cooldownUntil,
+            estimated: info.estimated === true,
+            status: info.status || 429
+          });
+        }
+      });
+    } catch (e) {}
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('itl-yt-track-changed', (ev) => {
+      const detail = ev && ev.detail;
+      if (!detail || !ITL.settings || ITL.settings.isSubtitleOverlayEnabled === false || ITL.isChannelMuted) return;
+
+      if (detail.isAutoTranslated === false && detail.fromAutoTranslated === true) {
+        if (ITL.settings.useNativeTranslation !== true) return;
+        const offPatch = { useNativeTranslation: false };
+        suppressTrackSyncBroadcast = true;
+        try {
+          applySettingsPatch(offPatch);
+        } finally {
+          suppressTrackSyncBroadcast = false;
+        }
+        try {
+          if (isExtensionValid() && chrome.storage && chrome.storage.local) {
+            chrome.storage.local.set(offPatch);
+          }
+        } catch (e) {}
+        return;
+      }
+
+      if (detail.isAutoTranslated !== true || !detail.targetLang) return;
+      const nextLang = String(detail.targetLang).trim();
+      if (!nextLang) return;
+
+      const isShorts = Boolean(typeof location !== 'undefined' && typeof location.pathname === 'string' && location.pathname.startsWith('/shorts/'));
+      const patch = {};
+      if (ITL.settings.useNativeTranslation !== true) patch.useNativeTranslation = true;
+      if (ITL.settings.targetLang !== nextLang) patch.targetLang = nextLang;
+      if (ITL.settings.translateMode === 'dual') patch.translateMode = 'default';
+      if (isShorts && ITL.settings.shortsTranslateMode === 'dual') patch.shortsTranslateMode = 'default';
+      if (Object.keys(patch).length === 0) return;
+
+      const langWillSync = Boolean(patch.targetLang);
+      suppressTrackSyncBroadcast = true;
+      try {
+        applySettingsPatch(patch);
+      } finally {
+        suppressTrackSyncBroadcast = false;
+      }
+      if (!patch.useNativeTranslation && ITL.translationTrigger && typeof ITL.translationTrigger.cancelPendingTranslation === 'function') {
+        ITL.translationTrigger.cancelPendingTranslation();
+      }
+      if (!langWillSync && ITL.captionSource && typeof ITL.captionSource.syncCurrentCaption === 'function') {
+        ITL.captionSource.syncCurrentCaption();
+      }
+      try {
+        if (isExtensionValid() && chrome.storage && chrome.storage.local) {
+          chrome.storage.local.set(patch);
+        }
+      } catch (e) {}
+    });
+
+    window.addEventListener('itl-yt-instant-limit', (ev) => {
+      const detail = ev && ev.detail;
+      if (!detail) return;
+      try {
+        if (isExtensionValid() && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+          chrome.runtime.sendMessage({
+            action: 'reportYtInstantLimit',
+            limited: detail.limited === true,
+            status: detail.status || 0,
+            cooldownUntil: detail.cooldownUntil || 0,
+            estimated: detail.estimated !== false
+          }, () => {
+            if (chrome.runtime && chrome.runtime.lastError) { /* ignore transient worker sleep */ }
+          });
+        }
+      } catch (e) {}
+      if (ITL.overlay && typeof ITL.overlay.setRateLimitBanner === 'function') {
+        ITL.overlay.setRateLimitBanner(detail.limited === true, {
+          source: 'yt-instant',
+          status: detail.status || 0,
+          cooldownUntil: detail.cooldownUntil || 0,
+          estimated: detail.estimated !== false
+        });
+      }
+    });
+
+    window.addEventListener('itl-yt-track-untranslatable', (ev) => {
+      const detail = ev && ev.detail;
+      if (!detail) return;
+      if (ITL.overlay && typeof ITL.overlay.setTrackUntranslatable === 'function') {
+        ITL.overlay.setTrackUntranslatable(detail.untranslatable === true, detail);
+      }
+    });
+
+    window.addEventListener('itl-yt-track-lang', (ev) => {
+      const detail = ev && ev.detail;
+      if (!detail) return;
+      if (ITL.translator && typeof ITL.translator.setTrackSourceLang === 'function') {
+        ITL.translator.setTrackSourceLang(detail.lang || '');
+      }
+    });
   }
 
   function isExtensionValid() {
@@ -143,6 +299,14 @@ window.ImmerseTL = window.ImmerseTL || {};
    */
   function applySettingsPatch(patch) {
     if (!patch || typeof patch !== 'object') return false;
+    const knownKeys = Object.keys(patch).filter((k) => patch[k] !== undefined && Object.prototype.hasOwnProperty.call(ITL.settings, k));
+    if (knownKeys.length === 0 && !patch.resetPos) return false;
+    settingsPatchEpoch++;
+    if (!hasHydratedSettings) {
+      for (const k of knownKeys) {
+        preHydrationPatchedKeys.add(k);
+      }
+    }
 
     let changed = false;
     let needsThemeRerender = false;
@@ -165,18 +329,28 @@ window.ImmerseTL = window.ImmerseTL || {};
         ITL.overlay.updateVisibility();
       }
       if (ITL.settings.isSubtitleOverlayEnabled) {
+        if (ITL.captionSource && typeof ITL.captionSource.restoreNativeCaptionGlossary === 'function') {
+          ITL.captionSource.restoreNativeCaptionGlossary();
+        }
         if (ITL.captionSource && typeof ITL.captionSource.checkObserver === 'function') {
           ITL.captionSource.checkObserver();
         }
         if (ITL.captionSource && typeof ITL.captionSource.syncCurrentCaption === 'function') {
           ITL.captionSource.syncCurrentCaption();
         }
+        syncYouTubeCaptionTrack();
       } else {
+        if (ITL.captionSource && typeof ITL.captionSource.resetTrackingState === 'function') {
+          ITL.captionSource.resetTrackingState();
+        }
         if (ITL.translationTrigger && typeof ITL.translationTrigger.cancelPendingTranslation === 'function') {
           ITL.translationTrigger.cancelPendingTranslation();
         }
         if (ITL.cueStabilizer && typeof ITL.cueStabilizer.cleanup === 'function') {
           ITL.cueStabilizer.cleanup();
+        }
+        if (ITL.captionSource && typeof ITL.captionSource.syncNativeCaptionGlossary === 'function') {
+          ITL.captionSource.syncNativeCaptionGlossary(false);
         }
       }
       if (ITL.ambientGlow && typeof ITL.ambientGlow.syncState === 'function') {
@@ -196,18 +370,43 @@ window.ImmerseTL = window.ImmerseTL || {};
     updateField('customFontName', patch.customFontName, '');
     updateField('fontWeight', patch.fontWeight);
     updateField('letterSpacing', patch.letterSpacing);
+    updateField('subtitleLineHeight', patch.subtitleLineHeight);
     updateField('speakerColorEnabled', patch.speakerColorEnabled);
     updateField('subtitleTheme', patch.subtitleTheme, 'default');
     updateField('subtitleAlign', patch.subtitleAlign, 'center');
+    const anchorChanged = updateField('subtitlePositionAnchor', patch.subtitlePositionAnchor, 'bottom');
     updateField('subtitleMaxWidth', patch.subtitleMaxWidth);
     updateField('subtitleMaxLines', patch.subtitleMaxLines, 'auto');
     updateField('subtitleRadius', patch.subtitleRadius, 'theme');
     updateField('subtitleTexture', patch.subtitleTexture, 'none');
+    updateField('cinemaScrimEnabled', patch.cinemaScrimEnabled);
+    updateField('pendingPulseEnabled', patch.pendingPulseEnabled, undefined, false);
+    if (anchorChanged && ITL.overlay) {
+      if (patch.dragY === undefined && patch.fullscreenDragY === undefined && patch.shortsDragY === undefined) {
+        ITL.settings.dragY = 0;
+        ITL.settings.fullscreenDragY = 0;
+        ITL.settings.shortsDragY = 0;
+        if (ITL.overlay.element && ITL.overlay.element.style && typeof ITL.overlay.element.style.setProperty === 'function') {
+          ITL.overlay.element.style.setProperty('--drag-y', '0px');
+        }
+      }
+      setTimeout(() => {
+        if (ITL.overlay) {
+          if (typeof ITL.overlay.clampDragInBounds === 'function') {
+            ITL.overlay.clampDragInBounds();
+          }
+          if (typeof ITL.overlay.updateControlsAvoidance === 'function') {
+            ITL.overlay.updateControlsAvoidance();
+          }
+        }
+      }, 0);
+    }
     const modeChanged = updateField('translateMode', patch.translateMode, 'default');
     const shortsModeChanged = updateField('shortsTranslateMode', patch.shortsTranslateMode);
+    let autoDisabledNative = false;
     // Selecting Dual mode automatically disables raw Bypass Google so Romaji + Translation works in 1 click
     if ((modeChanged && ITL.settings.translateMode === 'dual' || shortsModeChanged && ITL.settings.shortsTranslateMode === 'dual') && patch.useNativeTranslation === undefined) {
-      updateField('useNativeTranslation', false);
+      autoDisabledNative = updateField('useNativeTranslation', false);
     }
     const dualTrackChanged = updateField('dualTopTrack', patch.dualTopTrack, 'auto');
     updateField('dualSwapOrder', patch.dualSwapOrder);
@@ -226,7 +425,12 @@ window.ImmerseTL = window.ImmerseTL || {};
       }
     }
     updateField('autoEmojiEnabled', patch.autoEmojiEnabled);
-    const nativeChanged = updateField('useNativeTranslation', patch.useNativeTranslation);
+    const nativeChanged = updateField('useNativeTranslation', patch.useNativeTranslation) || autoDisabledNative;
+    const voiceSyncExtChanged = updateField('voiceSyncExtension', patch.voiceSyncExtension, undefined, false);
+    const voiceSyncYtChanged = updateField('voiceSyncYtInstant', patch.voiceSyncYtInstant, undefined, false);
+    if ((nativeChanged || voiceSyncExtChanged || voiceSyncYtChanged) && ITL.voiceSync && typeof ITL.voiceSync.cancelReveal === 'function') {
+      ITL.voiceSync.cancelReveal();
+    }
     const needsDualRetranslate = (
       (modeChanged && ITL.settings.translateMode === 'dual') ||
       (shortsModeChanged && ITL.settings.shortsTranslateMode === 'dual') ||
@@ -274,10 +478,15 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (ITL.translationTrigger && typeof ITL.translationTrigger.invalidateCurrentRequest === 'function') {
         ITL.translationTrigger.invalidateCurrentRequest();
       }
-      if (ITL.cueStabilizer && typeof ITL.cueStabilizer.retranslateCurrentCue === 'function') {
-        ITL.cueStabilizer.retranslateCurrentCue();
-      } else if (ITL.captionSource && typeof ITL.captionSource.syncCurrentCaption === 'function') {
-        ITL.captionSource.syncCurrentCaption();
+      if (ITL.settings.isSubtitleOverlayEnabled === false) {
+        if (ITL.captionSource && typeof ITL.captionSource.syncNativeCaptionGlossary === 'function') {
+          ITL.captionSource.syncNativeCaptionGlossary(true);
+        }
+      } else {
+        const retranslated = Boolean(ITL.cueStabilizer && typeof ITL.cueStabilizer.retranslateCurrentCue === 'function' && ITL.cueStabilizer.retranslateCurrentCue());
+        if (!retranslated && ITL.captionSource && typeof ITL.captionSource.syncCurrentCaption === 'function') {
+          ITL.captionSource.syncCurrentCaption();
+        }
       }
     }
 
@@ -317,18 +526,30 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (ITL.translationTrigger && typeof ITL.translationTrigger.invalidateCurrentRequest === 'function') {
         ITL.translationTrigger.invalidateCurrentRequest();
       }
-      if (ITL.cueStabilizer && typeof ITL.cueStabilizer.retranslateCurrentCue === 'function') {
-        ITL.cueStabilizer.retranslateCurrentCue();
+      const retranslated = Boolean(ITL.cueStabilizer && typeof ITL.cueStabilizer.retranslateCurrentCue === 'function' && ITL.cueStabilizer.retranslateCurrentCue());
+      if (!retranslated && ITL.captionSource && typeof ITL.captionSource.syncCurrentCaption === 'function') {
+        ITL.captionSource.syncCurrentCaption();
       }
     }
 
-    if (ITL.settings.useNativeTranslation === true && (nativeChanged || targetLangChanged)) {
-      dispatchYouTubeTrackSync({ mode: 'translate', targetLang: ITL.settings.targetLang || 'id' });
-      if (ITL.overlay && typeof ITL.overlay.setRateLimitBanner === 'function') {
-        ITL.overlay.setRateLimitBanner(false);
+    if (nativeChanged) {
+      if (ITL.translationTrigger && typeof ITL.translationTrigger.cancelPendingTranslation === 'function') {
+        ITL.translationTrigger.cancelPendingTranslation();
       }
-    } else if (!ITL.settings.useNativeTranslation && (needsDualRetranslate || targetLangChanged)) {
-      dispatchYouTubeTrackSync({ mode: 'original' });
+      if (ITL.overlay && typeof ITL.overlay.setRateLimitBanner === 'function') {
+        const prevSource = ITL.settings.useNativeTranslation === true ? 'extension' : 'yt-instant';
+        ITL.overlay.setRateLimitBanner(false, { source: prevSource });
+      }
+      syncActiveModeRateLimitBanner();
+    }
+
+    const canSyncTrack = ITL.settings.isSubtitleOverlayEnabled !== false && !ITL.isChannelMuted;
+    if (!suppressTrackSyncBroadcast && canSyncTrack) {
+      if (ITL.settings.useNativeTranslation === true && (nativeChanged || targetLangChanged)) {
+        dispatchYouTubeTrackSync({ mode: 'translate', targetLang: ITL.settings.targetLang || 'id' });
+      } else if (!ITL.settings.useNativeTranslation && (needsDualRetranslate || targetLangChanged)) {
+        dispatchYouTubeTrackSync({ mode: 'original' });
+      }
     }
 
     if (updateField('dragX', patch.dragX, undefined, false)) {
@@ -346,14 +567,16 @@ window.ImmerseTL = window.ImmerseTL || {};
       }
     }
     if (updateField('fullscreenDragX', patch.fullscreenDragX, undefined, false)) {
+      const inShorts = Boolean(ITL.overlay && ITL.overlay.element && ITL.overlay.element.classList && ITL.overlay.element.classList.contains('itl-shorts-mode'));
       const inFs = Boolean(typeof document !== 'undefined' && document.fullscreenElement);
-      if (inFs && ITL.overlay && ITL.overlay.element) {
+      if (inFs && !inShorts && ITL.overlay && ITL.overlay.element) {
         ITL.overlay.element.style.setProperty('--drag-x', ITL.settings.fullscreenDragX + 'px');
       }
     }
     if (updateField('fullscreenDragY', patch.fullscreenDragY, undefined, false)) {
+      const inShorts = Boolean(ITL.overlay && ITL.overlay.element && ITL.overlay.element.classList && ITL.overlay.element.classList.contains('itl-shorts-mode'));
       const inFs = Boolean(typeof document !== 'undefined' && document.fullscreenElement);
-      if (inFs && ITL.overlay && ITL.overlay.element) {
+      if (inFs && !inShorts && ITL.overlay && ITL.overlay.element) {
         ITL.overlay.element.style.setProperty('--drag-y', ITL.settings.fullscreenDragY + 'px');
       }
     }
@@ -473,30 +696,10 @@ window.ImmerseTL = window.ImmerseTL || {};
     lastSubToggleTs = now;
 
     const nextState = !(ITL.settings && ITL.settings.isSubtitleOverlayEnabled !== false);
-    if (ITL.settings) {
-      ITL.settings.isSubtitleOverlayEnabled = nextState;
-    }
-    if (ITL.overlay && typeof ITL.overlay.updateVisibility === 'function') {
-      ITL.overlay.updateVisibility();
-    }
-    if (nextState) {
-      if (ITL.captionSource && typeof ITL.captionSource.syncCurrentCaption === 'function') {
-        ITL.captionSource.syncCurrentCaption();
-      }
-    } else {
-      if (ITL.translationTrigger && typeof ITL.translationTrigger.cancelPendingTranslation === 'function') {
-        ITL.translationTrigger.cancelPendingTranslation();
-      }
-      if (ITL.cueStabilizer && typeof ITL.cueStabilizer.cleanup === 'function') {
-        ITL.cueStabilizer.cleanup();
-      }
-    }
-    if (ITL.ambientGlow && typeof ITL.ambientGlow.syncState === 'function') {
-      ITL.ambientGlow.syncState();
-    }
     if (isExtensionValid() && chrome.storage && chrome.storage.local) {
       try { chrome.storage.local.set({ isSubtitleOverlayEnabled: nextState }); } catch (err) {}
     }
+    applySettingsPatch({ isSubtitleOverlayEnabled: nextState });
     return true;
   }
 
@@ -573,14 +776,27 @@ window.ImmerseTL = window.ImmerseTL || {};
         ? window.ImmerseTL_Common.DEFAULT_SETTINGS
         : ITL.settings;
 
+      const startEpoch = settingsPatchEpoch;
       chrome.storage.local.get(defaultState, (items) => {
         if (!isExtensionValid() || (chrome.runtime && chrome.runtime.lastError)) return;
+        const hadPreHydrationPatch = !hasHydratedSettings && settingsPatchEpoch !== startEpoch;
+        if (!hadPreHydrationPatch) {
+          if (settingsPatchEpoch !== startEpoch) return;
+        }
+        hasHydratedSettings = true;
 
         const validItems = (typeof window !== 'undefined' && window.ImmerseTL_Common && typeof window.ImmerseTL_Common.validateSettings === 'function')
           ? window.ImmerseTL_Common.validateSettings(items)
           : items;
 
-        ITL.settings = Object.assign({}, ITL.settings, validItems);
+        if (hadPreHydrationPatch) {
+          for (const [k, v] of Object.entries(validItems || {})) {
+            if (!preHydrationPatchedKeys.has(k)) ITL.settings[k] = v;
+          }
+        } else {
+          ITL.settings = Object.assign({}, ITL.settings, validItems);
+        }
+        preHydrationPatchedKeys.clear();
 
         if (ITL.overlay && ITL.overlay.element) {
           const inShorts = Boolean(ITL.overlay.element.classList && ITL.overlay.element.classList.contains('itl-shorts-mode'));
@@ -594,14 +810,21 @@ window.ImmerseTL = window.ImmerseTL || {};
         if (ITL.overlay && typeof ITL.overlay.applyThemeAndStyles === 'function') {
           ITL.overlay.applyThemeAndStyles(true, false);
         }
+        if (ITL.overlay && typeof ITL.overlay.updatePositioningMode === 'function') {
+          ITL.overlay.updatePositioningMode();
+        }
         if (ITL.overlay && typeof ITL.overlay.updateVisibility === 'function') {
           ITL.overlay.updateVisibility();
         }
         if (ITL.ambientGlow && typeof ITL.ambientGlow.syncState === 'function') {
           ITL.ambientGlow.syncState();
         }
-        if (ITL.settings.isSubtitleOverlayEnabled !== false && ITL.settings.useNativeTranslation === true) {
+        if (ITL.channelProfile && typeof ITL.channelProfile.syncForCurrentChannel === 'function') {
+          ITL.channelProfile.syncForCurrentChannel(0, true);
+        }
+        if (ITL.settings.isSubtitleOverlayEnabled !== false && !ITL.isChannelMuted) {
           syncYouTubeCaptionTrack();
+          syncActiveModeRateLimitBanner();
         }
 
         if (ITL.history && typeof ITL.history.ensureOverlay === 'function') {
@@ -617,9 +840,6 @@ window.ImmerseTL = window.ImmerseTL || {};
               ITL.history.render();
             }
           }
-        }
-        if (ITL.channelProfile && typeof ITL.channelProfile.syncForCurrentChannel === 'function') {
-          ITL.channelProfile.syncForCurrentChannel(0, true);
         }
       });
     } catch (e) {
@@ -684,6 +904,7 @@ window.ImmerseTL = window.ImmerseTL || {};
   ITL.applySettings = applySettings;
   ITL.applySettingsPatch = applySettingsPatch;
   ITL.syncYouTubeCaptionTrack = syncYouTubeCaptionTrack;
+  ITL.hasHydratedSettings = () => hasHydratedSettings;
 
   // Hydrate persisted settings immediately at script load in browser context
   if (typeof module === 'undefined') {

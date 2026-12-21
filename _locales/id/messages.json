@@ -420,7 +420,7 @@
     "message": "Teks Asli (Original CC)"
   },
   "lblDualSwapOrder": {
-    "message": "↕️ Terjemahan di Atas"
+    "message": "Terjemahan di Atas"
   },
   "hintDualSwapOrder": {
     "message": "Tukar urutan agar terjemahan utama di atas dan teks referensi di bawah"
@@ -549,10 +549,10 @@
     "message": "Kode berbagi ImmerseTL tidak valid."
   },
   "lblTypography": {
-    "message": "Tipografi & Gradasi"
+    "message": "Studio Tipografi"
   },
   "hintTypography": {
-    "message": "Atur jenis font, ketebalan, spasi huruf, dan warna gradasi teks"
+    "message": "Atur jenis font, ketebalan, spasi huruf, dan jarak baris"
   },
   "lblFontFamily": {
     "message": "Jenis Font"
@@ -901,5 +901,98 @@
   },
   "tipHistoryCopied": {
     "message": "Tersalin!"
+  },
+  "optMinHoldAuto": {
+    "message": "Otomatis (Kecepatan Baca)"
+  },
+  "lblLineHeight": {
+    "message": "Tinggi Baris"
+  },
+  "lblPosAnchor": {
+    "message": "Posisi Cepat"
+  },
+  "anchorBottom": {
+    "message": "Bawah"
+  },
+  "anchorAboveHud": {
+    "message": "Di Atas HUD"
+  },
+  "anchorTop": {
+    "message": "Atas"
+  },
+  "lblCinemaScrim": {
+    "message": "Gradien Bioskop Bawah"
+  },
+  "hintCinemaScrim": {
+    "message": "Menambahkan gradien gelap lembut di dasar video agar subtitle tanpa kotak tetap tajam dibaca"
+  },
+  "lblPendingPulse": {
+    "message": "Denyut Muat Terjemahan"
+  },
+  "hintPendingPulse": {
+    "message": "Garis tipis halus di bawah subtitle saat terjemahan jaringan butuh >350ms"
+  },
+  "msgGlossaryInvalid": {
+    "message": "File JSON glosarium tidak valid"
+  },
+  "msgGlossaryEmpty": {
+    "message": "Belum ada glosarium kustom untuk dibagikan"
+  },
+  "msgGlossaryEmptyExport": {
+    "message": "Belum ada glosarium kustom untuk diekspor"
+  },
+  "msgGlossaryLimitReached": {
+    "message": "Batas maksimal 500 entri glosarium kustom tercapai"
+  },
+  "rateLimitPill": {
+    "message": "⚠️ Terjemahan dibatasi"
+  },
+  "rateLimitSwitchBtn": {
+    "message": "Pindah ke YT Instant"
+  },
+  "rateLimitYtInstantPill": {
+    "message": "⚠️ YT Instan kena limit"
+  },
+  "rateLimitSwitchExtBtn": {
+    "message": "Pindah ke Ekstensi"
+  },
+  "rlStatusReady": {
+    "message": "YT Instan: Normal"
+  },
+  "rlStatusExtReady": {
+    "message": "Mesin Terjemah: Normal"
+  },
+  "rlStatusYtLimited": {
+    "message": "YT Instan kena limit"
+  },
+  "rlStatusExtLimited": {
+    "message": "Terjemah Ekstensi kena limit"
+  },
+  "rlStatusExtDegraded": {
+    "message": "Mirror sedang cooldown (cadangan aktif)"
+  },
+  "btnColorSolid": {
+    "message": "Solid"
+  },
+  "btnColorGradient": {
+    "message": "✨ Gradien"
+  },
+  "rlStatusYtHint": {
+    "message": "Kuota timedtext YouTube penuh — estimasi cooldown, otomatis pulih saat normal"
+  },
+  "rlStatusExtHint": {
+    "message": "Cooldown Google Translate aktif — pindah ke YT Instan agar tetap lancar"
+  },
+  "lblVoiceSyncExt": {
+    "message": "Sinkron Suara (Ekstensi)"
+  },
+  "hintVoiceSyncExt": {
+    "message": "Sinkronkan subtitle panjang TL Ekstensi ke waktu kata (word-level) & tahan sampai pembicara selesai"
+  },
+  "lblVoiceSyncYt": {
+    "message": "Sinkron Suara (YT Instan)"
+  },
+  "hintVoiceSyncYt": {
+    "message": "Sinkronkan teks YT Instan ke durasi cue (0ms untuk kalimat pendek & tahan halus saat panjang)"
   }
 }

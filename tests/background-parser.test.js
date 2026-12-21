@@ -96,4 +96,39 @@ test('background.js parseGoogleTranslateResponse', async (t) => {
     assert.deepStrictEqual(parseGoogleTranslateResponse([]), { translation: '', romaji: '', sourceLang: '' });
     assert.deepStrictEqual(parseGoogleTranslateResponse([null, null, 'ja']), { translation: '', romaji: '', sourceLang: 'ja' });
   });
+
+  await t.test('CASE 7: Multi-segment Latin translations without trailing spaces get clean inter-segment spacing while preserving decimals, contractions, newlines & CJK', () => {
+    const gluedLatin = [
+      [
+        ['Thank you all.', 'ありがとう。'],
+        ['Oh', 'おお'],
+        ['my god.', 'すごい。']
+      ],
+      null,
+      'ja'
+    ];
+    assert.strictEqual(parseGoogleTranslateResponse(gluedLatin).translation, 'Thank you all. Oh my god.');
+
+    const preserveSpecial = [
+      [
+        ['Version 3.', 'v3.'],
+        ['14 don', '14'],
+        ["'t break\n", ''],
+        ['next line', '次の行']
+      ],
+      null,
+      'en'
+    ];
+    assert.strictEqual(parseGoogleTranslateResponse(preserveSpecial).translation, "Version 3.14 don't break\nnext line");
+
+    const preserveCjk = [
+      [
+        ['こんにちは', 'hello'],
+        ['世界', 'world']
+      ],
+      null,
+      'en'
+    ];
+    assert.strictEqual(parseGoogleTranslateResponse(preserveCjk).translation, 'こんにちは世界');
+  });
 });

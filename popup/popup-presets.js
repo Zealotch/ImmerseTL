@@ -47,14 +47,18 @@
     }
 
     function updatePresetUI(presetKey) {
-      const nextKey = presetKey || 'custom';
+      const isValidPreset = presetKey && presetKey !== 'custom' && (
+        (PRESETS && Object.prototype.hasOwnProperty.call(PRESETS, presetKey)) ||
+        (customPresets && Object.prototype.hasOwnProperty.call(customPresets, presetKey))
+      );
+      const nextKey = isValidPreset ? presetKey : 'custom';
       let valueChanged = false;
       if (presetDropdown) {
         valueChanged = presetDropdown.value !== nextKey;
         presetDropdown.value = nextKey;
       }
       if (deletePresetBtn && renamePresetBtn) {
-        if (presetKey && presetKey !== 'custom' && customPresets[presetKey]) {
+        if (nextKey !== 'custom' && customPresets[nextKey]) {
           deletePresetBtn.style.display = 'inline-flex';
           renamePresetBtn.style.display = 'inline-flex';
         } else {
@@ -82,6 +86,9 @@
 
       const s = Object.assign({ textGradient: 'none' }, preset.settings);
       delete s.fontSize;
+      if (s.translateMode === 'dual') {
+        s.useNativeTranslation = false;
+      }
 
       if (typeof applySettingsToUI === 'function') {
         applySettingsToUI(s);
@@ -110,10 +117,15 @@
           message: tr('promptPresetName') || 'Enter a name for the new preset:'
         }, (name) => {
           if (!name || !name.trim()) return;
+          if (Object.keys(customPresets).length >= 30) {
+            showToast('⚠️ ' + (tr('msgPresetLimitReached') || 'Maximum 30 custom presets reached'));
+            return;
+          }
           const key = 'custom_' + Date.now();
           const icons = Array.isArray(PRESET_ICONS) && PRESET_ICONS.length > 0 ? PRESET_ICONS : ['⭐'];
           const randomIcon = icons[Math.floor(Math.random() * icons.length)];
           const settings = typeof captureCurrentSettings === 'function' ? captureCurrentSettings(true) : {};
+          delete settings.disabledChannels;
           customPresets[key] = { key, name: name.trim(), icon: randomIcon, settings };
           chrome.storage.local.set({ customPresets }, () => {
             populateCustomPresetsUI();
@@ -135,11 +147,15 @@
               icon: '✨',
               settings: typeof captureCurrentSettings === 'function' ? captureCurrentSettings(false) : {}
             };
-        const code = commonApi.encodeShareCode('preset', payload);
-        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-          navigator.clipboard.writeText(code).catch(() => {});
+        if (payload.settings && typeof payload.settings === 'object') {
+          delete payload.settings.disabledChannels;
         }
-        showToast('✓ ' + (tr('msgCodeCopied') || 'Share code copied!'));
+        const code = commonApi.encodeShareCode('preset', payload);
+        const coreApi = window.ImmerseTL_Popup && window.ImmerseTL_Popup.core;
+        if (coreApi && typeof coreApi.copyTextToClipboard === 'function') {
+          coreApi.copyTextToClipboard(code)
+            .then((ok) => { if (ok) showToast('✓ ' + (tr('msgCodeCopied') || 'Share code copied!')); });
+        }
       });
     }
 
@@ -156,17 +172,24 @@
             return;
           }
           if (decoded.kind === 'preset') {
+            if (Object.keys(customPresets).length >= 30) {
+              showToast('⚠️ ' + (tr('msgPresetLimitReached') || 'Maximum 30 custom presets reached'));
+              return;
+            }
             const key = 'custom_' + Date.now();
             const baseStyleDefaults = {};
             const defs = (commonApi && commonApi.DEFAULT_SETTINGS) ? commonApi.DEFAULT_SETTINGS : {};
             const presetStyleKeys = [
               'subtitleTheme', 'fontColor', 'textGradient', 'bgOpacity', 'bgBlur',
               'translateMode', 'dualTopTrack', 'dualSwapOrder', 'dualBlurTranslation', 'dualRefScale', 'dualRefColor',
-              'animationLevel', 'fontFamily', 'customFontName', 'fontWeight', 'letterSpacing',
-              'speakerColorEnabled', 'subtitleAlign', 'subtitleMaxWidth', 'subtitleMaxLines',
-              'subtitleRadius', 'subtitleTexture'
+              'animationLevel', 'fontFamily', 'customFontName', 'fontWeight', 'letterSpacing', 'subtitleLineHeight',
+              'speakerColorEnabled', 'subtitleAlign', 'subtitlePositionAnchor', 'subtitleMaxWidth', 'subtitleMaxLines',
+              'subtitleRadius', 'subtitleTexture', 'cinemaScrimEnabled'
             ];
             presetStyleKeys.forEach((k) => { if (defs[k] !== undefined) baseStyleDefaults[k] = defs[k]; });
+            if (decoded.settings && decoded.settings.subtitleTheme === 'invisible' && Array.isArray(commonApi.INVISIBLE_FX_KEYS)) {
+              commonApi.INVISIBLE_FX_KEYS.forEach((k) => { if (defs[k] !== undefined) baseStyleDefaults[k] = defs[k]; });
+            }
             const mergedSettings = Object.assign(baseStyleDefaults, decoded.settings || {});
             customPresets[key] = { key, name: decoded.name, icon: decoded.icon, settings: mergedSettings };
             chrome.storage.local.set({ customPresets }, () => {

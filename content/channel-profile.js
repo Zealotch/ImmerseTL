@@ -9,6 +9,8 @@ window.ImmerseTL = window.ImmerseTL || {};
   let retryTimerId = null;
   let autoPackDelayTimerId = null;
   let lastAppliedChannelKey = null;
+  let metaDetectedPackSet = new Set();
+  let captionDetectedPackSet = new Set();
   let autoDetectedPackSet = new Set();
   const MAX_RETRIES = 4;
   const RETRY_DELAY_MS = 700;
@@ -78,8 +80,17 @@ window.ImmerseTL = window.ImmerseTL || {};
     const isObj = options && typeof options === 'object';
     const additive = isObj ? Boolean(options.additive) : Boolean(options);
     const silent = isObj ? Boolean(options.silent) : false;
+    const source = (isObj && options.source) ? options.source : (additive ? 'caption' : 'reset');
     const prevKey = Array.from(autoDetectedPackSet).sort().join(',');
-    if (!additive) {
+    if (source === 'meta') {
+      metaDetectedPackSet = new Set(foundIds);
+      autoDetectedPackSet = new Set([...metaDetectedPackSet, ...captionDetectedPackSet]);
+    } else if (source === 'caption') {
+      for (const id of foundIds) captionDetectedPackSet.add(id);
+      autoDetectedPackSet = new Set([...metaDetectedPackSet, ...captionDetectedPackSet]);
+    } else if (!additive) {
+      metaDetectedPackSet = new Set(foundIds);
+      captionDetectedPackSet = new Set();
       autoDetectedPackSet = new Set(foundIds);
     } else {
       for (const id of foundIds) autoDetectedPackSet.add(id);
@@ -105,13 +116,13 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function syncAutoGlossaryPacks(doc) {
     if (ITL.settings && ITL.settings.autoDetectGlossaryPack === false) {
-      return applyDetectedPacks([], { additive: false, silent: true });
+      return applyDetectedPacks([], { additive: false, silent: true, source: 'reset' });
     }
     const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
     if (!commonApi || typeof commonApi.detectGlossaryPacksFromText !== 'function') return [];
     const metaText = extractVideoMetadataText(doc);
     const detected = commonApi.detectGlossaryPacksFromText(metaText);
-    return applyDetectedPacks(detected, { additive: true, silent: false });
+    return applyDetectedPacks(detected, { additive: false, silent: false, source: 'meta' });
   }
 
   function observeCaptionForAutoPack(rawText, options = {}) {
@@ -120,7 +131,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (!commonApi || typeof commonApi.detectGlossaryPacksFromText !== 'function') return [];
     const detected = commonApi.detectGlossaryPacksFromText(rawText, { mode: 'caption' });
     if (detected.length === 0) return Array.from(autoDetectedPackSet);
-    return applyDetectedPacks(detected, { additive: true, silent: Boolean(options && options.silent) });
+    return applyDetectedPacks(detected, { additive: true, silent: Boolean(options && options.silent), source: 'caption' });
   }
 
   function normalizeChannelKeyFromHref(href) {
@@ -145,30 +156,34 @@ window.ImmerseTL = window.ImmerseTL || {};
     const shortsSelectors = [
       'ytd-reel-video-renderer[is-active] a[href^="/@"]',
       'ytd-reel-video-renderer[is-active] a[href^="/channel/"]',
-      'ytd-reel-player-header-renderer a[href^="/@"]',
-      'ytd-reel-player-header-renderer a[href^="/channel/"]'
+      'ytd-reel-video-renderer[is-active] ytd-reel-player-header-renderer a[href^="/@"]',
+      'ytd-reel-video-renderer[is-active] ytd-reel-player-header-renderer a[href^="/channel/"]'
     ];
     const watchSelectors = [
       'ytd-watch-metadata ytd-video-owner-renderer ytd-channel-name a',
       '#owner ytd-channel-name a',
       'ytd-video-owner-renderer a[href^="/@"]',
-      'ytd-video-owner-renderer a[href^="/channel/"]'
+      'ytd-video-owner-renderer a[href^="/channel/"]',
+      'ytd-miniplayer[active] ytd-channel-name a',
+      'ytd-channel-name a[href^="/channel/"]',
+      'ytd-channel-name a[href^="/@"]'
     ];
-    const fallbackSelectors = [
-      'ytd-channel-name a[href^="/@"]',
-      'ytd-channel-name a[href^="/channel/"]'
-    ];
-    const selectors = onShorts ? shortsSelectors : [...watchSelectors, ...fallbackSelectors];
+    const selectors = onShorts ? shortsSelectors : watchSelectors;
 
     for (const sel of selectors) {
-      const el = root.querySelector(sel);
-      if (!el || (typeof el.closest === 'function' && el.closest('[hidden]'))) continue;
-      const href = (typeof el.getAttribute === 'function' ? el.getAttribute('href') : el.href) || '';
-      const key = normalizeChannelKeyFromHref(href);
-      if (!key) continue;
-      const rawName = (el.textContent || '').trim();
-      const name = rawName || key;
-      return { key, name };
+      const list = (typeof root.querySelectorAll === 'function') ? root.querySelectorAll(sel) : null;
+      const candidates = (list && list.length > 0)
+        ? list
+        : (typeof root.querySelector === 'function' ? [root.querySelector(sel)] : []);
+      for (const el of candidates) {
+        if (!el || (typeof el.closest === 'function' && el.closest('[hidden]'))) continue;
+        const href = (typeof el.getAttribute === 'function' ? el.getAttribute('href') : el.href) || '';
+        const key = normalizeChannelKeyFromHref(href);
+        if (!key) continue;
+        const rawName = (el.textContent || '').trim();
+        const name = rawName || key;
+        return { key, name };
+      }
     }
 
     return null;
@@ -197,7 +212,12 @@ window.ImmerseTL = window.ImmerseTL || {};
     ITL.isChannelMuted = isMuted;
 
     if (isMuted) {
-      if (ITL.captionSource && typeof ITL.captionSource.clearDelayQueue === 'function') {
+      if (ITL.captionSource && typeof ITL.captionSource.restoreNativeCaptionGlossary === 'function') {
+        ITL.captionSource.restoreNativeCaptionGlossary();
+      }
+      if (ITL.captionSource && typeof ITL.captionSource.resetTrackingState === 'function') {
+        ITL.captionSource.resetTrackingState();
+      } else if (ITL.captionSource && typeof ITL.captionSource.clearDelayQueue === 'function') {
         ITL.captionSource.clearDelayQueue();
       }
       if (ITL.translationTrigger && typeof ITL.translationTrigger.cancelPendingTranslation === 'function') {
@@ -220,8 +240,14 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (ITL.ambientGlow && typeof ITL.ambientGlow.syncState === 'function') {
         ITL.ambientGlow.syncState();
       }
+      if (ITL.settings && ITL.settings.isSubtitleOverlayEnabled === false && ITL.captionSource && typeof ITL.captionSource.syncNativeCaptionGlossary === 'function') {
+        ITL.captionSource.syncNativeCaptionGlossary(false);
+      }
       if (ITL.captionSource && typeof ITL.captionSource.checkObserver === 'function') {
         ITL.captionSource.checkObserver();
+      }
+      if (ITL.settings && ITL.settings.isSubtitleOverlayEnabled !== false && typeof ITL.syncYouTubeCaptionTrack === 'function') {
+        ITL.syncYouTubeCaptionTrack();
       }
       if (ITL.captionSource && typeof ITL.captionSource.syncCurrentCaption === 'function') {
         ITL.captionSource.syncCurrentCaption();
@@ -305,7 +331,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     return info;
   }
 
-  function cleanup() {
+  function cleanup(options = {}) {
     if (retryTimerId) {
       clearTimeout(retryTimerId);
       retryTimerId = null;
@@ -315,7 +341,11 @@ window.ImmerseTL = window.ImmerseTL || {};
       autoPackDelayTimerId = null;
     }
     lastAppliedChannelKey = null;
-    ITL.isChannelMuted = false;
+    if (!options || !options.preserveMuteState) {
+      ITL.isChannelMuted = false;
+    }
+    metaDetectedPackSet = new Set();
+    captionDetectedPackSet = new Set();
     autoDetectedPackSet = new Set();
     ITL.autoDetectedPacks = [];
   }

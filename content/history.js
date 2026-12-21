@@ -18,6 +18,7 @@ window.ImmerseTL = window.ImmerseTL || {};
   let latestBtnEl = null;
   let isHistoryMinimized = false;
   let searchQuery = '';
+  let historyEntrySeq = 0;
 
   function getLocaleText(key, fallback) {
     const activeUiLang = (ITL.settings && ITL.settings.uiLang) ? ITL.settings.uiLang : null;
@@ -88,21 +89,41 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function resolveActiveVideo() {
     if (typeof document === 'undefined') return null;
-    if (typeof document.querySelector === 'function') {
-      const prioritySelectors = [
-        'ytd-reel-video-renderer[is-active] video',
-        '.html5-video-player.playing-mode video',
-        '#movie_player video'
-      ];
-      for (const sel of prioritySelectors) {
-        const cand = document.querySelector(sel);
-        if (cand && Number.isFinite(cand.currentTime)) return cand;
-      }
-    }
+    const isVisibleVideo = (cand) => {
+      if (!cand || !Number.isFinite(cand.currentTime)) return false;
+      if (typeof cand.closest === 'function' && cand.closest('[hidden]')) return false;
+      if (typeof cand.offsetWidth === 'number' && cand.offsetWidth <= 0) return false;
+      return true;
+    };
+    const prioritySelectors = isShortsPage()
+      ? [
+          'ytd-reel-video-renderer[is-active] video',
+          'ytd-miniplayer[active] video',
+          '.ytp-miniplayer-active video',
+          '.html5-video-player.playing-mode video',
+          '#movie_player video'
+        ]
+      : [
+          'ytd-miniplayer[active] video',
+          '.ytp-miniplayer-active video',
+          '.html5-video-player.playing-mode video',
+          '#movie_player video'
+        ];
     if (typeof document.querySelectorAll === 'function') {
+      for (const sel of prioritySelectors) {
+        const list = document.querySelectorAll(sel);
+        for (const cand of list) {
+          if (isVisibleVideo(cand)) return cand;
+        }
+      }
       const videos = document.querySelectorAll('video');
       for (const v of videos) {
-        if (v && !v.paused && !v.ended && Number.isFinite(v.currentTime)) return v;
+        if (isVisibleVideo(v) && !v.paused && !v.ended) return v;
+      }
+    } else if (typeof document.querySelector === 'function') {
+      for (const sel of prioritySelectors) {
+        const cand = document.querySelector(sel);
+        if (isVisibleVideo(cand)) return cand;
       }
     }
     return typeof document.querySelector === 'function' ? document.querySelector('video') : null;
@@ -204,6 +225,10 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
   }
 
+  function isVisibleContainer(el) {
+    return Boolean(el && (typeof el.offsetWidth !== 'number' || (el.offsetWidth > 0 && (typeof el.offsetHeight !== 'number' || el.offsetHeight > 0))));
+  }
+
   function getTargetContainer() {
     const isFree = ITL.settings ? (ITL.settings.isFreeFloating === true) : false;
     const fsEl = (typeof document !== 'undefined' && document.fullscreenElement) ? document.fullscreenElement : null;
@@ -212,14 +237,23 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (typeof fsEl.matches === 'function' && fsEl.matches('.html5-video-player, #movie_player, #shorts-player')) {
         return fsEl;
       }
-      if (typeof fsEl.querySelector === 'function') {
+      if (typeof fsEl.querySelectorAll === 'function') {
+        const fsPlayers = fsEl.querySelectorAll('#movie_player, #shorts-player, .html5-video-player');
+        for (const p of fsPlayers) {
+          if (isVisibleContainer(p)) return p;
+        }
+      } else if (typeof fsEl.querySelector === 'function') {
         const fsPlayer = fsEl.querySelector('#movie_player, #shorts-player, .html5-video-player');
-        if (fsPlayer) return fsPlayer;
+        if (fsPlayer && isVisibleContainer(fsPlayer)) return fsPlayer;
       }
       return fsEl;
     }
     if (isFree || isShortsPage()) return document.body;
-    return (document.querySelector('#movie_player') || document.querySelector('.html5-video-player') || document.body);
+    const moviePlayer = document.querySelector('#movie_player');
+    if (moviePlayer && isVisibleContainer(moviePlayer)) return moviePlayer;
+    const anyPlayer = document.querySelector('.html5-video-player');
+    if (anyPlayer && anyPlayer.id !== 'inline-preview-player' && isVisibleContainer(anyPlayer)) return anyPlayer;
+    return document.body;
   }
 
   function updatePositioningMode() {
@@ -229,7 +263,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         container.appendChild(historyOverlay);
       }
       const isFree = ITL.settings ? (ITL.settings.isFreeFloating === true) : false;
-      historyOverlay.style.position = (isFree || isShortsPage()) ? 'fixed' : 'absolute';
+      historyOverlay.style.position = (isFree || isShortsPage() || container === document.body) ? 'fixed' : 'absolute';
     }
   }
 
@@ -248,6 +282,8 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (typeof window !== 'undefined' && window.innerWidth && window.innerHeight) {
         boundsRect = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight, width: window.innerWidth, height: window.innerHeight };
       }
+    } else if (historyOverlay.parentElement && historyOverlay.parentElement !== document.body && typeof historyOverlay.parentElement.getBoundingClientRect === 'function') {
+      boundsRect = historyOverlay.parentElement.getBoundingClientRect();
     } else if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
       const player = document.querySelector('.html5-video-player') || document.querySelector('#movie_player');
       if (player && typeof player.getBoundingClientRect === 'function') {
@@ -292,6 +328,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (isDetached(historyOverlay)) {
       historyOverlay = null;
       historyContent = null;
+      searchInputEl = null;
+      searchClearBtnEl = null;
+      exportMenuEl = null;
       latestBtnEl = null;
     }
 
@@ -299,6 +338,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (existing) {
       historyOverlay = existing;
       historyContent = document.getElementById('yt-history-content');
+      searchInputEl = historyOverlay.querySelector ? historyOverlay.querySelector('.yt-history-search-input') : null;
+      searchClearBtnEl = historyOverlay.querySelector ? historyOverlay.querySelector('.yt-history-search-clear') : null;
+      exportMenuEl = historyOverlay.querySelector ? historyOverlay.querySelector('.yt-history-export-menu') : null;
       latestBtnEl = historyOverlay.querySelector ? historyOverlay.querySelector('.yt-history-latest-btn') : null;
       if (historyOverlay.parentElement !== container) {
         container.appendChild(historyOverlay);
@@ -341,16 +383,20 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function fallbackCopyWithTextarea(text) {
     try {
-      if (typeof document !== 'undefined' && typeof document.createElement === 'function' && document.body) {
+      if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+        const mountTarget = (document.fullscreenElement && typeof document.fullscreenElement.appendChild === 'function')
+          ? document.fullscreenElement
+          : document.body;
+        if (!mountTarget || typeof mountTarget.appendChild !== 'function') return false;
         const ta = document.createElement('textarea');
         ta.value = text;
         ta.style.position = 'fixed';
         ta.style.opacity = '0';
         ta.style.pointerEvents = 'none';
-        document.body.appendChild(ta);
+        mountTarget.appendChild(ta);
         if (typeof ta.select === 'function') ta.select();
         const ok = typeof document.execCommand === 'function' ? document.execCommand('copy') : false;
-        document.body.removeChild(ta);
+        if (typeof mountTarget.removeChild === 'function') mountTarget.removeChild(ta);
         return Boolean(ok);
       }
     } catch (e) {}
@@ -385,7 +431,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     historyOverlay.style.setProperty('--drag-x', (ITL.settings ? ITL.settings.historyDragX : 0) + 'px');
     historyOverlay.style.setProperty('--drag-y', (ITL.settings ? ITL.settings.historyDragY : 0) + 'px');
     const isFreeInit = ITL.settings ? (ITL.settings.isFreeFloating === true) : false;
-    historyOverlay.style.position = (isFreeInit || isShortsPage()) ? 'fixed' : 'absolute';
+    historyOverlay.style.position = (isFreeInit || isShortsPage() || container === document.body) ? 'fixed' : 'absolute';
 
     // Header Container
     const headerContainer = document.createElement('div');
@@ -460,6 +506,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     clearBtn.onclick = (e) => {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
       subtitleHistory = [];
+      searchQuery = '';
+      if (searchInputEl) searchInputEl.value = '';
+      if (searchClearBtnEl) searchClearBtnEl.style.display = 'none';
       historyRenderWindow = DEFAULT_RENDER_WINDOW;
       if (exportMenuEl) exportMenuEl.style.display = 'none';
       renderHistory();
@@ -596,17 +645,19 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (copyBtn) {
         if (typeof e.stopPropagation === 'function') e.stopPropagation();
         const text = copyBtn.dataset ? copyBtn.dataset.copy : '';
-        copyTextToClipboard(text);
-        if (copyBtn._copyTimer) clearTimeout(copyBtn._copyTimer);
-        copyBtn.textContent = '✓';
-        copyBtn.title = getLocaleText('tipHistoryCopied', 'Copied!');
-        if (copyBtn.classList) copyBtn.classList.add('copied');
-        copyBtn._copyTimer = setTimeout(() => {
-          copyBtn.textContent = '📋';
-          copyBtn.title = getLocaleText('tipHistoryCopy', 'Copy line');
-          if (copyBtn.classList) copyBtn.classList.remove('copied');
-          copyBtn._copyTimer = null;
-        }, 1400);
+        Promise.resolve(copyTextToClipboard(text)).then((ok) => {
+          if (!ok) return;
+          if (copyBtn._copyTimer) clearTimeout(copyBtn._copyTimer);
+          copyBtn.textContent = '✓';
+          copyBtn.title = getLocaleText('tipHistoryCopied', 'Copied!');
+          if (copyBtn.classList) copyBtn.classList.add('copied');
+          copyBtn._copyTimer = setTimeout(() => {
+            copyBtn.textContent = '📋';
+            copyBtn.title = getLocaleText('tipHistoryCopy', 'Copy line');
+            if (copyBtn.classList) copyBtn.classList.remove('copied');
+            copyBtn._copyTimer = null;
+          }, 1400);
+        });
         return;
       }
 
@@ -667,7 +718,26 @@ window.ImmerseTL = window.ImmerseTL || {};
     const b = incomingRaw.trim().toLowerCase();
     if (!a || !b) return false;
     if (a === b) return true;
-    return a.startsWith(b) || b.startsWith(a) || a.includes(b) || b.includes(a);
+    const shorter = a.length <= b.length ? a : b;
+    const longer = a.length <= b.length ? b : a;
+    const hasCjk = /[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(shorter);
+    if (longer.startsWith(shorter)) {
+      const minPrefix = hasCjk ? 2 : 4;
+      if (shorter.length < minPrefix) return false;
+      if (hasCjk) return true;
+      const nextChar = longer[shorter.length];
+      return !nextChar || /[\s.,!?;:'"’)\]\-—]/.test(nextChar);
+    }
+    const minSub = hasCjk ? 4 : 8;
+    if (shorter.length < minSub || (shorter.length / longer.length) < 0.45) return false;
+    const idx = longer.indexOf(shorter);
+    if (idx === -1) return false;
+    if (hasCjk) return true;
+    const prevChar = idx > 0 ? longer[idx - 1] : '';
+    const endChar = longer[idx + shorter.length] || '';
+    const leftOk = !prevChar || /[\s.,!?;:'"‘(\[\-—]/.test(prevChar);
+    const rightOk = !endChar || /[\s.,!?;:'"’)\]\-—]/.test(endChar);
+    return leftOk && rightOk;
   }
 
   function mergeHistoryEntry(existingEntry, incomingRaw, transData) {
@@ -685,6 +755,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       : (incomingRomaji || existingEntry.romaji || null);
 
     return {
+      id: existingEntry.id,
       raw: mergedRaw,
       romaji: mergedRomaji,
       translation: mergedTrans,
@@ -699,6 +770,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     const capturedSec = explicitTimeSec !== undefined ? explicitTimeSec : getCurrentVideoTimeSec();
 
     const makeEntry = (sec) => ({
+      id: ++historyEntrySeq,
       raw: trimmed,
       romaji: transData?.romaji || null,
       translation: transData?.translation || null,
@@ -771,13 +843,15 @@ window.ImmerseTL = window.ImmerseTL || {};
       ? subtitleHistory.filter(item => matchesSearchQuery(item, normalizedQuery))
       : subtitleHistory;
 
-    const removeFirstChildSafe = (parent) => {
+    const removeChildAtSafe = (parent, idx) => {
+      if (!parent || !parent.children || idx < 0 || idx >= parent.children.length) return;
       if (typeof parent.removeChild === 'function') {
-        parent.removeChild(parent.children[0]);
+        parent.removeChild(parent.children[idx]);
       } else if (Array.isArray(parent.children)) {
-        parent.children.shift();
+        parent.children.splice(idx, 1);
       }
     };
+    const removeFirstChildSafe = (parent) => removeChildAtSafe(parent, 0);
 
     const emptyDiv = historyContent.querySelector ? historyContent.querySelector('.yt-history-empty') : null;
     if (emptyDiv && typeof emptyDiv.remove === 'function') emptyDiv.remove();
@@ -800,27 +874,54 @@ window.ImmerseTL = window.ImmerseTL || {};
       return;
     }
 
-    const highlightFn = (ITL.translator && ITL.translator.highlightSafeText) ? ITL.translator.highlightSafeText : (t => t);
+    const highlightFn = (ITL.translator && ITL.translator.highlightSafeText)
+      ? ITL.translator.highlightSafeText
+      : (t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
     const jumpTipPrefix = getLocaleText('tipHistoryJump', 'Jump to');
     const quickGlossaryTip = getLocaleText('tipHistoryGlossary', 'Add word to Custom Glossary');
     const copyRowTip = getLocaleText('tipHistoryCopy', 'Copy line');
     const rowCacheKey = `${(ITL.settings && ITL.settings.uiLang) || 'en'}|${ITL.settings && ITL.settings.wordGlowEnabled ? 1 : 0}|${ITL.settings && ITL.settings.autoEmojiEnabled ? 1 : 0}`;
 
+    const getRowHtml = (item) => {
+      if (item._rowCacheKey === rowCacheKey && item._rowHtml) return item._rowHtml;
+      const timeBadgeHtml = (item.formattedTime && Number.isFinite(item.timeSec))
+        ? `<button type="button" class="yt-history-time-btn" data-time="${item.timeSec}" title="${jumpTipPrefix} ${item.formattedTime}">▶ ${item.formattedTime}</button>`
+        : '';
+      const safeRawAttr = String(item.raw || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const safeCopyAttr = formatHistoryRowCopyText(item).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, '&#10;');
+      const copyBtnHtml = `<button type="button" class="yt-history-copy-btn" data-copy="${safeCopyAttr}" title="${copyRowTip}">📋</button>`;
+      const glossaryBtnHtml = `<button type="button" class="yt-history-glossary-btn" data-raw="${safeRawAttr}" title="${quickGlossaryTip}">+📖</button>`;
+
+      let bodyHtml = '';
+      if (item.translation) {
+        const romajiHtml = item.romaji ? `<div class="yt-history-romaji">${highlightFn(item.romaji)}</div>` : '';
+        bodyHtml = `${romajiHtml}<div class="yt-history-trans">${highlightFn(item.translation)}</div>`;
+      } else {
+        bodyHtml = `<div class="yt-history-trans">${highlightFn(item.raw)}</div>`;
+      }
+
+      const htmlContent = `<div class="yt-history-meta">${timeBadgeHtml}<div class="yt-history-row-actions">${copyBtnHtml}${glossaryBtnHtml}</div></div><div class="yt-history-body">${bodyHtml}</div>`;
+      Object.defineProperty(item, '_rowHtml', { value: htmlContent, writable: true, enumerable: false, configurable: true });
+      Object.defineProperty(item, '_rowCacheKey', { value: rowCacheKey, writable: true, enumerable: false, configurable: true });
+      return htmlContent;
+    };
+
     const hiddenOlderCount = Math.max(0, visibleItems.length - historyRenderWindow);
     const renderItems = hiddenOlderCount > 0 ? visibleItems.slice(hiddenOlderCount) : visibleItems;
     const expectedChildren = renderItems.length + (hiddenOlderCount > 0 ? 1 : 0);
 
-    // Sync DOM node count with rendered window length
-    while (historyContent.children.length > expectedChildren) {
-      removeFirstChildSafe(historyContent);
-    }
-
     let domOffset = 0;
     if (hiddenOlderCount > 0) {
       let moreEl = historyContent.children[0];
-      if (!moreEl) {
+      if (!moreEl || moreEl.className !== 'yt-history-load-more') {
         moreEl = document.createElement('div');
-        historyContent.appendChild(moreEl);
+        if (historyContent.children.length > 0 && typeof historyContent.insertBefore === 'function') {
+          historyContent.insertBefore(moreEl, historyContent.children[0]);
+        } else if (Array.isArray(historyContent.children) && historyContent.children.length > 0) {
+          historyContent.children.unshift(moreEl);
+        } else {
+          historyContent.appendChild(moreEl);
+        }
       }
       const moreHtml = `<button type="button" class="yt-history-load-more-btn" style="width:100%;padding:5px 8px;border:1px dashed rgba(255,255,255,0.2);border-radius:6px;background:rgba(255,255,255,0.05);color:#cbd5e1;font-size:11px;cursor:pointer;">▲ +${Math.min(hiddenOlderCount, DEFAULT_RENDER_WINDOW)} / ${hiddenOlderCount}</button>`;
       moreEl.className = 'yt-history-load-more';
@@ -830,34 +931,37 @@ window.ImmerseTL = window.ImmerseTL || {};
         moreEl.dataset.cachedHtml = moreHtml;
       }
       domOffset = 1;
+    } else if (historyContent.children.length > 0 && historyContent.children[0].className === 'yt-history-load-more') {
+      removeFirstChildSafe(historyContent);
+    }
+
+    // Preserve O(1) DOM stability when >200 rows slide forward by dropping only evicted head row(s)
+    if (renderItems.length > 0 && historyContent.children.length > domOffset + 1) {
+      const firstExpectedHtml = getRowHtml(renderItems[0]);
+      const headEl = historyContent.children[domOffset];
+      if (headEl && (!headEl.dataset || headEl.dataset.cachedHtml !== firstExpectedHtml)) {
+        const maxShift = Math.min(4, historyContent.children.length - domOffset - 1);
+        for (let shift = 1; shift <= maxShift; shift++) {
+          const probe = historyContent.children[domOffset + shift];
+          if (probe && probe.dataset && probe.dataset.cachedHtml === firstExpectedHtml) {
+            for (let r = 0; r < shift; r++) {
+              removeChildAtSafe(historyContent, domOffset);
+            }
+            break;
+          }
+        }
+      }
+    }
+
+    // Sync DOM node count with rendered window length
+    while (historyContent.children.length > expectedChildren) {
+      removeChildAtSafe(historyContent, historyContent.children.length - 1);
     }
 
     for (let i = 0; i < renderItems.length; i++) {
       const item = renderItems[i];
       let child = historyContent.children[i + domOffset];
-
-      let htmlContent = (item._rowCacheKey === rowCacheKey && item._rowHtml) ? item._rowHtml : '';
-      if (!htmlContent) {
-        const timeBadgeHtml = (item.formattedTime && Number.isFinite(item.timeSec))
-          ? `<button type="button" class="yt-history-time-btn" data-time="${item.timeSec}" title="${jumpTipPrefix} ${item.formattedTime}">▶ ${item.formattedTime}</button>`
-          : '';
-        const safeRawAttr = String(item.raw || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        const safeCopyAttr = formatHistoryRowCopyText(item).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, '&#10;');
-        const copyBtnHtml = `<button type="button" class="yt-history-copy-btn" data-copy="${safeCopyAttr}" title="${copyRowTip}">📋</button>`;
-        const glossaryBtnHtml = `<button type="button" class="yt-history-glossary-btn" data-raw="${safeRawAttr}" title="${quickGlossaryTip}">+📖</button>`;
-
-        let bodyHtml = '';
-        if (item.translation) {
-          const romajiHtml = item.romaji ? `<div class="yt-history-romaji">${highlightFn(item.romaji)}</div>` : '';
-          bodyHtml = `${romajiHtml}<div class="yt-history-trans">${highlightFn(item.translation)}</div>`;
-        } else {
-          bodyHtml = `<div class="yt-history-trans">${highlightFn(item.raw)}</div>`;
-        }
-
-        htmlContent = `<div class="yt-history-meta">${timeBadgeHtml}<div class="yt-history-row-actions">${copyBtnHtml}${glossaryBtnHtml}</div></div><div class="yt-history-body">${bodyHtml}</div>`;
-        Object.defineProperty(item, '_rowHtml', { value: htmlContent, writable: true, enumerable: false, configurable: true });
-        Object.defineProperty(item, '_rowCacheKey', { value: rowCacheKey, writable: true, enumerable: false, configurable: true });
-      }
+      const htmlContent = getRowHtml(item);
 
       if (!child) {
         child = document.createElement('div');
@@ -867,10 +971,25 @@ window.ImmerseTL = window.ImmerseTL || {};
       const isLatestOverall = (!normalizedQuery && i === renderItems.length - 1);
       child.className = 'yt-history-line' + (isLatestOverall ? ' latest' : '');
       if (!child.dataset) child.dataset = {};
+      const entryIdStr = item.id !== undefined && item.id !== null ? String(item.id) : '';
+      child.dataset.entryId = entryIdStr;
 
       if (child.dataset.cachedHtml !== htmlContent) {
+        const activeForm = (typeof child.querySelector === 'function') ? child.querySelector('.yt-history-glossary-form') : null;
+        const formEntryId = (activeForm && activeForm.dataset && activeForm.dataset.entryId) ? activeForm.dataset.entryId : '';
+        const shouldKeepForm = Boolean(activeForm && (!formEntryId || !entryIdStr || formEntryId === entryIdStr));
+        const activeFocus = (shouldKeepForm && typeof document !== 'undefined') ? document.activeElement : null;
+        if (activeForm && typeof activeForm.remove === 'function') {
+          activeForm.remove();
+        }
         child.innerHTML = htmlContent;
         child.dataset.cachedHtml = htmlContent;
+        if (shouldKeepForm && typeof child.appendChild === 'function') {
+          child.appendChild(activeForm);
+          if (activeFocus && typeof activeForm.contains === 'function' && activeForm.contains(activeFocus) && typeof activeFocus.focus === 'function') {
+            activeFocus.focus();
+          }
+        }
       }
     }
 
@@ -904,6 +1023,7 @@ window.ImmerseTL = window.ImmerseTL || {};
 
     const form = document.createElement('div');
     form.className = 'yt-history-glossary-form';
+    if (form.dataset) form.dataset.entryId = (lineEl.dataset && lineEl.dataset.entryId) ? lineEl.dataset.entryId : '';
     form.onclick = (e) => { if (e && typeof e.stopPropagation === 'function') e.stopPropagation(); };
 
     const srcInput = document.createElement('input');
@@ -977,7 +1097,24 @@ window.ImmerseTL = window.ImmerseTL || {};
     searchQuery = String(q || '');
     if (searchInputEl) searchInputEl.value = searchQuery;
     if (searchClearBtnEl) searchClearBtnEl.style.display = searchQuery ? 'flex' : 'none';
+    if (historyContent && typeof historyContent.querySelectorAll === 'function') {
+      historyContent.querySelectorAll('.yt-history-glossary-form').forEach((f) => {
+        if (typeof f.remove === 'function') f.remove();
+      });
+    }
     renderHistory();
+  }
+
+  function resetEntries() {
+    subtitleHistory = [];
+    searchQuery = '';
+    historyRenderWindow = DEFAULT_RENDER_WINDOW;
+    if (searchInputEl) searchInputEl.value = '';
+    if (searchClearBtnEl) searchClearBtnEl.style.display = 'none';
+    if (exportMenuEl) exportMenuEl.style.display = 'none';
+    if (historyOverlay && historyContent) {
+      renderHistory();
+    }
   }
 
   function clearHistory() {
@@ -1004,6 +1141,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     update: updateHistory,
     render: renderHistory,
     clear: clearHistory,
+    resetEntries: resetEntries,
     setSearchQuery: setSearchQuery,
     seekToVideoTime: seekToVideoTime,
     formatTimestamp: formatTimestamp,
@@ -1028,6 +1166,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       renderHistory,
       clear: clearHistory,
       clearHistory,
+      resetEntries,
       setSearchQuery,
       seekToVideoTime,
       formatTimestamp,

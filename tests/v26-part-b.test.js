@@ -168,7 +168,7 @@ test('History Latest button appears only when scrolled up and jumps to bottom on
   history.clear();
 });
 
-test('History Copy Row button formats Dual/Single/Raw text and copies via clipboard', () => {
+test('History Copy Row button formats Dual/Single/Raw text and copies via clipboard', async () => {
   const copied = [];
   setupHistoryDom((txt) => {
     copied.push(txt);
@@ -206,6 +206,7 @@ test('History Copy Row button formats Dual/Single/Raw text and copies via clipbo
   });
 
   assert.deepEqual(copied, ['Konnichiwa\nHello']);
+  await new Promise(r => setImmediate(r));
   assert.equal(copyBtn.textContent, '✓');
   if (copyBtn._copyTimer) clearTimeout(copyBtn._copyTimer);
   history.clear();

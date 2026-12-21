@@ -60,28 +60,28 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof document.querySelectorAll === 'function') {
       document.querySelectorAll('[data-i18n]').forEach(el => {
         const message = tr(el.getAttribute('data-i18n'));
-        if (message) {
+        if (message && el.textContent !== message) {
           el.textContent = message;
         }
       });
 
       document.querySelectorAll('[data-i18n-title]').forEach(el => {
         const message = tr(el.getAttribute('data-i18n-title'));
-        if (message) {
+        if (message && el.title !== message) {
           el.title = message;
         }
       });
 
       document.querySelectorAll('[data-i18n-label]').forEach(el => {
         const message = tr(el.getAttribute('data-i18n-label'));
-        if (message) {
+        if (message && el.label !== message) {
           el.label = message;
         }
       });
 
       document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
         const message = tr(el.getAttribute('data-i18n-placeholder'));
-        if (message) {
+        if (message && el.placeholder !== message) {
           el.placeholder = message;
         }
       });
@@ -95,16 +95,25 @@ document.addEventListener('DOMContentLoaded', () => {
   const customSelectMgr = typeof popupCore.createCustomSelectManager === 'function'
     ? popupCore.createCustomSelectManager()
     : { init: () => {}, refreshAll: () => {} };
+  let selectRefreshSuppressDepth = 0;
   function refreshAllCustomSelects() {
+    if (selectRefreshSuppressDepth > 0) return;
     customSelectMgr.refreshAll();
   }
-  function initCustomSelects() {
-    customSelectMgr.init();
+  function initCustomSelects(rootEl) {
+    customSelectMgr.init(rootEl);
   }
-
-  // Initial pass in default English before storage loads
-  applyUiLanguage('en');
-  initCustomSelects();
+  function runBatchedSelectRefresh(fn) {
+    selectRefreshSuppressDepth++;
+    try {
+      fn();
+    } finally {
+      selectRefreshSuppressDepth--;
+      if (selectRefreshSuppressDepth === 0) {
+        refreshAllCustomSelects();
+      }
+    }
+  }
 
   // Keep footer version dynamically synced with manifest.json
   try {
@@ -159,18 +168,23 @@ document.addEventListener('DOMContentLoaded', () => {
   const fontWeightVal = document.getElementById('fontWeightVal');
   const letterSpacingSlider = document.getElementById('letterSpacing');
   const letterSpacingVal = document.getElementById('letterSpacingVal');
+  const subtitleLineHeightSlider = document.getElementById('subtitleLineHeight');
+  const subtitleLineHeightVal = document.getElementById('subtitleLineHeightVal');
   const textGradientSelect = document.getElementById('textGradient');
   const speakerColorEnabledCheckbox = document.getElementById('speakerColorEnabled');
   const subtitleAlignGroup = document.getElementById('subtitleAlignGroup');
+  const subtitleAnchorGroup = document.getElementById('subtitleAnchorGroup');
   const subtitleMaxWidthSlider = document.getElementById('subtitleMaxWidth');
   const subtitleMaxWidthVal = document.getElementById('subtitleMaxWidthVal');
   const subtitleMaxLinesSelect = document.getElementById('subtitleMaxLines');
   const subtitleRadiusSelect = document.getElementById('subtitleRadius');
   const subtitleTextureSelect = document.getElementById('subtitleTexture');
+  const cinemaScrimEnabledCheckbox = document.getElementById('cinemaScrimEnabled');
   const minHoldTimeSelect = document.getElementById('minHoldTime');
   const translationQualitySelect = document.getElementById('translationQuality');
   const subtitleDelayMsSelect = document.getElementById('subtitleDelayMs');
   let currentSubtitleAlign = 'center';
+  let currentSubtitleAnchor = 'bottom';
   const themePreview = document.getElementById('themePreview');
   const previewBgToggle = document.getElementById('previewBgToggle');
   const replayPreviewAnimBtn = document.getElementById('replayPreviewAnimBtn');
@@ -249,8 +263,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
   const useNativeTranslationCheckbox = document.getElementById('useNativeTranslation');
+  const voiceSyncExtensionCheckbox = document.getElementById('voiceSyncExtension');
+  const voiceSyncYtInstantCheckbox = document.getElementById('voiceSyncYtInstant');
   const showHistoryCheckbox = document.getElementById('showHistory');
   const showHoverToolbarCheckbox = document.getElementById('showHoverToolbar');
+  const pendingPulseEnabledCheckbox = document.getElementById('pendingPulseEnabled');
   const isFreeFloatingCheckbox = document.getElementById('isFreeFloating');
   const ambientGlowEnabledCheckbox = document.getElementById('ambientGlowEnabled');
   const wordGlowEnabledCheckbox = document.getElementById('wordGlowEnabled');
@@ -282,13 +299,16 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Shows the Outline & Shadow card ONLY while the Invisible theme is selected, and mirrors state into its controls
+  let ifxValNodes = null;
   function refreshInvisibleFxUI() {
     const fx = currentInvisibleFx();
+    const isInvisible = Boolean(subtitleThemeSelect && subtitleThemeSelect.value === 'invisible');
     const group = document.getElementById('invisibleFxGroup');
     if (group && group.classList) {
-      if (subtitleThemeSelect && subtitleThemeSelect.value === 'invisible') group.classList.add('visible');
+      if (isInvisible) group.classList.add('visible');
       else group.classList.remove('visible');
     }
+    if (!isInvisible) return;
     const enabledEl = document.getElementById('invisibleFxEnabled');
     if (enabledEl) enabledEl.checked = fx.invisibleFxEnabled !== false;
     const body = document.getElementById('invisibleFxBody');
@@ -297,21 +317,30 @@ document.addEventListener('DOMContentLoaded', () => {
       else body.classList.remove('disabled');
     }
     const styleEl = document.getElementById('invisibleFxStyle');
-    if (styleEl) styleEl.value = fx.invisibleFxStyle || 'both';
+    if (styleEl) {
+      styleEl.value = fx.invisibleFxStyle || 'both';
+      if (typeof refreshAllCustomSelects === 'function') refreshAllCustomSelects();
+    }
     const outlineSection = document.getElementById('ifxOutlineSection');
     if (outlineSection) outlineSection.hidden = fx.invisibleFxStyle === 'shadow';
     const shadowSection = document.getElementById('ifxShadowSection');
     if (shadowSection) shadowSection.hidden = fx.invisibleFxStyle === 'outline';
     IFX_RANGE_KEYS.forEach((k) => {
       const el = document.getElementById(k);
-      if (el) el.value = fx[k];
+      if (el) {
+        el.value = fx[k];
+        updateRangeFill(el);
+      }
     });
     IFX_COLOR_KEYS.forEach((k) => {
       const el = document.getElementById(k);
       if (el) el.value = fx[k];
     });
-    if (typeof document.querySelectorAll === 'function') {
-      document.querySelectorAll('[data-val-for]').forEach((el) => {
+    if (!ifxValNodes && typeof document.querySelectorAll === 'function') {
+      ifxValNodes = Array.from(document.querySelectorAll('[data-val-for]'));
+    }
+    if (ifxValNodes && ifxValNodes.length > 0) {
+      ifxValNodes.forEach((el) => {
         const key = el.getAttribute('data-val-for');
         el.textContent = `${fx[key]}${el.getAttribute('data-unit') || ''}`;
       });
@@ -324,35 +353,42 @@ document.addEventListener('DOMContentLoaded', () => {
     chrome.storage.local.set(patch);
     notifyActiveTab(patch);
     updateThemePreview(subtitleThemeSelect ? subtitleThemeSelect.value : 'invisible');
+    refreshAllCustomSelects();
   }
 
   // Helper: Update theme preview appearance, opacity, blur & text color
-  function updateThemePreview(themeName, color, bgOpacity, bgBlur) {
+  function updateThemePreview(themeName, color, bgOpacity, bgBlur, opts) {
     if (!themePreview) return;
+    themePreviewDirty = false;
+    pendingThemePreviewArgs = null;
+    const resolvedTheme = themeName || (subtitleThemeSelect ? subtitleThemeSelect.value : 'default') || 'default';
     themePreview.className = 'theme-preview-box';
-    if (themeName && themeName !== 'default') {
-      themePreview.classList.add('preview-' + themeName);
+    if (resolvedTheme !== 'default') {
+      themePreview.classList.add('preview-' + resolvedTheme);
     }
-    if (isPreviewLightBg && themeName === 'vtuberPop') {
+    if (isPreviewLightBg && resolvedTheme === 'vtuberPop') {
       themePreview.classList.add('preview-light-bg');
     }
     if (previewBgToggle) {
-      previewBgToggle.style.display = (themeName === 'vtuberPop') ? 'inline-flex' : 'none';
+      previewBgToggle.style.display = (resolvedTheme === 'vtuberPop') ? 'inline-flex' : 'none';
     }
 
-    // Reflect live bgOpacity & bgBlur on backdrop-based themes
-    const specialThemes = ['invisible', 'comicHeist', 'wuwa', 'metaphor', 'medieval', 'vnClassic', 'scifiTerminal', 'mangaBubble', 'jrpgPixel', 'vtuberPop', 'editorial', 'lofiChalk'];
-    if (!specialThemes.includes(themeName || 'default')) {
+    // Reflect live bgOpacity & bgBlur without expensive GPU backdrop-filter blur pass in popup
+    if (resolvedTheme === 'default') {
       const opacityVal = bgOpacity !== undefined ? bgOpacity : (bgOpacitySlider ? Number(bgOpacitySlider.value) : 60);
       const blurVal = bgBlur !== undefined ? bgBlur : (bgBlurSlider ? Number(bgBlurSlider.value) : 8);
       const alpha = Math.max(0, Math.min(1, opacityVal / 100));
       themePreview.style.background = `rgba(0, 0, 0, ${alpha})`;
-      themePreview.style.backdropFilter = `blur(${blurVal}px)`;
-      themePreview.style.webkitBackdropFilter = `blur(${blurVal}px)`;
+      themePreview.style.backdropFilter = '';
+      themePreview.style.webkitBackdropFilter = '';
+      themePreview.style.boxShadow = blurVal > 0
+        ? `inset 0 0 ${Math.min(18, blurVal)}px rgba(255, 255, 255, ${Math.min(0.14, blurVal * 0.004).toFixed(3)})`
+        : 'none';
     } else {
       themePreview.style.background = '';
       themePreview.style.backdropFilter = '';
       themePreview.style.webkitBackdropFilter = '';
+      themePreview.style.boxShadow = '';
     }
 
     // Reflect Corner Radius & Box Texture override in Theme Preview
@@ -369,8 +405,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const previewText = themePreview.querySelector('.theme-preview-text');
     if (previewText) {
-      previewText.style.color = color || (customColorPicker ? customColorPicker.value : '#ffffff');
+      const baseColor = color || (customColorPicker ? customColorPicker.value : '#ffffff');
+      const isLightParchment = resolvedTheme === 'medieval' || resolvedTheme === 'mangaBubble';
+      const effectivePreviewColor = (isLightParchment && baseColor.toLowerCase() === '#ffffff')
+        ? (resolvedTheme === 'mangaBubble' ? '#111111' : '#2c1e16')
+        : baseColor;
+      previewText.style.color = effectivePreviewColor;
       previewText.style.textAlign = currentSubtitleAlign || 'center';
+      previewText.style.lineHeight = subtitleLineHeightSlider ? String(subtitleLineHeightSlider.value) : '1.4';
+      if (commonApi && typeof commonApi.resolveFontFamilyStack === 'function') {
+        previewText.style.fontFamily = commonApi.resolveFontFamilyStack(fontFamilySelect ? fontFamilySelect.value : 'default', customFontNameInput ? customFontNameInput.value : '');
+      }
+      previewText.style.fontWeight = fontWeightSlider ? String(fontWeightSlider.value) : '600';
+      previewText.style.letterSpacing = `${letterSpacingSlider ? letterSpacingSlider.value : 0}px`;
       previewText.style.display = 'block';
       previewText.style.width = '100%';
       const isDualPreview = Boolean(translateModeSelect && translateModeSelect.value === 'dual');
@@ -378,11 +425,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const refScale = dualRefScaleSlider ? Number(dualRefScaleSlider.value) : 82;
         const refColorKey = dualRefColorSelect ? dualRefColorSelect.value : 'auto';
         const refColorHex = (commonApi && commonApi.DUAL_REF_COLORS && commonApi.DUAL_REF_COLORS[refColorKey]) || '';
-        const refStyle = `font-size:${Math.round(refScale)}%;${refColorHex ? `color:${refColorHex};` : ''}`;
+        const refStyle = `font-size:${Math.round(refScale)}%;-webkit-text-fill-color:currentColor;${refColorHex ? `color:${refColorHex};` : ''}`;
         const swapped = Boolean(dualSwapOrderCheckbox && dualSwapOrderCheckbox.checked);
         const refSpan = `<span class="preview-dual-romaji" style="${refStyle}">Jimaku sanpuru</span>`;
         const mainText = 'Sample subtitle text 字幕サンプル';
-        previewText.innerHTML = swapped ? `${mainText}<br>${refSpan}` : `${refSpan}${mainText}`;
+        previewText.innerHTML = swapped ? `${mainText}${refSpan}` : `${refSpan}${mainText}`;
       } else {
         previewText.innerHTML = 'Sample subtitle text 字幕サンプル';
       }
@@ -402,7 +449,7 @@ document.addEventListener('DOMContentLoaded', () => {
         previewText.style.backgroundClip = '';
         previewText.style.webkitTextFillColor = '';
         previewText.style.filter = '';
-        if (themeName === 'invisible' && commonApi) {
+        if (resolvedTheme === 'invisible' && commonApi) {
           const fx = commonApi.buildInvisibleTextFx(currentInvisibleFx());
           previewText.style.textShadow = fx.textShadow;
           previewText.style.webkitTextStroke = `${fx.strokeWidth} ${fx.strokeColor}`;
@@ -414,7 +461,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
     }
-    refreshInvisibleFxUI();
+    if (!opts || !opts.skipInvisibleFx) {
+      refreshInvisibleFxUI();
+    }
   }
 
   function replayPreviewAnimation() {
@@ -450,44 +499,50 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Helper: Update color controls (Solid | Gradient mode switcher, swatch, preview)
-  function setColorState(color, gradKey) {
+  function setColorState(color, gradKey, opts) {
+    const skipPreview = Boolean(opts && opts.skipPreview);
     const resolvedGrad = (gradKey !== undefined) ? gradKey : (textGradientSelect ? textGradientSelect.value : 'none');
     if (textGradientSelect) textGradientSelect.value = resolvedGrad || 'none';
+
+    if (color) {
+      if (customColorPicker) customColorPicker.value = color;
+      if (colorPreviewDot) {
+        colorPreviewDot.style.backgroundImage = '';
+        colorPreviewDot.style.backgroundColor = color;
+      }
+      let matched = false;
+      if (fontColorSelect) {
+        for (let i = 0; i < fontColorSelect.options.length; i++) {
+          if (fontColorSelect.options[i].value.toLowerCase() === color.toLowerCase()) {
+            fontColorSelect.selectedIndex = i;
+            matched = true;
+            break;
+          }
+        }
+        if (!matched) {
+          fontColorSelect.value = 'custom';
+        }
+      }
+    }
 
     const gradCss = (commonApi && commonApi.TEXT_GRADIENTS && resolvedGrad && resolvedGrad !== 'none' && commonApi.TEXT_GRADIENTS[resolvedGrad]) || '';
     if (gradCss) {
       setColorModeUI('gradient');
-      const currentTheme = subtitleThemeSelect ? subtitleThemeSelect.value : 'default';
-      updateThemePreview(currentTheme, color || (customColorPicker ? customColorPicker.value : '#ffffff'));
-    refreshAllCustomSelects();
+      if (!skipPreview) {
+        const currentTheme = subtitleThemeSelect ? subtitleThemeSelect.value : 'default';
+        updateThemePreview(currentTheme, color || (customColorPicker ? customColorPicker.value : '#ffffff'));
+        refreshAllCustomSelects();
+      }
       return;
     }
 
     setColorModeUI('solid');
-    if (!color) return;
-    if (customColorPicker) customColorPicker.value = color;
-    if (colorPreviewDot) {
-      colorPreviewDot.style.backgroundImage = '';
-      colorPreviewDot.style.backgroundColor = color;
+    if (!skipPreview) {
+      const resolvedSolidColor = color || (customColorPicker ? customColorPicker.value : '#ffffff');
+      const currentTheme = subtitleThemeSelect ? subtitleThemeSelect.value : 'default';
+      updateThemePreview(currentTheme, resolvedSolidColor);
+      refreshAllCustomSelects();
     }
-
-    let matched = false;
-    if (fontColorSelect) {
-      for (let i = 0; i < fontColorSelect.options.length; i++) {
-        if (fontColorSelect.options[i].value.toLowerCase() === color.toLowerCase()) {
-          fontColorSelect.selectedIndex = i;
-          matched = true;
-          break;
-        }
-      }
-      if (!matched) {
-        fontColorSelect.value = 'custom';
-      }
-    }
-
-    const currentTheme = subtitleThemeSelect ? subtitleThemeSelect.value : 'default';
-    updateThemePreview(currentTheme, color);
-    refreshAllCustomSelects();
   }
 
   // Helper: Notify active YouTube tab directly for 0ms latency updates
@@ -536,13 +591,16 @@ document.addEventListener('DOMContentLoaded', () => {
       customFontName: customFontNameInput ? customFontNameInput.value.trim() : '',
       fontWeight: fontWeightSlider ? parseInt(fontWeightSlider.value, 10) : 600,
       letterSpacing: letterSpacingSlider ? parseFloat(letterSpacingSlider.value) : 0,
+      subtitleLineHeight: subtitleLineHeightSlider ? parseFloat(subtitleLineHeightSlider.value) : 1.4,
       textGradient: textGradientSelect ? textGradientSelect.value : 'none',
       speakerColorEnabled: speakerColorEnabledCheckbox ? speakerColorEnabledCheckbox.checked : true,
       subtitleAlign: currentSubtitleAlign,
+      subtitlePositionAnchor: currentSubtitleAnchor,
       subtitleMaxWidth: subtitleMaxWidthSlider ? parseInt(subtitleMaxWidthSlider.value, 10) : 80,
       subtitleMaxLines: subtitleMaxLinesSelect ? subtitleMaxLinesSelect.value : 'auto',
       subtitleRadius: subtitleRadiusSelect ? subtitleRadiusSelect.value : 'theme',
-      subtitleTexture: subtitleTextureSelect ? subtitleTextureSelect.value : 'none'
+      subtitleTexture: subtitleTextureSelect ? subtitleTextureSelect.value : 'none',
+      cinemaScrimEnabled: cinemaScrimEnabledCheckbox ? cinemaScrimEnabledCheckbox.checked : false
     };
     if (subtitleThemeSelect && subtitleThemeSelect.value === 'invisible') {
       Object.assign(out, pickInvisibleFx(currentInvisibleFx()));
@@ -557,6 +615,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function applyPresetSettingsToUI(s) {
+    runBatchedSelectRefresh(() => {
     if (s.bgOpacity !== undefined) {
       if (bgOpacitySlider) { bgOpacitySlider.value = s.bgOpacity; updateRangeFill(bgOpacitySlider); }
       if (bgOpacityInput) bgOpacityInput.value = s.bgOpacity;
@@ -571,13 +630,24 @@ document.addEventListener('DOMContentLoaded', () => {
       if (enableSubtitleCheckbox) enableSubtitleCheckbox.checked = s.isSubtitleOverlayEnabled;
       updatePausedBannerUI(s.isSubtitleOverlayEnabled);
     }
+    const hasExplicitTargetLang = Boolean(s.targetLang && s.targetLang !== 'match-yt');
     if (s.useNativeTranslation !== undefined) {
       if (useNativeTranslationCheckbox) useNativeTranslationCheckbox.checked = s.useNativeTranslation === true;
-      if (s.useNativeTranslation === false && targetLangSelect && targetLangSelect.value === 'match-yt') {
-        chrome.storage.local.get({ targetLang: 'id' }, (res) => {
-          targetLangSelect.value = (res && res.targetLang && res.targetLang !== 'match-yt') ? res.targetLang : 'id';
+      if (s.useNativeTranslation === true && targetLangSelect) {
+        targetLangSelect.value = 'match-yt';
+      } else if (s.useNativeTranslation === false && targetLangSelect && targetLangSelect.value === 'match-yt' && !hasExplicitTargetLang) {
+        chrome.storage.local.get({ targetLang: lastStoredTargetLang || 'id' }, (res) => {
+          const resolved = (res && res.targetLang && res.targetLang !== 'match-yt') ? res.targetLang : (lastStoredTargetLang || 'id');
+          lastStoredTargetLang = resolved;
+          setTargetLangSelectValue(targetLangSelect, resolved);
           refreshAllCustomSelects();
         });
+      }
+    }
+    if (hasExplicitTargetLang) {
+      lastStoredTargetLang = s.targetLang;
+      if (targetLangSelect && !(useNativeTranslationCheckbox && useNativeTranslationCheckbox.checked) && s.useNativeTranslation !== true) {
+        setTargetLangSelectValue(targetLangSelect, s.targetLang);
       }
     }
     const translateModeEl = document.getElementById('translate-mode');
@@ -595,16 +665,21 @@ document.addEventListener('DOMContentLoaded', () => {
     if (animationLevelSelect && s.animationLevel !== undefined) animationLevelSelect.value = s.animationLevel;
     if (fontFamilySelect && s.fontFamily !== undefined) fontFamilySelect.value = s.fontFamily;
     if (customFontNameInput) {
-      customFontNameInput.value = s.customFontName || '';
+      if (s.customFontName !== undefined) {
+        customFontNameInput.value = s.customFontName || '';
+      }
       customFontNameInput.style.display = (fontFamilySelect && fontFamilySelect.value === 'custom') ? 'block' : 'none';
     }
     if (fontWeightSlider && s.fontWeight !== undefined) { fontWeightSlider.value = s.fontWeight; updateRangeFill(fontWeightSlider); }
     if (fontWeightVal && s.fontWeight !== undefined) fontWeightVal.textContent = String(s.fontWeight);
     if (letterSpacingSlider && s.letterSpacing !== undefined) { letterSpacingSlider.value = s.letterSpacing; updateRangeFill(letterSpacingSlider); }
     if (letterSpacingVal && s.letterSpacing !== undefined) letterSpacingVal.textContent = `${s.letterSpacing}px`;
+    if (subtitleLineHeightSlider && s.subtitleLineHeight !== undefined) { subtitleLineHeightSlider.value = s.subtitleLineHeight; updateRangeFill(subtitleLineHeightSlider); }
+    if (subtitleLineHeightVal && s.subtitleLineHeight !== undefined) subtitleLineHeightVal.textContent = Number(s.subtitleLineHeight).toFixed(2);
     if (textGradientSelect && s.textGradient !== undefined) textGradientSelect.value = s.textGradient;
     if (speakerColorEnabledCheckbox && s.speakerColorEnabled !== undefined) speakerColorEnabledCheckbox.checked = s.speakerColorEnabled !== false;
     if (s.subtitleAlign !== undefined) setSubtitleAlignUI(s.subtitleAlign);
+    if (s.subtitlePositionAnchor !== undefined) setSubtitleAnchorUI(s.subtitlePositionAnchor);
     if (subtitleMaxWidthSlider && s.subtitleMaxWidth !== undefined) {
       subtitleMaxWidthSlider.value = s.subtitleMaxWidth;
       updateRangeFill(subtitleMaxWidthSlider);
@@ -613,12 +688,15 @@ document.addEventListener('DOMContentLoaded', () => {
     if (subtitleMaxLinesSelect && s.subtitleMaxLines !== undefined) subtitleMaxLinesSelect.value = String(s.subtitleMaxLines);
     if (subtitleRadiusSelect && s.subtitleRadius !== undefined) subtitleRadiusSelect.value = s.subtitleRadius;
     if (subtitleTextureSelect && s.subtitleTexture !== undefined) subtitleTextureSelect.value = s.subtitleTexture;
+    if (cinemaScrimEnabledCheckbox && s.cinemaScrimEnabled !== undefined) cinemaScrimEnabledCheckbox.checked = s.cinemaScrimEnabled === true;
+    if (pendingPulseEnabledCheckbox && s.pendingPulseEnabled !== undefined) pendingPulseEnabledCheckbox.checked = s.pendingPulseEnabled !== false;
     if (minHoldTimeSelect && s.minHoldTime !== undefined) minHoldTimeSelect.value = s.minHoldTime;
     if (translationQualitySelect && s.translationQuality !== undefined) translationQualitySelect.value = s.translationQuality;
     if (subtitleDelayMsSelect && s.subtitleDelayMs !== undefined) subtitleDelayMsSelect.value = String(s.subtitleDelayMs);
-    refreshAllCustomSelects();
     Object.assign(invisibleFx, pickInvisibleFx(s));
-    updateThemePreview(s.subtitleTheme, s.fontColor);
+    updateThemePreview(s.subtitleTheme || (subtitleThemeSelect ? subtitleThemeSelect.value : 'default'), s.fontColor);
+    });
+    if (typeof refreshRateLimitStatusUI === 'function') refreshRateLimitStatusUI();
   }
 
   const glossaryCtl = (typeof popupModules.initGlossary === 'function')
@@ -697,10 +775,13 @@ document.addEventListener('DOMContentLoaded', () => {
           dualRefScale: dualRefScaleSlider ? parseInt(dualRefScaleSlider.value, 10) : 82,
           dualRefColor: dualRefColorSelect ? dualRefColorSelect.value : 'auto',
           subtitleAlign: currentSubtitleAlign,
+          subtitlePositionAnchor: currentSubtitleAnchor,
+          subtitleLineHeight: subtitleLineHeightSlider ? parseFloat(subtitleLineHeightSlider.value) : 1.4,
           subtitleMaxWidth: subtitleMaxWidthSlider ? parseInt(subtitleMaxWidthSlider.value, 10) : 80,
           subtitleMaxLines: subtitleMaxLinesSelect ? subtitleMaxLinesSelect.value : 'auto',
           subtitleRadius: subtitleRadiusSelect ? subtitleRadiusSelect.value : 'theme',
           subtitleTexture: subtitleTextureSelect ? subtitleTextureSelect.value : 'none',
+          cinemaScrimEnabled: cinemaScrimEnabledCheckbox ? cinemaScrimEnabledCheckbox.checked : false,
           minHoldTime: minHoldTimeSelect ? minHoldTimeSelect.value : 'off',
           translationQuality: translationQualitySelect ? translationQualitySelect.value : 'balanced',
           subtitleDelayMs: subtitleDelayMsSelect ? subtitleDelayMsSelect.value : '0',
@@ -708,6 +789,8 @@ document.addEventListener('DOMContentLoaded', () => {
             ? targetLangSelect.value
             : lastStoredTargetLang,
           useNativeTranslation: useNativeTranslationCheckbox ? useNativeTranslationCheckbox.checked : false,
+          voiceSyncExtension: voiceSyncExtensionCheckbox ? voiceSyncExtensionCheckbox.checked : true,
+          voiceSyncYtInstant: voiceSyncYtInstantCheckbox ? voiceSyncYtInstantCheckbox.checked : true,
           fontColor: (fontColorSelect && fontColorSelect.value === 'custom' && customColorPicker)
             ? customColorPicker.value
             : (fontColorSelect ? fontColorSelect.value : '#ffffff'),
@@ -744,10 +827,8 @@ document.addEventListener('DOMContentLoaded', () => {
       })
     : { syncFromStorage: () => {}, renderChannelProfileUI: () => {}, queryActiveYouTubeChannel: () => {}, getChannelProfiles: () => ({}), getDisabledChannels: () => [] };
 
-  function populateCustomPresetsUI() { presetsCtl.populateCustomPresetsUI(); }
   function updatePresetUI(presetKey) { presetsCtl.updatePresetUI(presetKey); }
   function markAsCustomPreset() { presetsCtl.markAsCustomPreset(); }
-  function applyPreset(presetKey) { presetsCtl.applyPreset(presetKey); }
 
   function normalizeUiAccent(accent) {
     return typeof popupCore.normalizeUiAccent === 'function' ? popupCore.normalizeUiAccent(accent) : (accent || 'red');
@@ -790,10 +871,157 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function setSubtitleAnchorUI(anchor) {
+    currentSubtitleAnchor = (anchor === 'above-hud' || anchor === 'top') ? anchor : 'bottom';
+    if (subtitleAnchorGroup && typeof subtitleAnchorGroup.querySelectorAll === 'function') {
+      subtitleAnchorGroup.querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.anchorVal === currentSubtitleAnchor);
+      });
+    }
+  }
+
+  let lastStoredTargetLang = 'id';
+  const firstI18nEl = (typeof document !== 'undefined' && typeof document.querySelector === 'function')
+    ? document.querySelector('[data-i18n]')
+    : null;
+  let lastAppliedPopupUiLang = (firstI18nEl && firstI18nEl.textContent && firstI18nEl.textContent.trim()) ? 'en' : null;
+  let refreshRateLimitStatusUI = null;
+  let currentActiveTab = 'tab-general';
+  let themePreviewDirty = false;
+  let pendingThemePreviewArgs = null;
+  const enhancedTabs = new Set();
+  let featurePreviewCtl = null;
+  let featurePreviewInitialized = false;
+  const tabButtons = document.querySelectorAll('.tab-btn');
+  const tabPanels = document.querySelectorAll('.tab-panel');
+
+  function ensureTabEnhanced(tabId) {
+    if (!tabId || enhancedTabs.has(tabId)) return;
+    enhancedTabs.add(tabId);
+    const panelEl = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+      ? document.getElementById(tabId)
+      : null;
+    initCustomSelects(panelEl || undefined);
+  }
+
+  function ensureFeaturePreviewReady() {
+    if (featurePreviewInitialized) return;
+    featurePreviewInitialized = true;
+    if (typeof popupPreview.initFeaturePreviewStage === 'function') {
+      featurePreviewCtl = popupPreview.initFeaturePreviewStage({
+        tr,
+        ambientGlowEnabledCheckbox,
+        wordGlowEnabledCheckbox,
+        autoEmojiEnabledCheckbox
+      }) || null;
+    }
+  }
+
+  function switchTab(tabId, opts) {
+    const normalizedTab = (tabId === 'tab-display' || !tabId) ? 'tab-general' : tabId;
+    const shouldPersist = !opts || opts.persist !== false;
+    const tabChanged = normalizedTab !== currentActiveTab;
+    if (tabChanged) {
+      if (currentActiveTab === 'tab-features' && featurePreviewCtl && typeof featurePreviewCtl.stopFeaturePreviewTimers === 'function') {
+        featurePreviewCtl.stopFeaturePreviewTimers();
+      }
+      currentActiveTab = normalizedTab;
+      tabButtons.forEach(btn => {
+        if (btn.getAttribute('data-tab') === normalizedTab) {
+          btn.classList.add('active');
+        } else {
+          btn.classList.remove('active');
+        }
+      });
+
+      tabPanels.forEach(panel => {
+        if (panel.id === normalizedTab) {
+          panel.classList.add('active');
+        } else {
+          panel.classList.remove('active');
+        }
+      });
+      if (typeof document !== 'undefined' && document.body) {
+        document.body.scrollTop = 0;
+      }
+    }
+
+    ensureTabEnhanced(normalizedTab);
+    if (normalizedTab === 'tab-features') {
+      ensureFeaturePreviewReady();
+    }
+
+    if (normalizedTab === 'tab-theme' && themePreviewDirty) {
+      themePreviewDirty = false;
+      pendingThemePreviewArgs = null;
+      updateThemePreview();
+    }
+
+    if (tabChanged) {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('itl_last_tab', normalizedTab);
+        }
+      } catch (e) {}
+
+      if (shouldPersist) {
+        try {
+          chrome.storage.local.set({ lastActivePopupTab: normalizedTab });
+        } catch (e) {}
+      }
+    }
+  }
+
+  // Instant zero-flash tab restore synchronously before first paint
+  try {
+    const cachedTab = (typeof localStorage !== 'undefined') ? localStorage.getItem('itl_last_tab') : null;
+    if (cachedTab && cachedTab !== 'tab-general') {
+      switchTab(cachedTab, { persist: false });
+    }
+  } catch (e) {}
+  ensureTabEnhanced(currentActiveTab);
+  if (currentActiveTab === 'tab-features') {
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(ensureFeaturePreviewReady);
+    } else {
+      ensureFeaturePreviewReady();
+    }
+  }
+  let lastPopupUserInputTs = 0;
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    const markPopupInput = () => { lastPopupUserInputTs = Date.now(); };
+    document.addEventListener('pointerdown', markPopupInput, true);
+    document.addEventListener('keydown', markPopupInput, true);
+    document.addEventListener('input', markPopupInput, true);
+    document.addEventListener('change', markPopupInput, true);
+  }
+
+  function setTargetLangSelectValue(selectEl, langValue) {
+    if (!selectEl) return;
+    const desired = (langValue && String(langValue).trim()) ? String(langValue).trim() : 'id';
+    const opts = Array.from(selectEl.options || []);
+    const hasMatch = opts.some((o) => o && o.value === desired);
+    if (!hasMatch && desired !== 'match-yt' && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+      let dynOpt = opts.find((o) => o && o.dataset && o.dataset.dynamicLang === 'true');
+      if (!dynOpt) {
+        dynOpt = document.createElement('option');
+        if (dynOpt.dataset) dynOpt.dataset.dynamicLang = 'true';
+        selectEl.appendChild(dynOpt);
+      }
+      dynOpt.value = desired;
+      dynOpt.textContent = `${desired.toUpperCase()} (YouTube Sync)`;
+    }
+    selectEl.value = desired;
+  }
+
   // Helper: Sync all popup UI controls from a settings object
   function syncPopupControls(items) {
+    runBatchedSelectRefresh(() => {
     const activeUiLang = items.uiLang || 'en';
-    applyUiLanguage(activeUiLang);
+    if (activeUiLang !== lastAppliedPopupUiLang) {
+      lastAppliedPopupUiLang = activeUiLang;
+      applyUiLanguage(activeUiLang);
+    }
     if (uiLangSelect) uiLangSelect.value = activeUiLang;
 
     applyUiAccent(items.uiAccent || 'red');
@@ -818,23 +1046,33 @@ document.addEventListener('DOMContentLoaded', () => {
     if (fontWeightVal) fontWeightVal.textContent = String(items.fontWeight || 600);
     if (letterSpacingSlider) { letterSpacingSlider.value = items.letterSpacing || 0; updateRangeFill(letterSpacingSlider); }
     if (letterSpacingVal) letterSpacingVal.textContent = `${items.letterSpacing || 0}px`;
+    const lh = items.subtitleLineHeight !== undefined ? items.subtitleLineHeight : 1.4;
+    if (subtitleLineHeightSlider) { subtitleLineHeightSlider.value = lh; updateRangeFill(subtitleLineHeightSlider); }
+    if (subtitleLineHeightVal) subtitleLineHeightVal.textContent = Number(lh).toFixed(2);
     if (textGradientSelect) textGradientSelect.value = items.textGradient || 'none';
     if (speakerColorEnabledCheckbox) speakerColorEnabledCheckbox.checked = items.speakerColorEnabled !== false;
     setSubtitleAlignUI(items.subtitleAlign || 'center');
+    setSubtitleAnchorUI(items.subtitlePositionAnchor || 'bottom');
     const maxW = items.subtitleMaxWidth !== undefined ? items.subtitleMaxWidth : 80;
     if (subtitleMaxWidthSlider) { subtitleMaxWidthSlider.value = maxW; updateRangeFill(subtitleMaxWidthSlider); }
     if (subtitleMaxWidthVal) subtitleMaxWidthVal.textContent = `${maxW}%`;
     if (subtitleMaxLinesSelect) subtitleMaxLinesSelect.value = String(items.subtitleMaxLines || 'auto');
     if (subtitleRadiusSelect) subtitleRadiusSelect.value = items.subtitleRadius || 'theme';
     if (subtitleTextureSelect) subtitleTextureSelect.value = items.subtitleTexture || 'none';
+    if (cinemaScrimEnabledCheckbox) cinemaScrimEnabledCheckbox.checked = items.cinemaScrimEnabled === true;
     if (minHoldTimeSelect) minHoldTimeSelect.value = items.minHoldTime || 'off';
     if (translationQualitySelect) translationQualitySelect.value = items.translationQuality || 'balanced';
     if (subtitleDelayMsSelect) subtitleDelayMsSelect.value = String(items.subtitleDelayMs || '0');
+    if (items.targetLang && items.targetLang !== 'match-yt') {
+      lastStoredTargetLang = items.targetLang;
+    }
     const targetLangEl = document.getElementById('target-lang');
     if (targetLangEl) {
-      targetLangEl.value = (items.useNativeTranslation === true)
-        ? 'match-yt'
-        : (items.targetLang || 'id');
+      if (items.useNativeTranslation === true) {
+        targetLangEl.value = 'match-yt';
+      } else {
+        setTargetLangSelectValue(targetLangEl, items.targetLang || 'id');
+      }
     }
     const translateModeEl = document.getElementById('translate-mode');
     if (translateModeEl) translateModeEl.value = items.translateMode || 'default';
@@ -849,14 +1087,17 @@ document.addEventListener('DOMContentLoaded', () => {
     glossaryCtl.syncFromStorage(items);
     channelsCtl.syncFromStorage(items);
     refreshDualOptionsUI();
-    setColorState(items.fontColor, items.textGradient || 'none');
+    setColorState(items.fontColor, items.textGradient || 'none', { skipPreview: true });
 
     const subEnabled = items.isSubtitleOverlayEnabled !== false;
     if (enableSubtitleCheckbox) enableSubtitleCheckbox.checked = subEnabled;
     updatePausedBannerUI(subEnabled);
     if (useNativeTranslationCheckbox) useNativeTranslationCheckbox.checked = items.useNativeTranslation === true;
+    if (voiceSyncExtensionCheckbox) voiceSyncExtensionCheckbox.checked = items.voiceSyncExtension !== false;
+    if (voiceSyncYtInstantCheckbox) voiceSyncYtInstantCheckbox.checked = items.voiceSyncYtInstant !== false;
     if (showHistoryCheckbox) showHistoryCheckbox.checked = items.showHistory === true;
     if (showHoverToolbarCheckbox) showHoverToolbarCheckbox.checked = items.showHoverToolbar !== false;
+    if (pendingPulseEnabledCheckbox) pendingPulseEnabledCheckbox.checked = items.pendingPulseEnabled !== false;
     if (isFreeFloatingCheckbox) isFreeFloatingCheckbox.checked = items.isFreeFloating === true;
     if (ambientGlowEnabledCheckbox) ambientGlowEnabledCheckbox.checked = items.ambientGlowEnabled === true;
     if (wordGlowEnabledCheckbox) wordGlowEnabledCheckbox.checked = items.wordGlowEnabled !== false;
@@ -866,16 +1107,83 @@ document.addEventListener('DOMContentLoaded', () => {
     if (mangaSfxEnabledCheckbox) mangaSfxEnabledCheckbox.checked = items.mangaSfxEnabled === true;
 
     invisibleFx = pickInvisibleFx(items);
-    updateThemePreview(items.subtitleTheme, items.fontColor, items.bgOpacity, items.bgBlur);
+    refreshInvisibleFxUI();
+    if (currentActiveTab === 'tab-theme') {
+      themePreviewDirty = false;
+      pendingThemePreviewArgs = null;
+      updateThemePreview(items.subtitleTheme, items.fontColor, items.bgOpacity, items.bgBlur, { skipInvisibleFx: true });
+    } else {
+      themePreviewDirty = true;
+      pendingThemePreviewArgs = null;
+    }
     updatePresetUI(items.activePreset);
-    refreshAllCustomSelects();
+    });
+    if (typeof refreshRateLimitStatusUI === 'function') refreshRateLimitStatusUI();
   }
 
-  // Load initial settings
-  chrome.storage.local.get(window.ImmerseTL_Common.DEFAULT_SETTINGS, (items) => {
-    presetsCtl.setCustomPresets(items.customPresets || {});
-    syncPopupControls(items);
+  const collapsedCardsCfg = [
+    ['ifxCollapseBtn', 'invisibleFxGroup'],
+    ['typoCollapseBtn', 'typographyGroup'],
+    ['layoutCollapseBtn', 'layoutShapeGroup']
+  ];
+
+  function applyCollapsedCardsState(map) {
+    const state = (map && typeof map === 'object') ? map : {};
+    collapsedCardsCfg.forEach(([, groupId]) => {
+      const grp = document.getElementById(groupId);
+      if (grp && grp.classList) {
+        if (state[groupId]) grp.classList.add('is-collapsed');
+        else grp.classList.remove('is-collapsed');
+      }
+    });
+  }
+
+  // Load initial settings + collapsed cards + last active tab in 1 batched IPC
+  const initialQueryDefaults = Object.assign(
+    {},
+    window.ImmerseTL_Common.DEFAULT_SETTINGS,
+    { collapsedCards: {}, lastActivePopupTab: 'tab-general' }
+  );
+  chrome.storage.local.get(initialQueryDefaults, (items) => {
+    runBatchedSelectRefresh(() => {
+      if (items && items.lastActivePopupTab) {
+        switchTab(items.lastActivePopupTab, { persist: false });
+      }
+      if (items && items.collapsedCards) {
+        applyCollapsedCardsState(items.collapsedCards);
+      }
+      presetsCtl.setCustomPresets((items && items.customPresets) || {});
+      syncPopupControls(items || {});
+    });
   });
+
+  // Live-sync open popup when YouTube tab (2-Way Auto-Translate, Mini Toolbar, Alt+C, History Glossary) updates storage
+  let storageSyncDebounceId = null;
+  let pendingProfileRestoreSync = false;
+  if (chrome.storage && chrome.storage.onChanged && typeof chrome.storage.onChanged.addListener === 'function') {
+    chrome.storage.onChanged.addListener((changes, namespace) => {
+      if (namespace !== 'local' || !changes) return;
+      if (changes.lastGlobalProfile) pendingProfileRestoreSync = true;
+      if (!pendingProfileRestoreSync && (Date.now() - lastPopupUserInputTs) < 600) return;
+      const changedKeys = Object.keys(changes).filter((k) => k !== 'collapsedCards' && k !== 'lastActivePopupTab');
+      if (changedKeys.length === 0) return;
+      if (storageSyncDebounceId) clearTimeout(storageSyncDebounceId);
+      storageSyncDebounceId = setTimeout(() => {
+        storageSyncDebounceId = null;
+        const allowRestore = pendingProfileRestoreSync;
+        pendingProfileRestoreSync = false;
+        if (!allowRestore && (Date.now() - lastPopupUserInputTs) < 600) return;
+        const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+        if (activeEl && (activeEl.tagName === 'TEXTAREA' || (activeEl.tagName === 'INPUT' && (activeEl.type === 'text' || activeEl.type === 'search' || activeEl.type === 'number')))) {
+          return;
+        }
+        chrome.storage.local.get(window.ImmerseTL_Common.DEFAULT_SETTINGS, (items) => {
+          presetsCtl.setCustomPresets(items.customPresets || {});
+          syncPopupControls(items);
+        });
+      }, 80);
+    });
+  }
 
   if (emotionDetectionCheckbox) {
     emotionDetectionCheckbox.addEventListener('change', (e) => {
@@ -899,7 +1207,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const modalInput = document.getElementById('modalInput');
   const modalBtnCancel = document.getElementById('modalBtnCancel');
   const modalBtnConfirm = document.getElementById('modalBtnConfirm');
-  let lastStoredTargetLang = 'id';
   let activeModalCleanup = null;
   
   function showCustomModal(options, callback) {
@@ -923,7 +1230,9 @@ document.addEventListener('DOMContentLoaded', () => {
     
     modalOverlay.classList.add('show');
     if (options.type === 'prompt') {
-      modalInput.focus();
+      if (modalInput && typeof modalInput.focus === 'function') modalInput.focus();
+    } else if (modalBtnConfirm && typeof modalBtnConfirm.focus === 'function') {
+      modalBtnConfirm.focus();
     }
     
     // Cleanup listeners
@@ -959,6 +1268,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const onKeyDown = (e) => {
       if (e.key === 'Enter') {
+        if (typeof document !== 'undefined' && document.activeElement === modalBtnCancel) return;
         e.preventDefault();
         onConfirm();
       } else if (e.key === 'Escape') {
@@ -1008,9 +1318,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const val = Number(e.target.value);
       input.value = val;
       updateRangeFill(slider);
-      markAsCustomPreset();
+      if (storageKey !== 'fontSize') markAsCustomPreset();
       if (storageKey === 'bgOpacity' || storageKey === 'bgBlur') {
-        updateThemePreview(subtitleThemeSelect ? subtitleThemeSelect.value : 'default');
+        updateThemePreview();
       }
       commitNumeric(storageKey, val);
     });
@@ -1024,9 +1334,9 @@ document.addEventListener('DOMContentLoaded', () => {
       
       slider.value = val;
       updateRangeFill(slider);
-      markAsCustomPreset();
+      if (storageKey !== 'fontSize') markAsCustomPreset();
       if (storageKey === 'bgOpacity' || storageKey === 'bgBlur') {
-        updateThemePreview(subtitleThemeSelect ? subtitleThemeSelect.value : 'default');
+        updateThemePreview();
       }
       commitNumeric(storageKey, val);
     };
@@ -1039,9 +1349,9 @@ document.addEventListener('DOMContentLoaded', () => {
       input.value = val;
       slider.value = val;
       updateRangeFill(slider);
-      markAsCustomPreset();
+      if (storageKey !== 'fontSize') markAsCustomPreset();
       if (storageKey === 'bgOpacity' || storageKey === 'bgBlur') {
-        updateThemePreview(subtitleThemeSelect ? subtitleThemeSelect.value : 'default');
+        updateThemePreview();
       }
       commitNumeric(storageKey, val);
     });
@@ -1066,13 +1376,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (fontColorSelect) {
     fontColorSelect.addEventListener('change', (e) => {
       let color = e.target.value;
-      if (color && color.startsWith('gradient:')) {
-        const gradKey = color.slice('gradient:'.length);
-        setColorState(null, gradKey);
-        markAsCustomPreset();
-        chrome.storage.local.set({ textGradient: gradKey });
-        notifyActiveTab({ textGradient: gradKey });
-      } else if (color === 'custom') {
+      if (color === 'custom') {
         if (customColorPicker) {
           customColorPicker.click();
           color = customColorPicker.value;
@@ -1122,6 +1426,7 @@ document.addEventListener('DOMContentLoaded', () => {
         translateModeSelect.value = 'default';
         payload.translateMode = 'default';
         refreshDualOptionsUI();
+        updateThemePreview();
       }
       if (targetLangSelect) {
         if (checked) {
@@ -1131,13 +1436,29 @@ document.addEventListener('DOMContentLoaded', () => {
           chrome.storage.local.get({ targetLang: 'id' }, (res) => {
             const resolved = (res && res.targetLang && res.targetLang !== 'match-yt') ? res.targetLang : 'id';
             lastStoredTargetLang = resolved;
-            targetLangSelect.value = resolved;
-    refreshAllCustomSelects();
+            setTargetLangSelectValue(targetLangSelect, resolved);
+            refreshAllCustomSelects();
           });
         }
       }
       chrome.storage.local.set(payload);
       notifyActiveTab(payload);
+    });
+  }
+
+  if (voiceSyncExtensionCheckbox) {
+    voiceSyncExtensionCheckbox.addEventListener('change', (e) => {
+      const checked = e.target.checked;
+      chrome.storage.local.set({ voiceSyncExtension: checked });
+      notifyActiveTab({ voiceSyncExtension: checked });
+    });
+  }
+
+  if (voiceSyncYtInstantCheckbox) {
+    voiceSyncYtInstantCheckbox.addEventListener('change', (e) => {
+      const checked = e.target.checked;
+      chrome.storage.local.set({ voiceSyncYtInstant: checked });
+      notifyActiveTab({ voiceSyncYtInstant: checked });
     });
   }
 
@@ -1163,6 +1484,14 @@ document.addEventListener('DOMContentLoaded', () => {
       const checked = e.target.checked;
       chrome.storage.local.set({ showHoverToolbar: checked });
       notifyActiveTab({ showHoverToolbar: checked });
+    });
+  }
+
+  if (pendingPulseEnabledCheckbox) {
+    pendingPulseEnabledCheckbox.addEventListener('change', (e) => {
+      const checked = e.target.checked;
+      chrome.storage.local.set({ pendingPulseEnabled: checked });
+      notifyActiveTab({ pendingPulseEnabled: checked });
     });
   }
 
@@ -1210,7 +1539,14 @@ document.addEventListener('DOMContentLoaded', () => {
   if (uiLangSelect) {
     uiLangSelect.addEventListener('change', (e) => {
       const nextUiLang = e.target.value;
+      lastAppliedPopupUiLang = nextUiLang;
       applyUiLanguage(nextUiLang);
+      if (channelsCtl && typeof channelsCtl.renderChannelProfileUI === 'function') {
+        channelsCtl.renderChannelProfileUI();
+      }
+      if (glossaryDrawer && glossaryDrawer.classList && glossaryDrawer.classList.contains('open') && glossaryCtl && typeof glossaryCtl.renderGlossaryDrawer === 'function') {
+        glossaryCtl.renderGlossaryDrawer();
+      }
       chrome.storage.local.set({ uiLang: nextUiLang });
       notifyActiveTab({ uiLang: nextUiLang });
     });
@@ -1240,11 +1576,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (useNativeTranslationCheckbox) useNativeTranslationCheckbox.checked = true;
         if (translateModeSelect) translateModeSelect.value = 'default';
         refreshDualOptionsUI();
-    refreshAllCustomSelects();
+        updateThemePreview();
+        refreshAllCustomSelects();
         chrome.storage.local.set(payload);
         notifyActiveTab(payload);
       } else {
         // Selecting a target translation language automatically ensures Bypass Google is OFF
+        lastStoredTargetLang = val;
         const payload = { targetLang: val, useNativeTranslation: false };
         if (useNativeTranslationCheckbox) useNativeTranslationCheckbox.checked = false;
         chrome.storage.local.set(payload);
@@ -1257,6 +1595,7 @@ document.addEventListener('DOMContentLoaded', () => {
     translateModeSelect.addEventListener('change', (e) => {
       const mode = e.target.value;
       const payload = { translateMode: mode };
+      markAsCustomPreset();
       // Selecting Dual (Romaji + Translation) automatically disables Bypass Google in 1 click
       // and restores Target Language from 'match-yt' back to the stored real language.
       if (mode === 'dual') {
@@ -1265,12 +1604,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (targetLangSelect && targetLangSelect.value === 'match-yt') {
           chrome.storage.local.get({ targetLang: 'id' }, (res) => {
             const realLang = (res && res.targetLang && res.targetLang !== 'match-yt') ? res.targetLang : 'id';
-            targetLangSelect.value = realLang;
+            setTargetLangSelectValue(targetLangSelect, realLang);
             lastStoredTargetLang = realLang;
             payload.targetLang = realLang;
             refreshDualOptionsUI();
             updateThemePreview();
-    refreshAllCustomSelects();
+            refreshAllCustomSelects();
+            if (typeof refreshRateLimitStatusUI === 'function') refreshRateLimitStatusUI();
             chrome.storage.local.set(payload);
             notifyActiveTab(payload);
           });
@@ -1279,6 +1619,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
       refreshDualOptionsUI();
       updateThemePreview();
+      if (typeof refreshRateLimitStatusUI === 'function') refreshRateLimitStatusUI();
       chrome.storage.local.set(payload);
       notifyActiveTab(payload);
     });
@@ -1345,6 +1686,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (lvl !== 'typewriter' && typewriterEffectCheckbox) {
         typewriterEffectCheckbox.checked = false;
       }
+      markAsCustomPreset();
       chrome.storage.local.set(payload);
       notifyActiveTab(payload);
     });
@@ -1355,6 +1697,7 @@ document.addEventListener('DOMContentLoaded', () => {
     fontFamilySelect.addEventListener('change', (e) => {
       const val = e.target.value;
       if (customFontNameInput) customFontNameInput.style.display = (val === 'custom') ? 'block' : 'none';
+      updateThemePreview();
       markAsCustomPreset();
       chrome.storage.local.set({ fontFamily: val });
       notifyActiveTab({ fontFamily: val });
@@ -1366,6 +1709,8 @@ document.addEventListener('DOMContentLoaded', () => {
         ? commonApi.sanitizeCustomFontName(e.target.value)
         : e.target.value.trim();
       e.target.value = clean;
+      updateThemePreview();
+      markAsCustomPreset();
       chrome.storage.local.set({ customFontName: clean });
       notifyActiveTab({ customFontName: clean });
     });
@@ -1375,6 +1720,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const val = Number(e.target.value);
       updateRangeFill(fontWeightSlider);
       if (fontWeightVal) fontWeightVal.textContent = String(val);
+      updateThemePreview();
+      markAsCustomPreset();
       chrome.storage.local.set({ fontWeight: val });
       notifyActiveTab({ fontWeight: val });
     });
@@ -1384,8 +1731,21 @@ document.addEventListener('DOMContentLoaded', () => {
       const val = Number(e.target.value);
       updateRangeFill(letterSpacingSlider);
       if (letterSpacingVal) letterSpacingVal.textContent = `${val}px`;
+      updateThemePreview();
+      markAsCustomPreset();
       chrome.storage.local.set({ letterSpacing: val });
       notifyActiveTab({ letterSpacing: val });
+    });
+  }
+  if (subtitleLineHeightSlider) {
+    subtitleLineHeightSlider.addEventListener('input', (e) => {
+      const val = Math.round(Number(e.target.value) * 20) / 20;
+      updateRangeFill(subtitleLineHeightSlider);
+      if (subtitleLineHeightVal) subtitleLineHeightVal.textContent = val.toFixed(2);
+      updateThemePreview(subtitleThemeSelect ? subtitleThemeSelect.value : 'default');
+      markAsCustomPreset();
+      chrome.storage.local.set({ subtitleLineHeight: val });
+      notifyActiveTab({ subtitleLineHeight: val });
     });
   }
   if (colorModeSwitch) {
@@ -1421,6 +1781,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (speakerColorEnabledCheckbox) {
     speakerColorEnabledCheckbox.addEventListener('change', (e) => {
       const checked = e.target.checked;
+      markAsCustomPreset();
       chrome.storage.local.set({ speakerColorEnabled: checked });
       notifyActiveTab({ speakerColorEnabled: checked });
     });
@@ -1475,6 +1836,30 @@ document.addEventListener('DOMContentLoaded', () => {
       notifyActiveTab({ subtitleTexture: val });
     });
   }
+  if (subtitleAnchorGroup) {
+    subtitleAnchorGroup.addEventListener('click', (e) => {
+      const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.seg-btn[data-anchor-val]') : null;
+      if (!btn) return;
+      setSubtitleAnchorUI(btn.dataset.anchorVal);
+      markAsCustomPreset();
+      const patch = {
+        subtitlePositionAnchor: currentSubtitleAnchor,
+        dragY: 0,
+        fullscreenDragY: 0,
+        shortsDragY: 0
+      };
+      chrome.storage.local.set(patch);
+      notifyActiveTab(patch);
+    });
+  }
+  if (cinemaScrimEnabledCheckbox) {
+    cinemaScrimEnabledCheckbox.addEventListener('change', (e) => {
+      const checked = e.target.checked;
+      markAsCustomPreset();
+      chrome.storage.local.set({ cinemaScrimEnabled: checked });
+      notifyActiveTab({ cinemaScrimEnabled: checked });
+    });
+  }
   if (minHoldTimeSelect) {
     minHoldTimeSelect.addEventListener('change', (e) => {
       const val = e.target.value;
@@ -1497,28 +1882,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  const collapsedCardsCfg = [
-    ['ifxCollapseBtn', 'invisibleFxGroup'],
-    ['typoCollapseBtn', 'typographyGroup'],
-    ['layoutCollapseBtn', 'layoutShapeGroup']
-  ];
-
-  function applyCollapsedCardsState(map) {
-    const state = (map && typeof map === 'object') ? map : {};
-    collapsedCardsCfg.forEach(([, groupId]) => {
-      const grp = document.getElementById(groupId);
-      if (grp && grp.classList) {
-        if (state[groupId]) grp.classList.add('is-collapsed');
-        else grp.classList.remove('is-collapsed');
-      }
-    });
-  }
-
-  try {
-    chrome.storage.local.get({ collapsedCards: {} }, (res) => {
-      if (res && res.collapsedCards) applyCollapsedCardsState(res.collapsedCards);
-    });
-  } catch (e) {}
+  // collapsedCardsCfg & applyCollapsedCardsState are declared above initial storage hydration
 
   collapsedCardsCfg.forEach(([btnId, groupId]) => {
     const btn = document.getElementById(btnId);
@@ -1555,7 +1919,7 @@ document.addEventListener('DOMContentLoaded', () => {
         chrome.storage.local.get(null, (data) => {
           const d = data || {};
           const activePacks = [
-            d.wuwaGlossaryEnabled !== false ? 'wuwa' : null,
+            d.wuwaGlossaryEnabled === true ? 'wuwa' : null,
             d.genshinGlossaryEnabled === true ? 'genshin' : null,
             d.hsrGlossaryEnabled === true ? 'hsr' : null,
             d.zzzGlossaryEnabled === true ? 'zzz' : null,
@@ -1565,8 +1929,8 @@ document.addEventListener('DOMContentLoaded', () => {
             `ImmerseTL v${version}`,
             `TargetLang: ${d.targetLang || 'auto'} | UILang: ${d.uiLang || 'en'} | NativeYT: ${!!d.useNativeTranslation}`,
             `Mode: ${d.translateMode || 'default'} | Quality: ${d.translationQuality || 'balanced'} | MaxLines: ${d.subtitleMaxLines || 'auto'} | MinHold: ${d.minHoldTime || 'off'} | Delay: ${d.subtitleDelayMs || '0'}ms`,
-            `Theme: ${d.subtitleTheme || 'default'} | Font: ${d.fontFamily || 'default'} | Anim: ${d.animationLevel || 'full'}`,
-            `Features: enabled=${d.isSubtitleOverlayEnabled !== false}, glow=${!!d.wordGlowEnabled}, emotion=${!!d.emotionDetection}, glossary=${d.glossaryEnabled !== false} (custom=${Array.isArray(d.customGlossary) ? d.customGlossary.length : 0}, autoDetect=${d.autoDetectGlossaryPack !== false}, packs=[${activePacks.join(',')}])`,
+            `Theme: ${d.subtitleTheme || 'default'} | Font: ${d.fontFamily || 'default'} | Anim: ${d.animationLevel || 'full'} | Anchor: ${d.subtitlePositionAnchor || 'bottom'} | LineHeight: ${d.subtitleLineHeight || 1.4} | Scrim: ${!!d.cinemaScrimEnabled} | Pulse: ${d.pendingPulseEnabled !== false}`,
+            `Features: enabled=${d.isSubtitleOverlayEnabled !== false}, glow=${!!d.wordGlowEnabled}, emotion=${!!d.emotionDetection}, voiceSync=ext:${d.voiceSyncExtension !== false},yt:${d.voiceSyncYtInstant !== false}, glossary=${d.glossaryEnabled !== false} (custom=${Array.isArray(d.customGlossary) ? d.customGlossary.length : 0}, autoDetect=${d.autoDetectGlossaryPack !== false}, packs=[${activePacks.join(',')}])`,
             `Tab: ${tabUrl || 'N/A'}`,
             `UA: ${navigator.userAgent}`
           ];
@@ -1580,23 +1944,10 @@ document.addEventListener('DOMContentLoaded', () => {
               }, 2000);
             }
           };
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(onCopied).catch(() => {
-              const ta = document.createElement('textarea');
-              ta.value = text;
-              document.body.appendChild(ta);
-              ta.select();
-              try { document.execCommand('copy'); onCopied(); } catch (e) {}
-              document.body.removeChild(ta);
-            });
-          } else {
-            const ta = document.createElement('textarea');
-            ta.value = text;
-            document.body.appendChild(ta);
-            ta.select();
-            try { document.execCommand('copy'); onCopied(); } catch (e) {}
-            document.body.removeChild(ta);
-          }
+          const copyPromise = typeof popupCore.copyTextToClipboard === 'function'
+            ? popupCore.copyTextToClipboard(text)
+            : Promise.resolve(false);
+          copyPromise.then((ok) => { if (ok) onCopied(); });
         });
       };
       try {
@@ -1613,8 +1964,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (resetPosBtn) {
     resetPosBtn.addEventListener('click', () => {
-      chrome.storage.local.set({ dragX: 0, dragY: 0, fullscreenDragX: 0, fullscreenDragY: 0, shortsDragX: 0, shortsDragY: 0, historyDragX: 0, historyDragY: 0 }, () => {
-        notifyActiveTab({ resetPos: true });
+      setSubtitleAnchorUI('bottom');
+      chrome.storage.local.set({ subtitlePositionAnchor: 'bottom', dragX: 0, dragY: 0, fullscreenDragX: 0, fullscreenDragY: 0, shortsDragX: 0, shortsDragY: 0, historyDragX: 0, historyDragY: 0 }, () => {
+        notifyActiveTab({ subtitlePositionAnchor: 'bottom', resetPos: true });
         const labelEl = resetPosBtn.querySelector('[data-i18n="btnResetPos"]');
         if (labelEl) {
           labelEl.textContent = tr('btnResetPosDone') || 'Position Reset!';
@@ -1688,31 +2040,6 @@ document.addEventListener('DOMContentLoaded', () => {
   })();
 
   // --- TAB NAVIGATION SYSTEM ---
-  const tabButtons = document.querySelectorAll('.tab-btn');
-  const tabPanels = document.querySelectorAll('.tab-panel');
-
-  function switchTab(tabId) {
-    tabButtons.forEach(btn => {
-      if (btn.getAttribute('data-tab') === tabId) {
-        btn.classList.add('active');
-      } else {
-        btn.classList.remove('active');
-      }
-    });
-
-    tabPanels.forEach(panel => {
-      if (panel.id === tabId) {
-        panel.classList.add('active');
-      } else {
-        panel.classList.remove('active');
-      }
-    });
-
-    try {
-      chrome.storage.local.set({ lastActivePopupTab: tabId });
-    } catch(e) {}
-  }
-
   tabButtons.forEach(btn => {
     btn.addEventListener('click', () => {
       const targetTab = btn.getAttribute('data-tab');
@@ -1720,24 +2047,272 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // --- LIVE INTERACTIVE FEATURE PREVIEW STAGE (delegated to popup-preview.js) ---
-  if (typeof popupPreview.initFeaturePreviewStage === 'function') {
-    popupPreview.initFeaturePreviewStage({
-      tr,
-      ambientGlowEnabledCheckbox,
-      wordGlowEnabledCheckbox,
-      autoEmojiEnabledCheckbox
-    });
-  }
+  // --- LIVE RATE-LIMIT STATUS INDICATOR NEAR YT INSTANT CONTROLS (zero idle CPU / zero SW wakeup) ---
+  (function initRateLimitStatusWidgets() {
+    const mainStrip = document.getElementById('rateLimitStatusMain');
+    const nativeStrip = document.getElementById('rateLimitStatusNative');
+    const strips = [mainStrip, nativeStrip].filter(Boolean);
+    if (strips.length === 0) return;
 
-  // Restore last active tab if remembered
-  try {
-    chrome.storage.local.get({ lastActivePopupTab: 'tab-general' }, (res) => {
-      if (res && res.lastActivePopupTab) {
-        // Fallback for old 'tab-display'
-        if (res.lastActivePopupTab === 'tab-display') res.lastActivePopupTab = 'tab-general';
-        switchTab(res.lastActivePopupTab);
+    const COOLDOWN_KEY = 'itlMirrorCooldowns';
+    const YT_LIMIT_KEY = 'itlYtInstantLimit';
+    const MIRROR_IDS = ['googleapis-gtx', 'clients5-dict', 'google-gtx'];
+
+    let latestStatus = {
+      ytInstant: { limited: false, status: 0, cooldownUntil: 0, estimated: false },
+      extension: { limited: false, degraded: false, coolingMirrors: 0, totalMirrors: MIRROR_IDS.length, cooldownUntil: 0 }
+    };
+    let tickTimerId = null;
+
+    function stopTick() {
+      if (tickTimerId) {
+        clearInterval(tickTimerId);
+        tickTimerId = null;
+      }
+    }
+
+    function ensureTickIfNeeded() {
+      const now = Date.now();
+      const ytActive = Boolean(latestStatus.ytInstant && latestStatus.ytInstant.limited && latestStatus.ytInstant.cooldownUntil > now);
+      const extActive = Boolean(latestStatus.extension && latestStatus.extension.limited && latestStatus.extension.cooldownUntil > now);
+      if (ytActive || extActive) {
+        if (!tickTimerId) {
+          tickTimerId = setInterval(() => {
+            const tNow = Date.now();
+            const ytStill = Boolean(latestStatus.ytInstant && latestStatus.ytInstant.limited && latestStatus.ytInstant.cooldownUntil > tNow);
+            const extStill = Boolean(latestStatus.extension && latestStatus.extension.limited && latestStatus.extension.cooldownUntil > tNow);
+            if (!ytStill && !extStill) {
+              stopTick();
+              loadStatusFromSession();
+              return;
+            }
+            renderAllStrips();
+          }, 1000);
+        }
+      } else {
+        stopTick();
+      }
+    }
+
+    function computeStatusFromSession(data) {
+      const now = Date.now();
+      const mirrorMap = (data && data[COOLDOWN_KEY] && typeof data[COOLDOWN_KEY] === 'object') ? data[COOLDOWN_KEY] : {};
+      const activeUntils = [];
+      for (let i = 0; i < MIRROR_IDS.length; i++) {
+        const u = Number(mirrorMap[MIRROR_IDS[i]] || 0);
+        if (u > now) activeUntils.push(u);
+      }
+      const extLimited = activeUntils.length >= MIRROR_IDS.length;
+      const extCooldownUntil = activeUntils.length > 0 ? Math.min.apply(null, activeUntils) : 0;
+
+      const ytRaw = (data && data[YT_LIMIT_KEY] && typeof data[YT_LIMIT_KEY] === 'object') ? data[YT_LIMIT_KEY] : null;
+      const ytActive = Boolean(ytRaw && ytRaw.limited === true && Number(ytRaw.cooldownUntil) > now);
+
+      return {
+        ytInstant: {
+          limited: ytActive,
+          status: ytActive ? (Number(ytRaw.status) || 429) : 0,
+          cooldownUntil: ytActive ? Number(ytRaw.cooldownUntil) : 0,
+          estimated: ytActive ? (ytRaw.estimated !== false) : false
+        },
+        extension: {
+          limited: extLimited,
+          degraded: !extLimited && activeUntils.length > 0,
+          coolingMirrors: activeUntils.length,
+          totalMirrors: MIRROR_IDS.length,
+          cooldownUntil: extLimited ? extCooldownUntil : 0
+        }
+      };
+    }
+
+    function formatCountdown(untilTs, estimated) {
+      const rem = Math.max(0, untilTs - Date.now());
+      const totalSec = Math.ceil(rem / 1000);
+      if (totalSec <= 0) return '';
+      const mins = Math.floor(totalSec / 60);
+      const secs = totalSec % 60;
+      const body = mins > 0 ? `${mins}m ${String(secs).padStart(2, '0')}s` : `${secs}s`;
+      return estimated ? `~${body}` : body;
+    }
+
+    function switchToMode(useNative) {
+      const payload = { useNativeTranslation: Boolean(useNative) };
+      if (useNative) {
+        if (useNativeTranslationCheckbox) useNativeTranslationCheckbox.checked = true;
+        if (translateModeSelect && translateModeSelect.value === 'dual') {
+          translateModeSelect.value = 'default';
+          payload.translateMode = 'default';
+          refreshDualOptionsUI();
+          updateThemePreview();
+        }
+        if (targetLangSelect) {
+          targetLangSelect.value = 'match-yt';
+          refreshAllCustomSelects();
+        }
+      } else {
+        if (useNativeTranslationCheckbox) useNativeTranslationCheckbox.checked = false;
+        const resolved = (lastStoredTargetLang && lastStoredTargetLang !== 'match-yt') ? lastStoredTargetLang : 'id';
+        payload.targetLang = resolved;
+        if (targetLangSelect) {
+          setTargetLangSelectValue(targetLangSelect, resolved);
+          refreshAllCustomSelects();
+        }
+      }
+      chrome.storage.local.set(payload);
+      notifyActiveTab(payload);
+      renderAllStrips();
+    }
+
+    const stripRefs = new Map();
+    strips.forEach((el) => {
+      stripRefs.set(el, {
+        labelEl: el.querySelector('.rl-status-label'),
+        actionBtn: el.querySelector('.rl-status-action'),
+        subEl: el.querySelector('.rl-status-sub')
+      });
+    });
+
+    function applyStripState(el, isNativeCard) {
+      if (!el) return;
+      const refs = stripRefs.get(el);
+      const labelEl = refs ? refs.labelEl : el.querySelector('.rl-status-label');
+      const actionBtn = refs ? refs.actionBtn : el.querySelector('.rl-status-action');
+      const subEl = refs ? refs.subEl : el.querySelector('.rl-status-sub');
+      if (!labelEl || !actionBtn || !subEl) return;
+
+      const now = Date.now();
+      const yt = latestStatus && latestStatus.ytInstant ? latestStatus.ytInstant : {};
+      const ext = latestStatus && latestStatus.extension ? latestStatus.extension : {};
+      const ytActive = Boolean(yt.limited && yt.cooldownUntil > now);
+      const extActive = Boolean(ext.limited && ext.cooldownUntil > now);
+      const extDegraded = Boolean(!extActive && ext.degraded);
+      const isNativeActive = Boolean(useNativeTranslationCheckbox && useNativeTranslationCheckbox.checked);
+
+      let stateClass = 'is-ready';
+      let labelText = (isNativeCard || isNativeActive)
+        ? (tr('rlStatusReady') || 'YT Instant: Ready')
+        : (tr('rlStatusExtReady') || 'Translate Engine: Ready');
+      let subText = '';
+      let actionText = '';
+      let actionType = '';
+
+      if (ytActive && (isNativeCard || isNativeActive || !extActive)) {
+        stateClass = 'is-yt-limited';
+        const rem = formatCountdown(yt.cooldownUntil, yt.estimated !== false);
+        const codeTag = (yt.status && yt.status >= 400) ? ` (${yt.status})` : '';
+        labelText = `${tr('rlStatusYtLimited') || 'YT Instant limited'}${codeTag}${rem ? ' · ' + rem : ''}`;
+        subText = tr('rlStatusYtHint') || 'YouTube timedtext quota hit — est. cooldown, auto-clears on recovery';
+        if (isNativeActive) {
+          actionText = tr('rateLimitSwitchExtBtn') || 'Switch to Extension';
+          actionType = 'switch-extension';
+        }
+      } else if (extActive && !isNativeCard && !isNativeActive) {
+        stateClass = 'is-ext-limited';
+        const rem = formatCountdown(ext.cooldownUntil, false);
+        labelText = `${tr('rlStatusExtLimited') || 'Extension Translate limited'}${rem ? ' · ' + rem : ''}`;
+        subText = tr('rlStatusExtHint') || 'Google Translate cooldown — switch to YT Instant to keep watching';
+        if (!isNativeActive) {
+          actionText = tr('rateLimitSwitchBtn') || 'Switch to YT Instant';
+          actionType = 'switch-yt-instant';
+        }
+      } else if (extDegraded && !isNativeCard && !isNativeActive) {
+        stateClass = 'is-degraded';
+        const baseDegraded = tr('rlStatusExtDegraded') || 'Mirror cooling down (backup active)';
+        labelText = (ext.coolingMirrors > 1 && ext.totalMirrors > 0)
+          ? `${baseDegraded} (${ext.coolingMirrors}/${ext.totalMirrors})`
+          : baseDegraded;
+      }
+
+      const sig = `${stateClass}|${labelText}|${subText}|${actionType}|${actionText}`;
+      if (el.dataset && el.dataset.rlSig === sig) return;
+      if (el.dataset) el.dataset.rlSig = sig;
+
+      el.className = `rl-status-strip ${stateClass}`;
+      labelEl.textContent = labelText;
+      if (subText) {
+        subEl.textContent = subText;
+        subEl.style.display = 'block';
+      } else {
+        subEl.style.display = 'none';
+      }
+      if (actionType) {
+        actionBtn.textContent = actionText;
+        actionBtn.dataset.rlAction = actionType;
+        actionBtn.style.display = 'inline-flex';
+      } else {
+        actionBtn.style.display = 'none';
+        actionBtn.dataset.rlAction = '';
+      }
+    }
+
+    function renderAllStrips() {
+      applyStripState(mainStrip, false);
+      applyStripState(nativeStrip, true);
+      ensureTickIfNeeded();
+    }
+
+    function loadStatusFromSession() {
+      try {
+        if (chrome.storage && chrome.storage.session && typeof chrome.storage.session.get === 'function') {
+          chrome.storage.session.get([COOLDOWN_KEY, YT_LIMIT_KEY], (data) => {
+            if (chrome.runtime && chrome.runtime.lastError) {
+              renderAllStrips();
+              return;
+            }
+            latestStatus = computeStatusFromSession(data);
+            renderAllStrips();
+          });
+          return;
+        }
+      } catch (e) {}
+      renderAllStrips();
+    }
+
+    strips.forEach((el) => {
+      const btn = el.querySelector('.rl-status-action');
+      if (btn) {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const act = btn.dataset.rlAction;
+          if (act === 'switch-extension') switchToMode(false);
+          else if (act === 'switch-yt-instant') switchToMode(true);
+        });
       }
     });
-  } catch (e) {}
+
+    if (useNativeTranslationCheckbox) {
+      useNativeTranslationCheckbox.addEventListener('change', renderAllStrips);
+    }
+    if (targetLangSelect) {
+      targetLangSelect.addEventListener('change', renderAllStrips);
+    }
+    if (uiLangSelect) {
+      uiLangSelect.addEventListener('change', renderAllStrips);
+    }
+    if (chrome.storage && chrome.storage.onChanged && typeof chrome.storage.onChanged.addListener === 'function') {
+      chrome.storage.onChanged.addListener((changes, namespace) => {
+        if (namespace === 'session' && changes && (changes[COOLDOWN_KEY] || changes[YT_LIMIT_KEY])) {
+          loadStatusFromSession();
+        }
+      });
+    }
+
+    refreshRateLimitStatusUI = renderAllStrips;
+    loadStatusFromSession();
+    window.addEventListener('unload', stopTick);
+  })();
+
+  // Release boot animation guard after initial paint settles
+  if (typeof document !== 'undefined' && document.body && document.body.classList) {
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          document.body.classList.remove('itl-booting');
+        });
+      });
+    } else {
+      document.body.classList.remove('itl-booting');
+    }
+  }
 });

@@ -15,7 +15,7 @@ test('Popup UI Structure & Stage 1 Improvements', async (t) => {
   });
 
   await t.test('CASE 2: Features tab groups all 9 compact toggles into 3 sub-categories with floating info tooltips', () => {
-    const featuresMatch = popupHtml.match(/<div id="tab-features"[\s\S]*?<!-- TAB 3: TOOLS/);
+    const featuresMatch = popupHtml.match(/<div id="tab-features"[\s\S]*?<!-- TAB [34]: TOOLS/);
     assert.ok(featuresMatch, 'tab-features section should exist');
     const sectionTitles = featuresMatch[0].match(/class="feature-section-title"/g) || [];
     assert.strictEqual(sectionTitles.length, 3, 'tab-features should have 3 feature-section-title headers');
@@ -24,8 +24,8 @@ test('Popup UI Structure & Stage 1 Improvements', async (t) => {
 
     const badges = featuresMatch[0].match(/class="info-badge"/g) || [];
     const tooltips = featuresMatch[0].match(/class="info-tooltip\b[^"]*"/g) || [];
-    assert.strictEqual(badges.length, 10, 'All 10 feature toggles should have an info-badge (i) trigger');
-    assert.strictEqual(tooltips.length, 10, 'All 10 feature toggles should have a floating info-tooltip');
+    assert.strictEqual(badges.length, 13, 'All 13 feature toggles should have an info-badge (i) trigger');
+    assert.strictEqual(tooltips.length, 13, 'All 13 feature toggles should have a floating info-tooltip');
   });
 
   await t.test('CASE 2B: Bottom controls use .tooltip-up to prevent viewport clipping and CSS hides tooltips until hover/focus', () => {
@@ -143,12 +143,18 @@ test('Popup UI Structure & Stage 1 Improvements', async (t) => {
     // Trigger DOMContentLoaded
     (docListeners['DOMContentLoaded'] || []).forEach(fn => fn());
 
-    // 1. Verify bgOpacity slider updates themePreview live
+    // 1. Verify bgOpacity slider updates themePreview live on default theme (non-default themes use theme CSS)
+    const themeSelect = elements.get('subtitleTheme');
+    const themePreview = elements.get('themePreview');
     const bgOpacitySlider = elements.get('bgOpacity');
+    themeSelect.value = 'default';
+    themeSelect.dispatchEvent('change', { target: themeSelect });
     bgOpacitySlider.value = '25';
     bgOpacitySlider.dispatchEvent('input', { target: bgOpacitySlider });
-    const themePreview = elements.get('themePreview');
-    assert.ok(themePreview.style.background.includes('0.25'), 'themePreview background should reflect live bgOpacity');
+    assert.ok(themePreview.style.background.includes('0.25'), 'themePreview background should reflect live bgOpacity on default theme');
+    themeSelect.value = 'sakura';
+    themeSelect.dispatchEvent('change', { target: themeSelect });
+    assert.strictEqual(themePreview.style.background, '', 'non-default theme preview should not apply inline bgOpacity background');
 
     // 2. Verify resetAllBtn opens modal and resets settings while keeping customPresets
     const resetAllBtn = elements.get('resetAllBtn');

@@ -260,13 +260,17 @@ const DEFAULT_SETTINGS = Object.freeze({
   customFontName: '',
   fontWeight: 600,
   letterSpacing: 0,
+  subtitleLineHeight: 1.4, // 1.15..1.65
   speakerColorEnabled: true,
   subtitleTheme: 'default',
   subtitleAlign: 'center', // 'left' | 'center' | 'right'
+  subtitlePositionAnchor: 'bottom', // 'bottom' | 'above-hud' | 'top'
   subtitleMaxWidth: 80, // 50..95 (%)
   subtitleMaxLines: 'auto', // 'auto' | '2' | '3'
   subtitleRadius: 'theme', // 'theme' | 'sharp' | 'rounded' | 'pill'
   subtitleTexture: 'none', // 'none' | 'grain' | 'scanline' | 'paper' | 'grid'
+  cinemaScrimEnabled: false,
+  pendingPulseEnabled: true,
   uiLang: 'en',
   uiAccent: 'red',
   targetLang: 'id',
@@ -290,9 +294,11 @@ const DEFAULT_SETTINGS = Object.freeze({
   emotionDetection: false,
   mangaSfxEnabled: false,
   useNativeTranslation: false,
+  voiceSyncExtension: true,
+  voiceSyncYtInstant: true,
   glossaryEnabled: true,
   autoDetectGlossaryPack: true,
-  wuwaGlossaryEnabled: true,
+  wuwaGlossaryEnabled: false,
   genshinGlossaryEnabled: false,
   hsrGlossaryEnabled: false,
   zzzGlossaryEnabled: false,
@@ -306,7 +312,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   dragY: 0,
   fullscreenDragX: 0,
   fullscreenDragY: 0,
-  minHoldTime: 'off', // 'off' | '1500' | '2500'
+  minHoldTime: 'off', // 'off' | 'auto' | '1500' | '2500'
   translationQuality: 'balanced', // 'balanced' | 'fast' | 'accurate'
   subtitleDelayMs: '0', // '0' | '250' | '500' | '1000'
   disabledChannels: [],
@@ -331,6 +337,7 @@ const DEFAULT_SETTINGS = Object.freeze({
 const INVISIBLE_FX_STYLES = Object.freeze(['both', 'outline', 'shadow']);
 const UI_ACCENTS = Object.freeze(['red', 'blue', 'pink', 'yellow', 'emerald', 'violet', 'cyan', 'mono']);
 const SUBTITLE_ALIGNS = Object.freeze(['left', 'center', 'right']);
+const SUBTITLE_POSITION_ANCHORS = Object.freeze(['bottom', 'above-hud', 'top']);
 const SUBTITLE_MAX_LINES = Object.freeze(['auto', '2', '3']);
 const SUBTITLE_RADII = Object.freeze(['theme', 'sharp', 'rounded', 'pill']);
 const SUBTITLE_TEXTURES = Object.freeze(['none', 'grain', 'scanline', 'paper', 'grid']);
@@ -405,17 +412,21 @@ function getSpeakerColor(speakerName, isLightTheme = false) {
   return palette[Math.abs(hash) % palette.length];
 }
 const GLOSSARY_MAX_ENTRIES = 500;
-const _glossaries = (typeof window !== 'undefined' && window.ImmerseTL_Glossaries)
+const _EMPTY_FROZEN_ARR = Object.freeze([]);
+const _glossariesFallback = (typeof window !== 'undefined' && window.ImmerseTL_Glossaries)
   ? window.ImmerseTL_Glossaries
   : (typeof require === 'function' ? require('./data/glossaries.js') : {});
-const BUILTIN_GENERAL_GLOSSARY = _glossaries.BUILTIN_GENERAL_GLOSSARY || Object.freeze([]);
-const BUILTIN_WUWA_GLOSSARY = _glossaries.BUILTIN_WUWA_GLOSSARY || Object.freeze([]);
-const BUILTIN_GENSHIN_GLOSSARY = _glossaries.BUILTIN_GENSHIN_GLOSSARY || Object.freeze([]);
-const BUILTIN_HSR_GLOSSARY = _glossaries.BUILTIN_HSR_GLOSSARY || Object.freeze([]);
-const BUILTIN_ZZZ_GLOSSARY = _glossaries.BUILTIN_ZZZ_GLOSSARY || Object.freeze([]);
-const BUILTIN_ARKNIGHTS_GLOSSARY = _glossaries.BUILTIN_ARKNIGHTS_GLOSSARY || Object.freeze([]);
-const BUILTIN_GLOSSARY_ENTRIES = _glossaries.BUILTIN_GLOSSARY_ENTRIES || Object.freeze([]);
-const GLOSSARY_PACK_REGISTRY = _glossaries.GLOSSARY_PACK_REGISTRY || Object.freeze([]);
+function getGlossariesStore() {
+  return (typeof window !== 'undefined' && window.ImmerseTL_Glossaries) ? window.ImmerseTL_Glossaries : _glossariesFallback;
+}
+const BUILTIN_GENERAL_GLOSSARY = _glossariesFallback.BUILTIN_GENERAL_GLOSSARY || _EMPTY_FROZEN_ARR;
+const BUILTIN_WUWA_GLOSSARY = _glossariesFallback.BUILTIN_WUWA_GLOSSARY || _EMPTY_FROZEN_ARR;
+const BUILTIN_GENSHIN_GLOSSARY = _glossariesFallback.BUILTIN_GENSHIN_GLOSSARY || _EMPTY_FROZEN_ARR;
+const BUILTIN_HSR_GLOSSARY = _glossariesFallback.BUILTIN_HSR_GLOSSARY || _EMPTY_FROZEN_ARR;
+const BUILTIN_ZZZ_GLOSSARY = _glossariesFallback.BUILTIN_ZZZ_GLOSSARY || _EMPTY_FROZEN_ARR;
+const BUILTIN_ARKNIGHTS_GLOSSARY = _glossariesFallback.BUILTIN_ARKNIGHTS_GLOSSARY || _EMPTY_FROZEN_ARR;
+const BUILTIN_GLOSSARY_ENTRIES = _glossariesFallback.BUILTIN_GLOSSARY_ENTRIES || _EMPTY_FROZEN_ARR;
+const GLOSSARY_PACK_REGISTRY = _glossariesFallback.GLOSSARY_PACK_REGISTRY || _EMPTY_FROZEN_ARR;
 
 const _packMatcherCache = new Map();
 
@@ -446,7 +457,8 @@ function detectGlossaryPacksFromText(text, options = {}) {
   const lower = text.toLowerCase();
   const isCaptionMode = Boolean(options && options.mode === 'caption');
   const matched = [];
-  for (const pack of GLOSSARY_PACK_REGISTRY) {
+  const packRegistry = getGlossariesStore().GLOSSARY_PACK_REGISTRY || _EMPTY_FROZEN_ARR;
+  for (const pack of packRegistry) {
     if (!pack || !pack.id) continue;
     const m = getPackKeywordMatcher(pack, isCaptionMode);
     if (!m) continue;
@@ -471,7 +483,7 @@ function resolveGlossaryPackOptions(settings, autoDetectedIds = []) {
   const autoEnabled = s.autoDetectGlossaryPack !== false;
   const autoSet = new Set(Array.isArray(autoDetectedIds) ? autoDetectedIds : []);
   return {
-    includeWuwa: (s.wuwaGlossaryEnabled !== false) || (autoEnabled && autoSet.has('wuwa')),
+    includeWuwa: (s.wuwaGlossaryEnabled === true) || (autoEnabled && autoSet.has('wuwa')),
     includeGenshin: (s.genshinGlossaryEnabled === true) || (autoEnabled && autoSet.has('genshin')),
     includeHsr: (s.hsrGlossaryEnabled === true) || (autoEnabled && autoSet.has('hsr')),
     includeZzz: (s.zzzGlossaryEnabled === true) || (autoEnabled && autoSet.has('zzz')),
@@ -498,22 +510,33 @@ function measureVisualCharWidth(str) {
   return width;
 }
 
-function clampLiveSubtitleLines(text, maxLines, charsPerLine = 46) {
-  if (!text || typeof text !== 'string') return text || '';
-  const lineLimit = Number(maxLines);
-  if (lineLimit !== 2 && lineLimit !== 3) return text;
-
+function computeReadingPaceHoldMs(text) {
+  if (!text || typeof text !== 'string') return 800;
   const trimmed = text.trim();
-  if (!trimmed) return '';
-  const safeCharsPerLine = Math.max(22, Math.min(90, Number(charsPerLine) || 46));
-  const fillRatio = lineLimit === 2 ? 0.88 : 0.90;
-  const budget = Math.floor(lineLimit * safeCharsPerLine * fillRatio);
+  if (!trimmed) return 800;
+  let ms = 0;
+  for (let i = 0; i < trimmed.length; i++) {
+    const code = trimmed.charCodeAt(i);
+    if (code <= 32) continue;
+    if (
+      (code >= 0x3000 && code <= 0x9FFF) ||
+      (code >= 0xAC00 && code <= 0xD7AF) ||
+      (code >= 0xF900 && code <= 0xFAFF)
+    ) {
+      ms += 100; // ~10 CJK/Hangul chars/sec
+    } else {
+      ms += 55; // ~18 Latin chars/sec
+    }
+  }
+  return Math.max(800, Math.min(2800, Math.round(ms)));
+}
 
-  if (measureVisualCharWidth(trimmed) <= budget) {
+function clampSingleLineToBudget(text, budget) {
+  const trimmed = String(text || '').trim();
+  if (!trimmed || measureVisualCharWidth(trimmed) <= budget) {
     return trimmed;
   }
 
-  // Prefer keeping the newest complete clauses/sentences from the end backwards
   const clauses = trimmed.split(/(?<=[.!?。！？;；,、—])\s+|(?<=[。！？、])/).filter(Boolean);
   if (clauses.length > 1) {
     let acc = '';
@@ -533,7 +556,6 @@ function clampLiveSubtitleLines(text, maxLines, charsPerLine = 46) {
     }
   }
 
-  // Fallback: slice tail cleanly on word boundary (Latin/KR) or char boundary (CJK)
   const chars = Array.from(trimmed);
   let accWidth = 0;
   let startIdx = chars.length;
@@ -551,6 +573,42 @@ function clampLiveSubtitleLines(text, maxLines, charsPerLine = 46) {
     }
   }
   return tail || trimmed;
+}
+
+function clampLiveSubtitleLines(text, maxLines, charsPerLine = 46) {
+  if (!text || typeof text !== 'string') return text || '';
+  const lineLimit = Number(maxLines);
+  if (lineLimit !== 2 && lineLimit !== 3) return text;
+
+  const trimmed = text.trim();
+  if (!trimmed) return '';
+  const safeCharsPerLine = Math.max(22, Math.min(90, Number(charsPerLine) || 46));
+  const fillRatio = lineLimit === 2 ? 0.88 : 0.90;
+  const singleLineBudget = Math.floor(safeCharsPerLine * fillRatio);
+
+  if (trimmed.includes('\n')) {
+    const rawLines = trimmed.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (rawLines.length > 1) {
+      const keptLines = rawLines.slice(-lineLimit);
+      const totalEstimatedLines = keptLines.reduce(
+        (sum, ln) => sum + Math.max(1, Math.ceil(measureVisualCharWidth(ln) / Math.max(1, singleLineBudget))),
+        0
+      );
+      if (totalEstimatedLines <= lineLimit) {
+        return keptLines.join('\n');
+      }
+      return keptLines.map((ln) => {
+        if (/^—\s+/.test(ln) && measureVisualCharWidth(ln) > singleLineBudget) {
+          const body = clampSingleLineToBudget(ln.replace(/^—\s+/, ''), Math.max(10, singleLineBudget - 2));
+          return `— ${body}`;
+        }
+        return clampSingleLineToBudget(ln, singleLineBudget);
+      }).join('\n');
+    }
+  }
+
+  const budget = Math.floor(lineLimit * safeCharsPerLine * fillRatio);
+  return clampSingleLineToBudget(trimmed, budget);
 }
 
 let _mergedGlossaryCacheKey = '';
@@ -572,17 +630,25 @@ function getMergedGlossaryEntries(customEntries, options = {}) {
       customKey += e.source + '\x00' + (e.target || '') + '\x01';
     }
   }
-  const cacheKey = `${incWuwa ? 1 : 0}${incGenshin ? 1 : 0}${incHsr ? 1 : 0}${incZzz ? 1 : 0}${incArknights ? 1 : 0}|${custom.length}|${customKey}`;
+  const store = getGlossariesStore();
+  const genList = store.BUILTIN_GENERAL_GLOSSARY || _EMPTY_FROZEN_ARR;
+  const wuwaList = store.BUILTIN_WUWA_GLOSSARY || _EMPTY_FROZEN_ARR;
+  const genshinList = store.BUILTIN_GENSHIN_GLOSSARY || _EMPTY_FROZEN_ARR;
+  const hsrList = store.BUILTIN_HSR_GLOSSARY || _EMPTY_FROZEN_ARR;
+  const zzzList = store.BUILTIN_ZZZ_GLOSSARY || _EMPTY_FROZEN_ARR;
+  const arknightsList = store.BUILTIN_ARKNIGHTS_GLOSSARY || _EMPTY_FROZEN_ARR;
+  const storeVer = `${genList.length}|${wuwaList.length}|${genshinList.length}|${hsrList.length}|${zzzList.length}|${arknightsList.length}`;
+  const cacheKey = `${storeVer}|${incWuwa ? 1 : 0}${incGenshin ? 1 : 0}${incHsr ? 1 : 0}${incZzz ? 1 : 0}${incArknights ? 1 : 0}|${custom.length}|${customKey}`;
   if (cacheKey === _mergedGlossaryCacheKey && _mergedGlossaryCacheVal) {
     return _mergedGlossaryCacheVal;
   }
 
-  const builtins = [...BUILTIN_GENERAL_GLOSSARY];
-  if (incWuwa) builtins.push(...BUILTIN_WUWA_GLOSSARY);
-  if (incGenshin) builtins.push(...BUILTIN_GENSHIN_GLOSSARY);
-  if (incHsr) builtins.push(...BUILTIN_HSR_GLOSSARY);
-  if (incZzz) builtins.push(...BUILTIN_ZZZ_GLOSSARY);
-  if (incArknights) builtins.push(...BUILTIN_ARKNIGHTS_GLOSSARY);
+  const builtins = [...genList];
+  if (incWuwa) builtins.push(...wuwaList);
+  if (incGenshin) builtins.push(...genshinList);
+  if (incHsr) builtins.push(...hsrList);
+  if (incZzz) builtins.push(...zzzList);
+  if (incArknights) builtins.push(...arknightsList);
   const seen = new Set();
   const seenNormalized = new Set();
   for (const e of custom) {
@@ -616,14 +682,19 @@ const CHANNEL_PROFILE_KEYS = Object.freeze([
   'dualRefColor',
   'targetLang',
   'useNativeTranslation',
+  'voiceSyncExtension',
+  'voiceSyncYtInstant',
   'fontColor',
   'bgOpacity',
   'bgBlur',
   'subtitleAlign',
+  'subtitlePositionAnchor',
+  'subtitleLineHeight',
   'subtitleMaxWidth',
   'subtitleMaxLines',
   'subtitleRadius',
   'subtitleTexture',
+  'cinemaScrimEnabled',
   'minHoldTime',
   'translationQuality',
   'subtitleDelayMs',
@@ -645,15 +716,17 @@ function pickChannelProfileSettings(settings) {
   return out;
 }
 
+const FORBIDDEN_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function validateChannelProfiles(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const out = {};
   let count = 0;
   for (const [k, entry] of Object.entries(raw)) {
     if (count >= CHANNEL_PROFILE_MAX) break;
-    if (!k || typeof k !== 'string' || !entry || typeof entry !== 'object') continue;
+    if (!k || typeof k !== 'string' || FORBIDDEN_OBJECT_KEYS.has(k) || !entry || typeof entry !== 'object') continue;
     const cleanKey = k.trim();
-    if (!cleanKey) continue;
+    if (!cleanKey || FORBIDDEN_OBJECT_KEYS.has(cleanKey)) continue;
     const name = (typeof entry.name === 'string' && entry.name.trim()) ? entry.name.trim() : cleanKey;
     const rawSettings = (entry.settings && typeof entry.settings === 'object') ? entry.settings : {};
     const safeSub = Object.assign({}, rawSettings, { channelProfiles: {}, lastGlobalProfile: null });
@@ -689,7 +762,7 @@ function encodeShareCode(kind, payload) {
     const srcSettings = (raw.settings && typeof raw.settings === 'object') ? raw.settings : {};
     const compact = {};
     for (const [k, v] of Object.entries(srcSettings)) {
-      if (k === 'customPresets' || k === 'customGlossary' || k === 'channelProfiles' || k === 'lastGlobalProfile') continue;
+      if (k === 'customPresets' || k === 'customGlossary' || k === 'channelProfiles' || k === 'lastGlobalProfile' || k === 'disabledChannels' || FORBIDDEN_OBJECT_KEYS.has(k)) continue;
       if (DEFAULT_SETTINGS[k] !== v) compact[k] = v;
     }
     const obj = { n: (typeof raw.name === 'string' && raw.name.trim()) ? raw.name.trim() : 'Shared Preset', i: raw.icon || '✨', s: compact };
@@ -716,7 +789,7 @@ function decodeShareCode(rawCode) {
       const validated = validateSettings(parsed.s);
       const cleanSettings = {};
       for (const k of Object.keys(parsed.s)) {
-        if (k in validated && k !== 'customPresets' && k !== 'customGlossary' && k !== 'channelProfiles' && k !== 'lastGlobalProfile') {
+        if (!FORBIDDEN_OBJECT_KEYS.has(k) && Object.prototype.hasOwnProperty.call(validated, k) && k !== 'customPresets' && k !== 'customGlossary' && k !== 'channelProfiles' && k !== 'lastGlobalProfile' && k !== 'disabledChannels') {
           cleanSettings[k] = validated[k];
         }
       }
@@ -822,7 +895,7 @@ let _glossaryPatternLastLen = -1;
 const GLOSSARY_HANGUL_RE = /[\uAC00-\uD7AF\u1100-\u11FF]/;
 const GLOSSARY_CJK_RE = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF\u3400-\u4DBF]/;
 const GLOSSARY_LATIN_RE = /[A-Za-z]/;
-const GLOSSARY_OTHER_RE = /[^\x00-\x7F\uAC00-\uD7AF\u1100-\u11FF\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF\u3400-\u4DBF\u3000-\u303F\uFF00-\uFFEF]/;
+const GLOSSARY_OTHER_RE = /[^\x00-\x7F\u00B7\uAC00-\uD7AF\u1100-\u11FF\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF\u3400-\u4DBF\u3000-\u303F\uFF00-\uFFEF]/;
 
 const GLOSSARY_DIRECT_NOUN_RE = /^[A-Z][a-z]{2,18}(?:-[A-Z][a-z]{1,12})?$/;
 // Whitelist of European-phonetic proper nouns that Google NMT never translates or corrupts when
@@ -849,7 +922,7 @@ function isSafeDirectProperNoun(target, targetLang = '') {
 function normalizeGlossaryLookupKey(str) {
   const lower = String(str || '').toLowerCase();
   if (/[\u3040-\u30ff\u4e00-\u9fff\u3400-\u4dbf\uac00-\ud7af]/.test(lower) && !/[a-z]/.test(lower)) {
-    return lower.replace(/[\s・]+/g, '');
+    return lower.replace(/[\s・·]+/g, '');
   }
   return lower;
 }
@@ -862,6 +935,87 @@ function getScriptBitmask(str) {
   return mask;
 }
 
+const KATAKANA_ROMAJI_DIGRAPHS = {
+  'キャ': 'kya', 'キュ': 'kyu', 'キョ': 'kyo',
+  'シャ': 'sha', 'シュ': 'shu', 'ショ': 'sho',
+  'チャ': 'cha', 'チュ': 'chu', 'チョ': 'cho',
+  'ニャ': 'nya', 'ニュ': 'nyu', 'ニョ': 'nyo',
+  'ヒャ': 'hya', 'ヒュ': 'hyu', 'ヒョ': 'hyo',
+  'ミャ': 'mya', 'ミュ': 'myu', 'ミョ': 'myo',
+  'リャ': 'rya', 'リュ': 'ryu', 'リョ': 'ryo',
+  'ギャ': 'gya', 'ギュ': 'gyu', 'ギョ': 'gyo',
+  'ジャ': 'ja', 'ジュ': 'ju', 'ジョ': 'jo',
+  'ビャ': 'bya', 'ビュ': 'byu', 'ビョ': 'byo',
+  'ピャ': 'pya', 'ピュ': 'pyu', 'ピョ': 'pyo',
+  'ヴァ': 'va', 'ヴィ': 'vi', 'ヴェ': 've', 'ヴォ': 'vo',
+  'ファ': 'fa', 'フィ': 'fi', 'フェ': 'fe', 'フォ': 'fo',
+  'ティ': 'ti', 'ディ': 'di', 'トゥ': 'tu', 'ドゥ': 'du',
+  'ウィ': 'wi', 'ウェ': 'we', 'ウォ': 'wo',
+  'シェ': 'she', 'ジェ': 'je', 'チェ': 'che',
+  'ツァ': 'tsa', 'ツィ': 'tsi', 'ツェ': 'tse', 'ツォ': 'tso',
+  'テュ': 'tyu', 'デュ': 'dyu'
+};
+const KATAKANA_ROMAJI_SINGLES = {
+  'ア': 'a', 'イ': 'i', 'ウ': 'u', 'エ': 'e', 'オ': 'o',
+  'カ': 'ka', 'キ': 'ki', 'ク': 'ku', 'ケ': 'ke', 'コ': 'ko',
+  'サ': 'sa', 'シ': 'shi', 'ス': 'su', 'セ': 'se', 'ソ': 'so',
+  'タ': 'ta', 'チ': 'chi', 'ツ': 'tsu', 'テ': 'te', 'ト': 'to',
+  'ナ': 'na', 'ニ': 'ni', 'ヌ': 'nu', 'ネ': 'ne', 'ノ': 'no',
+  'ハ': 'ha', 'ヒ': 'hi', 'フ': 'fu', 'ヘ': 'he', 'ホ': 'ho',
+  'マ': 'ma', 'ミ': 'mi', 'ム': 'mu', 'メ': 'me', 'モ': 'mo',
+  'ヤ': 'ya', 'ユ': 'yu', 'ヨ': 'yo',
+  'ラ': 'ra', 'リ': 'ri', 'ル': 'ru', 'レ': 're', 'ロ': 'ro',
+  'ワ': 'wa', 'ヲ': 'wo', 'ン': 'n',
+  'ガ': 'ga', 'ギ': 'gi', 'グ': 'gu', 'ゲ': 'ge', 'ゴ': 'go',
+  'ザ': 'za', 'ジ': 'ji', 'ズ': 'zu', 'ゼ': 'ze', 'ゾ': 'zo',
+  'ダ': 'da', 'ヂ': 'ji', 'ヅ': 'zu', 'デ': 'de', 'ド': 'do',
+  'バ': 'ba', 'ビ': 'bi', 'ブ': 'bu', 'ベ': 'be', 'ボ': 'bo',
+  'パ': 'pa', 'ピ': 'pi', 'プ': 'pu', 'ペ': 'pe', 'ポ': 'po',
+  'ヴ': 'vu',
+  'ァ': 'a', 'ィ': 'i', 'ゥ': 'u', 'ェ': 'e', 'ォ': 'o',
+  'ャ': 'ya', 'ュ': 'yu', 'ョ': 'yo'
+};
+
+function katakanaToRomaji(src) {
+  if (!src || typeof src !== 'string') return '';
+  const trimmed = src.trim();
+  if (!/^[\u30A1-\u30F6\u30FC\s・]+$/.test(trimmed)) return '';
+  const kataOnly = trimmed.replace(/[\s・]+/g, '');
+  if (kataOnly.length < 3) return '';
+  const tokens = trimmed.split(/[\s・]+/).filter(Boolean);
+  const outTokens = [];
+  for (let t = 0; t < tokens.length; t++) {
+    const tok = tokens[t];
+    let res = '';
+    for (let i = 0; i < tok.length; i++) {
+      const ch = tok[i];
+      if (ch === 'ー') continue;
+      if (ch === 'ッ') {
+        const nextPair = tok.slice(i + 1, i + 3);
+        const nextRomaji = KATAKANA_ROMAJI_DIGRAPHS[nextPair] || KATAKANA_ROMAJI_SINGLES[tok[i + 1]] || '';
+        if (nextRomaji.startsWith('ch')) res += 't';
+        else if (/^[bcdfghjklmnpqrstvwxyz]/.test(nextRomaji)) res += nextRomaji[0];
+        continue;
+      }
+      const pair = tok.slice(i, i + 2);
+      if (KATAKANA_ROMAJI_DIGRAPHS[pair]) {
+        res += KATAKANA_ROMAJI_DIGRAPHS[pair];
+        i++;
+      } else if (KATAKANA_ROMAJI_SINGLES[ch]) {
+        res += KATAKANA_ROMAJI_SINGLES[ch];
+      } else {
+        return '';
+      }
+    }
+    if (!res) return '';
+    outTokens.push(res);
+  }
+  const joined = outTokens.join(' ');
+  const alphaLen = joined.replace(/\s+/g, '').length;
+  if (alphaLen < 4 || !/^[a-z]+(?:\s+[a-z]+)*$/.test(joined)) return '';
+  return joined;
+}
+
 function buildGlossaryPattern(entries) {
   if (!Array.isArray(entries) || entries.length === 0) return null;
 
@@ -871,7 +1025,8 @@ function buildGlossaryPattern(entries) {
   }
 
   const customSourceSet = new Set();
-  const customCount = typeof entries._customCount === 'number' ? entries._customCount : 0;
+  const hasExplicitCustomCount = typeof entries._customCount === 'number';
+  const customCount = hasExplicitCustomCount ? entries._customCount : 0;
   for (let i = 0; i < Math.min(customCount, entries.length); i++) {
     const item = entries[i];
     if (item && typeof item.source === 'string' && item.source.trim()) {
@@ -879,10 +1034,30 @@ function buildGlossaryPattern(entries) {
     }
   }
 
+  const gStore = getGlossariesStore();
+  const isRawBuiltinArray = (
+    entries === (gStore.BUILTIN_GENERAL_GLOSSARY || BUILTIN_GENERAL_GLOSSARY) ||
+    entries === (gStore.BUILTIN_WUWA_GLOSSARY || BUILTIN_WUWA_GLOSSARY) ||
+    entries === (gStore.BUILTIN_GENSHIN_GLOSSARY || BUILTIN_GENSHIN_GLOSSARY) ||
+    entries === (gStore.BUILTIN_HSR_GLOSSARY || BUILTIN_HSR_GLOSSARY) ||
+    entries === (gStore.BUILTIN_ZZZ_GLOSSARY || BUILTIN_ZZZ_GLOSSARY) ||
+    entries === (gStore.BUILTIN_ARKNIGHTS_GLOSSARY || BUILTIN_ARKNIGHTS_GLOSSARY)
+  );
+  const romajiSourceSet = new Set();
+  const romajiCount = hasExplicitCustomCount
+    ? Math.min(entries._customCount, entries.length)
+    : (isRawBuiltinArray ? 0 : entries.length);
+  for (let i = 0; i < romajiCount; i++) {
+    const item = entries[i];
+    if (item && typeof item.source === 'string' && item.source.trim()) {
+      romajiSourceSet.add(item.source.trim().toLowerCase());
+    }
+  }
+
   const valid = validateGlossaryEntries(entries, 5000);
   if (valid.length === 0) return null;
 
-  let cacheKey = `${valid.length}|${customSourceSet.size}|`;
+  let cacheKey = `${valid.length}|${customSourceSet.size}|${romajiSourceSet.size}|`;
   for (let i = 0; i < valid.length; i++) {
     cacheKey += valid[i].source + '\x00' + valid[i].target + '\x01';
   }
@@ -896,38 +1071,71 @@ function buildGlossaryPattern(entries) {
 
   const sorted = [...valid].sort((a, b) => b.source.length - a.source.length);
   const compiledItems = [];
+  const lookup = new Map(sorted.map((e) => [e.source.toLowerCase(), e]));
   const normalizedLookup = new Map();
 
   for (let i = 0; i < sorted.length; i++) {
     const src = sorted[i].source;
     const escaped = escapeGlossaryRegex(src);
-    const isAsciiWord = /^[A-Za-z0-9][A-Za-z0-9\s\-']*$/.test(src);
     const mask = getScriptBitmask(src);
     const isPureNonAscii = (mask & 3) !== 0 && (mask & 4) === 0;
+    const lowerSrc = src.toLowerCase();
+    const isCustom = customSourceSet.has(lowerSrc);
+    const isLatinWord = (mask & 3) === 0 && /^[A-Za-z0-9\u00C0-\u024F\u1E00-\u1EFF][A-Za-z0-9\u00C0-\u024F\u1E00-\u1EFF\s\-'’.:+#/]*$/.test(src);
+    const isCyrillicWord = (mask & 3) === 0 && /^[\u0400-\u04FF0-9][\u0400-\u04FF0-9\s\-']*$/.test(src);
     let part;
-    if (isAsciiWord) {
-      part = `\\b${escaped}\\b`;
-    } else if (isPureNonAscii && /[\s・]/.test(src)) {
+    if (!isCustom && /^[\u30A0-\u30FF]{2}$/.test(src)) {
+      part = `(?<![\\u30A0-\\u30FF])${escaped}(?![\\u30A0-\\u30FF])`;
+    } else if (!isCustom && /^[\uAC00-\uD7AF]{2}$/.test(src)) {
+      part = `(?<![\\uAC00-\\uD7AF])${escaped}(?=$|[^\\uAC00-\\uD7AF]|[은는이가을를의도에와과로야아랑께만님씨네지요다]|까지|부터|한테|에게|처럼|보다|이랑|하고)`;
+    } else if (isLatinWord) {
+      const lead = '(?<![A-Za-z0-9\\u00C0-\\u024F\\u1E00-\\u1EFF])';
+      const trail = '(?![A-Za-z0-9\\u00C0-\\u024F\\u1E00-\\u1EFF])';
+      part = `${lead}${escaped}${trail}`;
+    } else if (isCyrillicWord) {
+      part = `(?<![\\u0400-\\u04FF0-9])${escaped}(?![\\u0400-\\u04FF0-9])`;
+    } else if (isPureNonAscii && /[\s・·]/.test(src)) {
       // Allow optional whitespace in Korean compound terms (e.g. "용의 별자리" matches "용의별자리")
-      // and optional middle-dot/space in Japanese terms (e.g. "歳主・角" matches "歳主角" & "歳主 角")
-      part = escaped.replace(/\s+/g, '\\s*').replace(/・+/g, '[・\\s]*');
+      // and optional middle-dot/space in Japanese/Chinese terms (e.g. "歳主・角" / "卢克·赫森")
+      part = escaped.replace(/[\s・·]+/g, '[・·\\s]*');
     } else {
       part = escaped;
     }
-    const isCustom = customSourceSet.has(src.toLowerCase());
-    compiledItems.push({ part, mask, isCustom });
+    if (!isLatinWord && !isCyrillicWord && /^[0-9]/.test(src)) {
+      part = `(?<![0-9])${part}`;
+    }
+    compiledItems.push({ rawLen: src.length, part, mask, isCustom, postOnly: false });
 
     const normKey = normalizeGlossaryLookupKey(src);
     if (!normalizedLookup.has(normKey)) {
       normalizedLookup.set(normKey, sorted[i]);
     }
+
+    if (romajiSourceSet.has(lowerSrc)) {
+      const romajiAlias = katakanaToRomaji(src);
+      if (romajiAlias && romajiAlias !== sorted[i].target.toLowerCase() && !lookup.has(romajiAlias)) {
+        lookup.set(romajiAlias, sorted[i]);
+        if (!normalizedLookup.has(romajiAlias)) {
+          normalizedLookup.set(romajiAlias, sorted[i]);
+        }
+        compiledItems.push({
+          rawLen: romajiAlias.length,
+          part: `\\b${escapeGlossaryRegex(romajiAlias)}\\b`,
+          mask: 4,
+          isCustom: true,
+          postOnly: true
+        });
+      }
+    }
   }
+
+  compiledItems.sort((a, b) => b.rawLen - a.rawLen);
 
   const matcher = {
     compiledItems,
     customSourceSet,
     maskCache: new Map(),
-    lookup: new Map(sorted.map((e) => [e.source.toLowerCase(), e])),
+    lookup,
     normalizedLookup
   };
   _glossaryPatternCacheKey = cacheKey;
@@ -942,7 +1150,7 @@ function selectGlossaryRegexForText(matcher, text, options = {}) {
   const textMask = getScriptBitmask(text);
   const isPrePass = Boolean(options && options.pass === 'pre');
   const skipBuiltinLatin = isPrePass && ((textMask & 3) !== 0);
-  const cacheKey = (textMask << 1) | (skipBuiltinLatin ? 1 : 0);
+  const cacheKey = (textMask << 2) | (isPrePass ? 2 : 0) | (skipBuiltinLatin ? 1 : 0);
 
   if (matcher.maskCache.has(cacheKey)) {
     const cachedRx = matcher.maskCache.get(cacheKey);
@@ -957,6 +1165,7 @@ function selectGlossaryRegexForText(matcher, text, options = {}) {
   const items = matcher.compiledItems;
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
+    if (isPrePass && it.postOnly) continue;
     if ((it.mask & ~textMask) !== 0) continue;
     if (skipBuiltinLatin && !it.isCustom && (it.mask & 3) === 0 && (it.mask & 4) !== 0) continue;
     parts.push(it.part);
@@ -979,6 +1188,7 @@ const GLOSSARY_HONORIFIC_MAP = {
   'せんせい': '-sensei',
   '님': '-nim',
   '씨': '-ssi',
+  '선배님': '-sunbaenim',
   '선배': '-sunbae',
   '-san': '-san',
   '-chan': '-chan',
@@ -987,11 +1197,13 @@ const GLOSSARY_HONORIFIC_MAP = {
   '-senpai': '-senpai',
   '-sensei': '-sensei',
   '-nim': '-nim',
-  '-ssi': '-ssi'
+  '-ssi': '-ssi',
+  '-sunbaenim': '-sunbaenim',
+  '-sunbae': '-sunbae'
 };
-const GLOSSARY_HONORIFIC_SUFFIX_PATTERN = '(?:さん|ちゃん|くん|さま|様|先輩|せんぱい|先生|せんせい|님|선배|씨(?=$|[\\s.,!?~\'"’”)\\]]|[은는이가을를의도에와과로야아랑께]|한테|에게)|-(?:san|chan|kun|sama|senpai|sensei|nim|ssi)\\b)';
-const GLOSSARY_HONORIFIC_PREFIX_RE = new RegExp(`^(?:\\s*)(${GLOSSARY_HONORIFIC_SUFFIX_PATTERN})`, 'i');
-const GLOSSARY_TOKEN_HONORIFIC_RE = new RegExp(`(ZXQ(\\d+)QXZ)(?:\\s*)(${GLOSSARY_HONORIFIC_SUFFIX_PATTERN})`, 'gi');
+const GLOSSARY_HONORIFIC_SUFFIX_PATTERN = '(?:さん(?!ざん)|ちゃん(?!と)|くん|さま(?!よ)|様(?![々子態式])|先輩|せんぱい|先生|せんせい|선배님|님|선배|씨(?=$|[\\s.,!?~\'"’”)\\]]|[은는이가을를의도에와과로야아랑께]|한테|에게)|-(?:san|chan|kun|sama|senpai|sensei|nim|ssi|sunbaenim|sunbae)\\b)';
+const GLOSSARY_HONORIFIC_PREFIX_RE = new RegExp(`^[ \\t]*(${GLOSSARY_HONORIFIC_SUFFIX_PATTERN})`, 'i');
+const GLOSSARY_TOKEN_HONORIFIC_RE = new RegExp(`(ZXQ(\\d+)QXZ)[ \\t]*(${GLOSSARY_HONORIFIC_SUFFIX_PATTERN})`, 'gi');
 
 function resolveGlossaryHonorific(rawHonorific, targetLang) {
   if (!rawHonorific) return '';
@@ -999,7 +1211,7 @@ function resolveGlossaryHonorific(rawHonorific, targetLang) {
   if (baseTgt === 'ja' && /^(?:さん|ちゃん|くん|さま|様|先輩|せんぱい|先生|せんせい)$/.test(rawHonorific)) {
     return rawHonorific;
   }
-  if (baseTgt === 'ko' && /^(?:님|씨|선배)$/.test(rawHonorific)) {
+  if (baseTgt === 'ko' && /^(?:선배님|님|씨|선배)$/.test(rawHonorific)) {
     return rawHonorific;
   }
   return GLOSSARY_HONORIFIC_MAP[rawHonorific.toLowerCase()] || '';
@@ -1169,20 +1381,32 @@ function hexToRgba(hex, opacityPercent) {
  */
 function buildInvisibleTextFx(settings) {
   const s = Object.assign({}, DEFAULT_SETTINGS, settings || {});
+  const clampFx = (key) => {
+    const lim = INVISIBLE_FX_LIMITS[key];
+    const val = (typeof s[key] === 'number' && Number.isFinite(s[key])) ? s[key] : DEFAULT_SETTINGS[key];
+    return lim ? clamp(val, lim.min, lim.max) : val;
+  };
+  const outlineWidth = clampFx('invisibleOutlineWidth');
+  const outlineOpacity = clampFx('invisibleOutlineOpacity');
+  const shadowOffsetX = clampFx('invisibleShadowOffsetX');
+  const shadowOffsetY = clampFx('invisibleShadowOffsetY');
+  const shadowBlur = clampFx('invisibleShadowBlur');
+  const shadowOpacity = clampFx('invisibleShadowOpacity');
+  const shadowStrength = Math.round(clampFx('invisibleShadowStrength'));
   const style = INVISIBLE_FX_STYLES.includes(s.invisibleFxStyle) ? s.invisibleFxStyle : 'both';
   const enabled = s.invisibleFxEnabled !== false;
   const result = { enabled, style, textShadow: 'none', strokeWidth: '0px', strokeColor: 'transparent' };
   if (!enabled) return result;
 
-  if ((style === 'both' || style === 'outline') && s.invisibleOutlineWidth > 0 && s.invisibleOutlineOpacity > 0) {
-    result.strokeWidth = `${s.invisibleOutlineWidth * 2}px`;
-    result.strokeColor = hexToRgba(s.invisibleOutlineColor, s.invisibleOutlineOpacity);
+  if ((style === 'both' || style === 'outline') && outlineWidth > 0 && outlineOpacity > 0) {
+    result.strokeWidth = `${outlineWidth * 2}px`;
+    result.strokeColor = hexToRgba(s.invisibleOutlineColor, outlineOpacity);
   }
 
-  if ((style === 'both' || style === 'shadow') && s.invisibleShadowOpacity > 0) {
-    const layer = `${s.invisibleShadowOffsetX}px ${s.invisibleShadowOffsetY}px ${s.invisibleShadowBlur}px ${hexToRgba(s.invisibleShadowColor, s.invisibleShadowOpacity)}`;
+  if ((style === 'both' || style === 'shadow') && shadowOpacity > 0) {
+    const layer = `${shadowOffsetX}px ${shadowOffsetY}px ${shadowBlur}px ${hexToRgba(s.invisibleShadowColor, shadowOpacity)}`;
     const layers = [];
-    for (let i = 0; i < s.invisibleShadowStrength; i++) layers.push(layer);
+    for (let i = 0; i < shadowStrength; i++) layers.push(layer);
     result.textShadow = layers.join(', ');
   }
   return result;
@@ -1194,12 +1418,42 @@ const SETTINGS_LIMITS = Object.freeze({
   bgBlur: Object.freeze({ min: 0, max: 50 }),
   fontWeight: Object.freeze({ min: 400, max: 900 }),
   letterSpacing: Object.freeze({ min: -1, max: 6 }),
+  subtitleLineHeight: Object.freeze({ min: 1.15, max: 1.65 }),
   subtitleMaxWidth: Object.freeze({ min: 50, max: 95 }),
   dualRefScale: Object.freeze({ min: 65, max: 100 })
 });
 
 function clamp(value, min, max) {
   return Math.min(Math.max(value, min), max);
+}
+
+function validateCustomPresets(rawPresets) {
+  if (!rawPresets || typeof rawPresets !== 'object' || Array.isArray(rawPresets)) return {};
+  const clean = {};
+  let count = 0;
+  for (const [key, val] of Object.entries(rawPresets)) {
+    if (count >= 30) break;
+    if (!key || FORBIDDEN_OBJECT_KEYS.has(key) || !val || typeof val !== 'object' || Array.isArray(val)) continue;
+    const name = typeof val.name === 'string' ? val.name.trim() : '';
+    if (!name) continue;
+    const rawSettings = (val.settings && typeof val.settings === 'object' && !Array.isArray(val.settings)) ? val.settings : {};
+    const stripped = Object.assign({}, rawSettings, { customPresets: {}, customGlossary: [], channelProfiles: {}, lastGlobalProfile: null, disabledChannels: [] });
+    const validatedAll = validateSettings(stripped);
+    const cleanSettings = {};
+    for (const k of Object.keys(rawSettings)) {
+      if (!FORBIDDEN_OBJECT_KEYS.has(k) && Object.prototype.hasOwnProperty.call(validatedAll, k) && k !== 'customPresets' && k !== 'customGlossary' && k !== 'channelProfiles' && k !== 'lastGlobalProfile' && k !== 'disabledChannels') {
+        cleanSettings[k] = validatedAll[k];
+      }
+    }
+    clean[key] = {
+      key: typeof val.key === 'string' && val.key.trim() ? val.key.trim() : key,
+      name: name.slice(0, 40),
+      icon: typeof val.icon === 'string' && val.icon.trim() ? val.icon.trim() : '⭐',
+      settings: cleanSettings
+    };
+    count++;
+  }
+  return clean;
 }
 
 function validateSettings(rawSettings) {
@@ -1219,14 +1473,16 @@ function validateSettings(rawSettings) {
     bgOpacity: (typeof settings.bgOpacity === 'number' && Number.isFinite(settings.bgOpacity)) ? clamp(settings.bgOpacity, SETTINGS_LIMITS.bgOpacity.min, SETTINGS_LIMITS.bgOpacity.max) : DEFAULT_SETTINGS.bgOpacity,
     bgBlur: (typeof settings.bgBlur === 'number' && Number.isFinite(settings.bgBlur)) ? clamp(settings.bgBlur, SETTINGS_LIMITS.bgBlur.min, SETTINGS_LIMITS.bgBlur.max) : DEFAULT_SETTINGS.bgBlur,
     fontColor: typeof settings.fontColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(settings.fontColor) ? settings.fontColor : DEFAULT_SETTINGS.fontColor,
-    textGradient: (typeof settings.textGradient === 'string' && settings.textGradient in TEXT_GRADIENTS) ? settings.textGradient : DEFAULT_SETTINGS.textGradient,
+    textGradient: (typeof settings.textGradient === 'string' && Object.prototype.hasOwnProperty.call(TEXT_GRADIENTS, settings.textGradient)) ? settings.textGradient : DEFAULT_SETTINGS.textGradient,
     fontFamily: FONT_FAMILIES.includes(settings.fontFamily) ? settings.fontFamily : DEFAULT_SETTINGS.fontFamily,
     customFontName: sanitizeCustomFontName(settings.customFontName),
     fontWeight: (typeof settings.fontWeight === 'number' && Number.isFinite(settings.fontWeight)) ? clamp(Math.round(settings.fontWeight / 100) * 100, SETTINGS_LIMITS.fontWeight.min, SETTINGS_LIMITS.fontWeight.max) : DEFAULT_SETTINGS.fontWeight,
     letterSpacing: (typeof settings.letterSpacing === 'number' && Number.isFinite(settings.letterSpacing)) ? clamp(Math.round(settings.letterSpacing * 2) / 2, SETTINGS_LIMITS.letterSpacing.min, SETTINGS_LIMITS.letterSpacing.max) : DEFAULT_SETTINGS.letterSpacing,
+    subtitleLineHeight: (typeof settings.subtitleLineHeight === 'number' && Number.isFinite(settings.subtitleLineHeight)) ? clamp(Math.round(settings.subtitleLineHeight * 20) / 20, SETTINGS_LIMITS.subtitleLineHeight.min, SETTINGS_LIMITS.subtitleLineHeight.max) : DEFAULT_SETTINGS.subtitleLineHeight,
     speakerColorEnabled: typeof settings.speakerColorEnabled === 'boolean' ? settings.speakerColorEnabled : DEFAULT_SETTINGS.speakerColorEnabled,
-    subtitleTheme: typeof settings.subtitleTheme === 'string' ? settings.subtitleTheme : DEFAULT_SETTINGS.subtitleTheme,
+    subtitleTheme: (typeof settings.subtitleTheme === 'string' && Object.prototype.hasOwnProperty.call(THEME_TOKENS, settings.subtitleTheme)) ? settings.subtitleTheme : DEFAULT_SETTINGS.subtitleTheme,
     subtitleAlign: SUBTITLE_ALIGNS.includes(settings.subtitleAlign) ? settings.subtitleAlign : DEFAULT_SETTINGS.subtitleAlign,
+    subtitlePositionAnchor: SUBTITLE_POSITION_ANCHORS.includes(settings.subtitlePositionAnchor) ? settings.subtitlePositionAnchor : DEFAULT_SETTINGS.subtitlePositionAnchor,
     subtitleMaxWidth: typeof settings.subtitleMaxWidth === 'number' && Number.isFinite(settings.subtitleMaxWidth)
       ? clamp(Math.round(settings.subtitleMaxWidth), SETTINGS_LIMITS.subtitleMaxWidth.min, SETTINGS_LIMITS.subtitleMaxWidth.max)
       : DEFAULT_SETTINGS.subtitleMaxWidth,
@@ -1235,7 +1491,9 @@ function validateSettings(rawSettings) {
       : DEFAULT_SETTINGS.subtitleMaxLines,
     subtitleRadius: SUBTITLE_RADII.includes(settings.subtitleRadius) ? settings.subtitleRadius : DEFAULT_SETTINGS.subtitleRadius,
     subtitleTexture: SUBTITLE_TEXTURES.includes(settings.subtitleTexture) ? settings.subtitleTexture : DEFAULT_SETTINGS.subtitleTexture,
-    translateMode: typeof settings.translateMode === 'string' ? settings.translateMode : DEFAULT_SETTINGS.translateMode,
+    cinemaScrimEnabled: typeof settings.cinemaScrimEnabled === 'boolean' ? settings.cinemaScrimEnabled : DEFAULT_SETTINGS.cinemaScrimEnabled,
+    pendingPulseEnabled: typeof settings.pendingPulseEnabled === 'boolean' ? settings.pendingPulseEnabled : DEFAULT_SETTINGS.pendingPulseEnabled,
+    translateMode: (settings.translateMode === 'default' || settings.translateMode === 'dual') ? settings.translateMode : DEFAULT_SETTINGS.translateMode,
     shortsTranslateMode: (settings.shortsTranslateMode === 'default' || settings.shortsTranslateMode === 'dual')
       ? settings.shortsTranslateMode
       : DEFAULT_SETTINGS.shortsTranslateMode,
@@ -1250,7 +1508,7 @@ function validateSettings(rawSettings) {
     dualRefScale: typeof settings.dualRefScale === 'number' && Number.isFinite(settings.dualRefScale)
       ? clamp(Math.round(settings.dualRefScale), SETTINGS_LIMITS.dualRefScale.min, SETTINGS_LIMITS.dualRefScale.max)
       : DEFAULT_SETTINGS.dualRefScale,
-    dualRefColor: (typeof settings.dualRefColor === 'string' && settings.dualRefColor in DUAL_REF_COLORS)
+    dualRefColor: (typeof settings.dualRefColor === 'string' && Object.prototype.hasOwnProperty.call(DUAL_REF_COLORS, settings.dualRefColor))
       ? settings.dualRefColor
       : DEFAULT_SETTINGS.dualRefColor,
     animationLevel: ['full', 'subtle', 'slide-up', 'expand', 'slice', 'bounce', 'burn', 'ripple', 'flip', 'blur-focus', 'word-pop', 'elastic-wave', 'drop-in', 'zoom-fade', 'type-snap', 'glow-reveal', 'typewriter', 'off'].includes(settings.animationLevel) ? settings.animationLevel : DEFAULT_SETTINGS.animationLevel,
@@ -1266,7 +1524,9 @@ function validateSettings(rawSettings) {
     emotionDetection: typeof settings.emotionDetection === 'boolean' ? settings.emotionDetection : DEFAULT_SETTINGS.emotionDetection,
     mangaSfxEnabled: typeof settings.mangaSfxEnabled === 'boolean' ? settings.mangaSfxEnabled : DEFAULT_SETTINGS.mangaSfxEnabled,
     useNativeTranslation: typeof settings.useNativeTranslation === 'boolean' ? settings.useNativeTranslation : DEFAULT_SETTINGS.useNativeTranslation,
-    minHoldTime: ['off', '1500', '2500'].includes(settings.minHoldTime) ? settings.minHoldTime : DEFAULT_SETTINGS.minHoldTime,
+    voiceSyncExtension: typeof settings.voiceSyncExtension === 'boolean' ? settings.voiceSyncExtension : DEFAULT_SETTINGS.voiceSyncExtension,
+    voiceSyncYtInstant: typeof settings.voiceSyncYtInstant === 'boolean' ? settings.voiceSyncYtInstant : DEFAULT_SETTINGS.voiceSyncYtInstant,
+    minHoldTime: ['off', 'auto', '1500', '2500'].includes(settings.minHoldTime) ? settings.minHoldTime : DEFAULT_SETTINGS.minHoldTime,
     glossaryEnabled: typeof settings.glossaryEnabled === 'boolean' ? settings.glossaryEnabled : DEFAULT_SETTINGS.glossaryEnabled,
     autoDetectGlossaryPack: typeof settings.autoDetectGlossaryPack === 'boolean' ? settings.autoDetectGlossaryPack : DEFAULT_SETTINGS.autoDetectGlossaryPack,
     wuwaGlossaryEnabled: typeof settings.wuwaGlossaryEnabled === 'boolean' ? settings.wuwaGlossaryEnabled : DEFAULT_SETTINGS.wuwaGlossaryEnabled,
@@ -1274,14 +1534,16 @@ function validateSettings(rawSettings) {
     hsrGlossaryEnabled: typeof settings.hsrGlossaryEnabled === 'boolean' ? settings.hsrGlossaryEnabled : DEFAULT_SETTINGS.hsrGlossaryEnabled,
     zzzGlossaryEnabled: typeof settings.zzzGlossaryEnabled === 'boolean' ? settings.zzzGlossaryEnabled : DEFAULT_SETTINGS.zzzGlossaryEnabled,
     arknightsGlossaryEnabled: typeof settings.arknightsGlossaryEnabled === 'boolean' ? settings.arknightsGlossaryEnabled : DEFAULT_SETTINGS.arknightsGlossaryEnabled,
-    customGlossary: Array.isArray(settings.customGlossary) ? validateGlossaryEntries(settings.customGlossary) : DEFAULT_SETTINGS.customGlossary,
-    channelProfiles: (settings.channelProfiles && typeof settings.channelProfiles === 'object') ? validateChannelProfiles(settings.channelProfiles) : DEFAULT_SETTINGS.channelProfiles,
-    lastGlobalProfile: (settings.lastGlobalProfile && typeof settings.lastGlobalProfile === 'object' && !Array.isArray(settings.lastGlobalProfile)) ? pickChannelProfileSettings(settings.lastGlobalProfile) : null,
+    customGlossary: Array.isArray(settings.customGlossary) ? validateGlossaryEntries(settings.customGlossary) : [],
+    channelProfiles: (settings.channelProfiles && typeof settings.channelProfiles === 'object' && !Array.isArray(settings.channelProfiles)) ? validateChannelProfiles(settings.channelProfiles) : {},
+    lastGlobalProfile: (settings.lastGlobalProfile && typeof settings.lastGlobalProfile === 'object' && !Array.isArray(settings.lastGlobalProfile))
+      ? pickChannelProfileSettings(validateSettings(Object.assign({}, settings.lastGlobalProfile, { channelProfiles: {}, lastGlobalProfile: null })))
+      : null,
     uiLang: ['en', 'id', 'ja', 'ko', 'zh-CN'].includes(settings.uiLang) ? settings.uiLang : DEFAULT_SETTINGS.uiLang,
     uiAccent: UI_ACCENTS.includes(settings.uiAccent) ? settings.uiAccent : DEFAULT_SETTINGS.uiAccent,
-    targetLang: typeof settings.targetLang === 'string' ? settings.targetLang : DEFAULT_SETTINGS.targetLang,
+    targetLang: (typeof settings.targetLang === 'string' && /^[A-Za-z]{2,3}(?:-[A-Za-z]{2,4})?$/.test(settings.targetLang.trim()) && settings.targetLang.trim().toLowerCase() !== 'match-yt') ? settings.targetLang.trim() : DEFAULT_SETTINGS.targetLang,
     activePreset: typeof settings.activePreset === 'string' ? settings.activePreset : DEFAULT_SETTINGS.activePreset,
-    customPresets: (typeof settings.customPresets === 'object' && settings.customPresets !== null && !Array.isArray(settings.customPresets)) ? settings.customPresets : DEFAULT_SETTINGS.customPresets,
+    customPresets: validateCustomPresets(settings.customPresets),
     dragX: (typeof settings.dragX === 'number' && Number.isFinite(settings.dragX)) ? settings.dragX : DEFAULT_SETTINGS.dragX,
     dragY: (typeof settings.dragY === 'number' && Number.isFinite(settings.dragY)) ? settings.dragY : DEFAULT_SETTINGS.dragY,
     fullscreenDragX: (typeof settings.fullscreenDragX === 'number' && Number.isFinite(settings.fullscreenDragX)) ? settings.fullscreenDragX : DEFAULT_SETTINGS.fullscreenDragX,
@@ -1311,20 +1573,22 @@ const ImmerseTL_Common = {
   INVISIBLE_FX_STYLES,
   UI_ACCENTS,
   SUBTITLE_ALIGNS,
+  SUBTITLE_POSITION_ANCHORS,
   SUBTITLE_MAX_LINES,
   SUBTITLE_RADII,
   SUBTITLE_TEXTURES,
+  computeReadingPaceHoldMs,
   DUAL_TOP_TRACKS,
   DUAL_REF_COLORS,
   GLOSSARY_MAX_ENTRIES,
-  BUILTIN_GENERAL_GLOSSARY,
-  BUILTIN_WUWA_GLOSSARY,
-  BUILTIN_GENSHIN_GLOSSARY,
-  BUILTIN_HSR_GLOSSARY,
-  BUILTIN_ZZZ_GLOSSARY,
-  BUILTIN_ARKNIGHTS_GLOSSARY,
-  GLOSSARY_PACK_REGISTRY,
-  BUILTIN_GLOSSARY_ENTRIES,
+  get BUILTIN_GENERAL_GLOSSARY() { return getGlossariesStore().BUILTIN_GENERAL_GLOSSARY || _EMPTY_FROZEN_ARR; },
+  get BUILTIN_WUWA_GLOSSARY() { return getGlossariesStore().BUILTIN_WUWA_GLOSSARY || _EMPTY_FROZEN_ARR; },
+  get BUILTIN_GENSHIN_GLOSSARY() { return getGlossariesStore().BUILTIN_GENSHIN_GLOSSARY || _EMPTY_FROZEN_ARR; },
+  get BUILTIN_HSR_GLOSSARY() { return getGlossariesStore().BUILTIN_HSR_GLOSSARY || _EMPTY_FROZEN_ARR; },
+  get BUILTIN_ZZZ_GLOSSARY() { return getGlossariesStore().BUILTIN_ZZZ_GLOSSARY || _EMPTY_FROZEN_ARR; },
+  get BUILTIN_ARKNIGHTS_GLOSSARY() { return getGlossariesStore().BUILTIN_ARKNIGHTS_GLOSSARY || _EMPTY_FROZEN_ARR; },
+  get GLOSSARY_PACK_REGISTRY() { return getGlossariesStore().GLOSSARY_PACK_REGISTRY || _EMPTY_FROZEN_ARR; },
+  get BUILTIN_GLOSSARY_ENTRIES() { return getGlossariesStore().BUILTIN_GLOSSARY_ENTRIES || _EMPTY_FROZEN_ARR; },
   detectGlossaryPacksFromText,
   resolveGlossaryPackOptions,
   clampLiveSubtitleLines,
@@ -1333,6 +1597,7 @@ const ImmerseTL_Common = {
   CHANNEL_PROFILE_MAX,
   pickChannelProfileSettings,
   validateChannelProfiles,
+  validateCustomPresets,
   buildBackupPayload,
   parseBackupPayload,
   FONT_FAMILIES,
@@ -1345,6 +1610,7 @@ const ImmerseTL_Common = {
   validateGlossaryEntries,
   mergeGlossaryEntries,
   isSafeDirectProperNoun,
+  katakanaToRomaji,
   applyGlossaryPreTranslate,
   applyGlossaryPostTranslate,
   restoreGlossaryRomaji,

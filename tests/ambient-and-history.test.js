@@ -198,6 +198,7 @@ test('Feature #3 (Dynamic Video Ambient Glow) & Feature #4 (Interactive Timestam
 
     // Playing video -> samples bottom 35% (sy = Math.floor(1080 * 0.65) = 702)
     mockVideo.paused = false;
+    mockOverlay.classList.add('itl-has-caption');
     ambientGlow.syncState();
     assert.strictEqual(ambientGlow.isRunning, true, 'Sampler interval started');
     assert.ok(lastDrawImageArgs, 'drawImage should be called');

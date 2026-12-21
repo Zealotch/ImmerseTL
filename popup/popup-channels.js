@@ -33,6 +33,7 @@
     let channelProfilesMap = {};
     let disabledChannelsList = [];
     let activeChannelInfo = null;
+    let isPinnedListDirty = true;
 
     function renderChannelProfileUI() {
       const keys = Object.keys(channelProfilesMap);
@@ -69,6 +70,11 @@
       }
 
       if (channelPinnedList) {
+        if (channelPinnedList.classList && !channelPinnedList.classList.contains('open')) {
+          isPinnedListDirty = true;
+          return;
+        }
+        isPinnedListDirty = false;
         channelPinnedList.innerHTML = '';
         if (keys.length === 0 && disabledChannelsList.length === 0) {
           const empty = document.createElement('div');
@@ -173,8 +179,12 @@
     if (toggleChannelListBtn && channelPinnedList) {
       toggleChannelListBtn.addEventListener('click', () => {
         if (channelPinnedList.classList) {
-          if (channelPinnedList.classList.contains('open')) channelPinnedList.classList.remove('open');
-          else channelPinnedList.classList.add('open');
+          if (channelPinnedList.classList.contains('open')) {
+            channelPinnedList.classList.remove('open');
+          } else {
+            channelPinnedList.classList.add('open');
+            if (isPinnedListDirty) renderChannelProfileUI();
+          }
         }
       });
     }
@@ -182,6 +192,10 @@
     if (pinChannelBtn) {
       pinChannelBtn.addEventListener('click', () => {
         if (!activeChannelInfo || !activeChannelInfo.key) return;
+        if (!Object.prototype.hasOwnProperty.call(channelProfilesMap, activeChannelInfo.key) && Object.keys(channelProfilesMap).length >= 200) {
+          showToast('⚠️ Maximum 200 channel profiles reached');
+          return;
+        }
         const snapshot = typeof getChannelSnapshot === 'function' ? getChannelSnapshot() : {};
         channelProfilesMap[activeChannelInfo.key] = {
           key: activeChannelInfo.key,
@@ -212,6 +226,10 @@
           disabledChannelsList.splice(idx, 1);
           showToast('🔊 Channel Unmuted');
         } else {
+          if (disabledChannelsList.length >= 200) {
+            showToast('⚠️ Maximum 200 muted channels reached');
+            return;
+          }
           disabledChannelsList.push(normKey);
           showToast('🚫 Channel Muted');
         }
@@ -232,7 +250,7 @@
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = `immerselt-backup-${new Date().toISOString().slice(0, 10)}.json`;
+          a.download = `immersetl-backup-${new Date().toISOString().slice(0, 10)}.json`;
           if (document.body && typeof document.body.appendChild === 'function') {
             document.body.appendChild(a);
           }
@@ -281,7 +299,13 @@
       });
     }
 
-    queryActiveYouTubeChannel();
+    if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(() => queryActiveYouTubeChannel(), { timeout: 250 });
+    } else if (typeof setTimeout === 'function') {
+      setTimeout(() => queryActiveYouTubeChannel(), 80);
+    } else {
+      queryActiveYouTubeChannel();
+    }
 
     function syncFromStorage(items) {
       if (!items || typeof items !== 'object') return;

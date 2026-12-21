@@ -3,4 +3,5 @@ scratch/
 *.log
 *_output.txt
 output.txt
-
+repomix*.xml
+ZIP/
