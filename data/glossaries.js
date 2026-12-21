@@ -2823,6 +2823,28 @@ const BUILTIN_GLOSSARY_ENTRIES = Object.freeze([
         'cantarella', '칸타렐라', 'カンタレラ', 'cartethyia', '카르티시아', 'カルテジア', 'fleurdelys', '플뢰르드리스', 'フルールドリス',
         'phrolova', '플로로', 'フローヴァ', 'galbrena', '갈브레나', 'ciaccona', 'シャコンヌ', 'aemeath', '에이메스', 'luuk herssen', '루크 헤르센'
       ],
+      asrAliases: Object.freeze([
+        // JP ASR homophones
+        { source: '脅迫者', target: 'Rover' },
+        { source: '漂白者', target: 'Rover' },
+        { source: '表白者', target: 'Rover' },
+        { source: '共鳴社', target: 'Resonator' },
+        { source: '音街', target: 'Echo' },
+        { source: '音外', target: 'Echo' },
+        { source: '今市', target: 'Jinhsi' },
+        // KR ASR homophones
+        { source: '방탕자', target: 'Rover' },
+        { source: '박랑자', target: 'Rover' },
+        { source: '방람자', target: 'Rover' },
+        { source: '황랑자', target: 'Rover' },
+        // Pass-2 EN/ID literal rescue (only active with WuWa pack)
+        { source: 'Blackmailer', target: 'Rover' },
+        { source: 'Pemeras', target: 'Rover' },
+        { source: 'Drifter', target: 'Rover' },
+        { source: 'Nomad', target: 'Rover' },
+        { source: 'Vagabond', target: 'Rover' },
+        { source: 'Bleacher', target: 'Rover' }
+      ]),
       entries: BUILTIN_WUWA_GLOSSARY
     },
     {

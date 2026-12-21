@@ -31,6 +31,14 @@ window.ImmerseTL = window.ImmerseTL || {};
   let translatedIsLive = false;
   let revealTimerId = null;
   let revealToken = 0;
+  let activeStitchWindow = null;
+
+  const TERMINAL_PUNCT_RE = /[.!?。！？…]$/;
+  const SPEAKER_TAG_START_RE = /^(?:【|\[|[-–—]\s+|[A-Z][a-zA-Z0-9\s]{0,16}:\s+|[^\s:：]{1,10}：)/;
+
+  function clearActiveStitch() {
+    activeStitchWindow = null;
+  }
 
   function clamp(val, min, max) {
     return Math.min(Math.max(val, min), max);
@@ -124,6 +132,7 @@ window.ImmerseTL = window.ImmerseTL || {};
   function resetCues(videoId = '') {
     const nextVid = videoId ? String(videoId) : '';
     if (nextVid && activeVideoId && nextVid === activeVideoId) {
+      activeStitchWindow = null;
       cancelReveal();
       return;
     }
@@ -132,6 +141,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     originalIsLive = false;
     translatedIsLive = false;
     activeVideoId = nextVid;
+    activeStitchWindow = null;
     cancelReveal();
   }
 
@@ -222,7 +232,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     return { startMs, endMs, spokenEndMs, durationMs: Math.max(800, endMs - startMs) };
   }
 
-  function findActiveCue(mode, captionText, nowVideoMs) {
+  function findActiveCueWithIndex(mode, captionText, nowVideoMs) {
     const list = mode === 'yt-instant' ? translatedCues : originalCues;
     if (!Array.isArray(list) || list.length === 0) return null;
     if (typeof nowVideoMs !== 'number' || !Number.isFinite(nowVideoMs)) return null;
@@ -257,6 +267,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (total > bestScore) {
         bestScore = total;
         bestCue = {
+          idx: i,
           cue,
           startMs: times.startMs,
           endMs: times.endMs,
@@ -271,6 +282,122 @@ window.ImmerseTL = window.ImmerseTL || {};
       return null;
     }
     return bestCue;
+  }
+
+  function findActiveCue(mode, captionText, nowVideoMs) {
+    const matched = findActiveCueWithIndex(mode, captionText, nowVideoMs);
+    if (!matched) return null;
+    return {
+      cue: matched.cue,
+      startMs: matched.startMs,
+      endMs: matched.endMs,
+      spokenEndMs: matched.spokenEndMs,
+      durationMs: matched.durationMs,
+      textScore: matched.textScore
+    };
+  }
+
+  function resolveStitchedVodCue({ mode = 'extension', captionText = '', isLive = false, isDual = false, video = null } = {}) {
+    if (mode !== 'extension' || isLive === true || originalIsLive === true || originalCues.length < 2) {
+      return null;
+    }
+    const playback = getVideoPlaybackState(video);
+    if (!playback || playback.isLive) return null;
+
+    const matched = findActiveCueWithIndex('extension', captionText, playback.timeMs);
+    if (!matched || matched.textScore < 0.65) return null;
+
+    const idx = matched.idx;
+    if (activeStitchWindow && activeStitchWindow.videoId === activeVideoId && idx >= activeStitchWindow.startIdx && idx <= activeStitchWindow.endIdx) {
+      return {
+        ...activeStitchWindow,
+        cueCount: (activeStitchWindow.endIdx - activeStitchWindow.startIdx + 1),
+        isContinuation: idx > activeStitchWindow.startIdx
+      };
+    }
+
+    const firstText = String(originalCues[idx].t || '').trim();
+    if (!firstText || TERMINAL_PUNCT_RE.test(firstText)) return null;
+
+    const maxCues = isDual ? 2 : 3;
+    const maxLatinChars = isDual ? 125 : 180;
+    const maxCjkChars = isDual ? 42 : 62;
+    const maxGapMs = 650;
+
+    const firstTimes = resolveCueEndTimes(originalCues[idx], 'extension');
+    let accText = firstText;
+    let endIdx = idx;
+    let lastTimes = firstTimes;
+    const cueTexts = [firstText];
+
+    const lastCandidate = Math.min(originalCues.length - 1, idx + maxCues - 1);
+    for (let nextIdx = idx + 1; nextIdx <= lastCandidate; nextIdx++) {
+      const prevCue = originalCues[nextIdx - 1];
+      const nextCue = originalCues[nextIdx];
+      const prevEndMs = resolveCueEndTimes(prevCue, 'extension').endMs;
+      if ((nextCue.s - prevEndMs) > maxGapMs || nextCue.s < prevEndMs - 500) break;
+
+      const nextText = String(nextCue.t || '').trim();
+      if (!nextText || SPEAKER_TAG_START_RE.test(nextText)) break;
+
+      const joined = joinFragments(accText, nextText);
+      const nextTimes = resolveCueEndTimes(nextCue, 'extension');
+      const cjkCount = (joined.match(CJK_GLOBAL_RE) || []).length;
+      const isCjkDominant = cjkCount >= Math.ceil(joined.length * 0.35);
+      if ((isCjkDominant ? joined.length > maxCjkChars : joined.length > maxLatinChars) || (nextTimes.endMs - firstTimes.startMs) > 9500) {
+        break;
+      }
+
+      accText = joined;
+      endIdx = nextIdx;
+      lastTimes = nextTimes;
+      cueTexts.push(nextText);
+      if (TERMINAL_PUNCT_RE.test(nextText)) break;
+    }
+
+    if (endIdx === idx) return null;
+
+    activeStitchWindow = {
+      stitchId: `${activeVideoId || 'vod'}:${idx}-${endIdx}`,
+      videoId: activeVideoId,
+      startIdx: idx,
+      endIdx,
+      startMs: firstTimes.startMs,
+      endMs: lastTimes.endMs,
+      spokenEndMs: lastTimes.spokenEndMs,
+      stitchedText: accText,
+      stitchedNorm: normalizeForMatch(accText),
+      cueTexts,
+      cueNorms: cueTexts.map(normalizeForMatch)
+    };
+
+    return {
+      ...activeStitchWindow,
+      cueCount: endIdx - idx + 1,
+      isContinuation: false
+    };
+  }
+
+  function getActiveStitchTiming(mode, text, nowVideoMs) {
+    if (mode !== 'extension' || !activeStitchWindow || activeStitchWindow.videoId !== activeVideoId) {
+      return null;
+    }
+    if (typeof nowVideoMs !== 'number' || !Number.isFinite(nowVideoMs)) return null;
+    if (nowVideoMs < activeStitchWindow.startMs - 500 || nowVideoMs > activeStitchWindow.endMs + 500) {
+      return null;
+    }
+    if (!text) return activeStitchWindow;
+    const norm = normalizeForMatch(text);
+    if (!norm) return null;
+    if (computeCueTextScore(activeStitchWindow.stitchedNorm, norm) >= 0.65) {
+      return activeStitchWindow;
+    }
+    for (let i = 0; i < activeStitchWindow.cueNorms.length; i++) {
+      if (computeCueTextScore(activeStitchWindow.cueNorms[i], norm) >= 0.65) {
+        return activeStitchWindow;
+      }
+    }
+    return null;
   }
 
   function splitByBalancedUnits(text, targetParts) {
@@ -377,7 +504,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     // TL Extension mode (word-level spoken end + adaptive reading tail)
     if (!modeIsLive) {
       const playback = getVideoPlaybackState(video);
-      const matched = playback ? findActiveCue('extension', text, playback.timeMs) : null;
+      const stitchTiming = playback ? getActiveStitchTiming('extension', text, playback.timeMs) : null;
+      const matched = stitchTiming || (playback ? findActiveCue('extension', text, playback.timeMs) : null);
       if (matched && playback && !playback.paused && !playback.ended) {
         const remainingVoiceMs = Math.max(0, (matched.spokenEndMs - playback.timeMs) / playback.rate);
         if (isHoldOff) {
@@ -401,7 +529,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (modeIsLive) return 0;
     const playback = getVideoPlaybackState(videoOverride);
     if (!playback || playback.isLive || playback.paused || playback.ended) return 0;
-    const matched = findActiveCue(mode, text, playback.timeMs);
+    const stitchTiming = getActiveStitchTiming(mode, text, playback.timeMs);
+    const matched = stitchTiming || findActiveCue(mode, text, playback.timeMs);
     if (!matched) return 0;
     const targetEnd = mode === 'yt-instant' ? matched.endMs : matched.spokenEndMs;
     const rem = Math.round((targetEnd - playback.timeMs) / playback.rate);
@@ -424,7 +553,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     const playback = getVideoPlaybackState(video);
     if (!playback || playback.isLive) return null;
 
-    const matched = findActiveCue(mode, rawText || text, playback.timeMs);
+    const stitchTiming = getActiveStitchTiming(mode, rawText || text, playback.timeMs);
+    const matched = stitchTiming || findActiveCue(mode, rawText || text, playback.timeMs);
     if (!matched) return null;
 
     const targetEndMs = mode === 'yt-instant' ? matched.endMs : matched.spokenEndMs;
@@ -436,7 +566,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (segments.length < 2) return null;
 
     const totalLen = Math.max(1, text.length);
-    const hasWordOffsets = mode === 'extension' && Array.isArray(matched.cue.w) && matched.cue.w.length >= 4;
+    const hasWordOffsets = !stitchTiming && mode === 'extension' && matched.cue && Array.isArray(matched.cue.w) && matched.cue.w.length >= 4;
 
     const steps = [];
     let cumulativeText = '';
@@ -571,6 +701,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     ingestTimedtextCues,
     resetCues,
     findActiveCue,
+    resolveStitchedVodCue,
+    clearActiveStitch,
     splitIntoReadableSegments,
     computeAdaptiveHoldMs,
     getRemainingVoiceMs,

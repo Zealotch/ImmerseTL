@@ -637,7 +637,21 @@ function getMergedGlossaryEntries(customEntries, options = {}) {
   const hsrList = store.BUILTIN_HSR_GLOSSARY || _EMPTY_FROZEN_ARR;
   const zzzList = store.BUILTIN_ZZZ_GLOSSARY || _EMPTY_FROZEN_ARR;
   const arknightsList = store.BUILTIN_ARKNIGHTS_GLOSSARY || _EMPTY_FROZEN_ARR;
-  const storeVer = `${genList.length}|${wuwaList.length}|${genshinList.length}|${hsrList.length}|${zzzList.length}|${arknightsList.length}`;
+  const packRegistry = store.GLOSSARY_PACK_REGISTRY || _EMPTY_FROZEN_ARR;
+  const activeAliases = [];
+  for (let i = 0; i < packRegistry.length; i++) {
+    const pack = packRegistry[i];
+    if (!pack || !Array.isArray(pack.asrAliases) || pack.asrAliases.length === 0) continue;
+    const isPackOn = (
+      (pack.optionKey === 'includeWuwa' && incWuwa) ||
+      (pack.optionKey === 'includeGenshin' && incGenshin) ||
+      (pack.optionKey === 'includeHsr' && incHsr) ||
+      (pack.optionKey === 'includeZzz' && incZzz) ||
+      (pack.optionKey === 'includeArknights' && incArknights)
+    );
+    if (isPackOn) activeAliases.push(...pack.asrAliases);
+  }
+  const storeVer = `${genList.length}|${wuwaList.length}|${genshinList.length}|${hsrList.length}|${zzzList.length}|${arknightsList.length}|${activeAliases.length}`;
   const cacheKey = `${storeVer}|${incWuwa ? 1 : 0}${incGenshin ? 1 : 0}${incHsr ? 1 : 0}${incZzz ? 1 : 0}${incArknights ? 1 : 0}|${custom.length}|${customKey}`;
   if (cacheKey === _mergedGlossaryCacheKey && _mergedGlossaryCacheVal) {
     return _mergedGlossaryCacheVal;
@@ -649,6 +663,7 @@ function getMergedGlossaryEntries(customEntries, options = {}) {
   if (incHsr) builtins.push(...hsrList);
   if (incZzz) builtins.push(...zzzList);
   if (incArknights) builtins.push(...arknightsList);
+  if (activeAliases.length > 0) builtins.push(...activeAliases);
   const seen = new Set();
   const seenNormalized = new Set();
   for (const e of custom) {
@@ -1084,14 +1099,24 @@ function buildGlossaryPattern(entries) {
     const isLatinWord = (mask & 3) === 0 && /^[A-Za-z0-9\u00C0-\u024F\u1E00-\u1EFF][A-Za-z0-9\u00C0-\u024F\u1E00-\u1EFF\s\-'’.:+#/]*$/.test(src);
     const isCyrillicWord = (mask & 3) === 0 && /^[\u0400-\u04FF0-9][\u0400-\u04FF0-9\s\-']*$/.test(src);
     let part;
+    let partPost = null;
     if (!isCustom && /^[\u30A0-\u30FF]{2}$/.test(src)) {
       part = `(?<![\\u30A0-\\u30FF])${escaped}(?![\\u30A0-\\u30FF])`;
+    } else if (/^[\u30A0-\u30FF]{4,}$/.test(src) && src.includes('ー') && !/[・·]/.test(src)) {
+      part = escaped.replace(/ー/g, 'ー?');
+      const noLongKey = src.replace(/ー/g, '').toLowerCase();
+      if (noLongKey && !normalizedLookup.has(noLongKey)) {
+        normalizedLookup.set(noLongKey, sorted[i]);
+      }
     } else if (!isCustom && /^[\uAC00-\uD7AF]{2}$/.test(src)) {
-      part = `(?<![\\uAC00-\\uD7AF])${escaped}(?=$|[^\\uAC00-\\uD7AF]|[은는이가을를의도에와과로야아랑께만님씨네지요다]|까지|부터|한테|에게|처럼|보다|이랑|하고)`;
+      part = `(?<![\\uAC00-\\uD7AF])${escaped}(?=$|[^\\uAC00-\\uD7AF]|[은는이가을를의도에와과로야아랑께만님씨네지요다였예으밖조마라팟덱팀전픽맘]|까지|부터|한테|에게|처럼|보다|이랑|하고)`;
     } else if (isLatinWord) {
       const lead = '(?<![A-Za-z0-9\\u00C0-\\u024F\\u1E00-\\u1EFF])';
       const trail = '(?![A-Za-z0-9\\u00C0-\\u024F\\u1E00-\\u1EFF])';
       part = `${lead}${escaped}${trail}`;
+      if (src.length >= 5) {
+        partPost = `${lead}${escaped}(?:nya|ku|mu|'s|s)?${trail}`;
+      }
     } else if (isCyrillicWord) {
       part = `(?<![\\u0400-\\u04FF0-9])${escaped}(?![\\u0400-\\u04FF0-9])`;
     } else if (isPureNonAscii && /[\s・·]/.test(src)) {
@@ -1104,7 +1129,7 @@ function buildGlossaryPattern(entries) {
     if (!isLatinWord && !isCyrillicWord && /^[0-9]/.test(src)) {
       part = `(?<![0-9])${part}`;
     }
-    compiledItems.push({ rawLen: src.length, part, mask, isCustom, postOnly: false });
+    compiledItems.push({ rawLen: src.length, part, partPost, mask, isCustom, postOnly: false });
 
     const normKey = normalizeGlossaryLookupKey(src);
     if (!normalizedLookup.has(normKey)) {
@@ -1168,7 +1193,7 @@ function selectGlossaryRegexForText(matcher, text, options = {}) {
     if (isPrePass && it.postOnly) continue;
     if ((it.mask & ~textMask) !== 0) continue;
     if (skipBuiltinLatin && !it.isCustom && (it.mask & 3) === 0 && (it.mask & 4) !== 0) continue;
-    parts.push(it.part);
+    parts.push((!isPrePass && it.partPost) ? it.partPost : it.part);
   }
 
   const rx = parts.length > 0 ? new RegExp(`(${parts.join('|')})`, 'gi') : null;
@@ -1217,6 +1242,87 @@ function resolveGlossaryHonorific(rawHonorific, targetLang) {
   return GLOSSARY_HONORIFIC_MAP[rawHonorific.toLowerCase()] || '';
 }
 
+const GLOSSARY_SYNTHETIC_PLACEHOLDERS = ['Kaelor', 'Veyra', 'Tovak', 'Mirel', 'Sorenth', 'Lyris', 'Davora', 'Nyrak'];
+const GLOSSARY_LATIN_TARGETS = new Set(['en', 'id', 'ms', 'es', 'fr', 'de', 'pt', 'it', 'vi', 'tl', 'nl', 'pl', 'tr']);
+const GLOSSARY_PROPER_NOUN_RE = /^[A-Z][a-zA-Z'\-]+(?:\s+[A-Z][a-zA-Z'\-]+)?$/;
+
+const HIRA_DIGRAPH_MAP = {
+  'きゃ': 'kya', 'きゅ': 'kyu', 'きょ': 'kyo',
+  'しゃ': 'sha', 'しゅ': 'shu', 'しょ': 'sho',
+  'ちゃ': 'cha', 'ちゅ': 'chu', 'ちょ': 'cho',
+  'にゃ': 'nya', 'にゅ': 'nyu', 'にょ': 'nyo',
+  'ひゃ': 'hya', 'ひゅ': 'hyu', 'ひょ': 'hyo',
+  'みゃ': 'mya', 'みゅ': 'myu', 'みょ': 'myo',
+  'りゃ': 'rya', 'りゅ': 'ryu', 'りょ': 'ryo',
+  'ぎゃ': 'gya', 'ぎゅ': 'gyu', 'ぎょ': 'gyo',
+  'じゃ': 'ja', 'じゅ': 'ju', 'じょ': 'jo',
+  'びゃ': 'bya', 'びゅ': 'byu', 'びょ': 'byo',
+  'ぴゃ': 'pya', 'ぴゅ': 'pyu', 'ぴょ': 'pyo',
+  'ふぁ': 'fa', 'ふぃ': 'fi', 'ふぇ': 'fe', 'ふぉ': 'fo',
+  'てぃ': 'ti', 'でぃ': 'di', 'うぃ': 'wi', 'うぇ': 'we', 'うぉ': 'wo',
+  'ゔぁ': 'va', 'ゔぃ': 'vi', 'ゔぇ': 've', 'ゔぉ': 'vo', 'ゔゅ': 'vyu'
+};
+const HIRA_MONO_MAP = {
+  'あ': 'a', 'い': 'i', 'う': 'u', 'え': 'e', 'お': 'o',
+  'ぁ': 'a', 'ぃ': 'i', 'ぅ': 'u', 'ぇ': 'e', 'ぉ': 'o',
+  'か': 'ka', 'き': 'ki', 'く': 'ku', 'け': 'ke', 'こ': 'ko',
+  'さ': 'sa', 'し': 'shi', 'す': 'su', 'せ': 'se', 'そ': 'so',
+  'た': 'ta', 'ち': 'chi', 'つ': 'tsu', 'て': 'te', 'と': 'to',
+  'な': 'na', 'に': 'ni', 'ぬ': 'nu', 'ね': 'ne', 'の': 'no',
+  'は': 'ha', 'ひ': 'hi', 'ふ': 'fu', 'へ': 'he', 'ほ': 'ho',
+  'ま': 'ma', 'み': 'mi', 'む': 'mu', 'め': 'me', 'も': 'mo',
+  'や': 'ya', 'ゆ': 'yu', 'よ': 'yo',
+  'ゃ': 'ya', 'ゅ': 'yu', 'ょ': 'yo',
+  'ら': 'ra', 'り': 'ri', 'る': 'ru', 'れ': 're', 'ろ': 'ro',
+  'わ': 'wa', 'を': 'o', 'ん': 'n',
+  'が': 'ga', 'ぎ': 'gi', 'ぐ': 'gu', 'げ': 'ge', 'ご': 'go',
+  'ざ': 'za', 'じ': 'ji', 'ず': 'zu', 'ぜ': 'ze', 'ぞ': 'zo',
+  'だ': 'da', 'ぢ': 'ji', 'づ': 'zu', 'で': 'de', 'ど': 'do',
+  'ば': 'ba', 'び': 'bi', 'ぶ': 'bu', 'べ': 'be', 'ぼ': 'bo',
+  'ぱ': 'pa', 'ぴ': 'pi', 'ぷ': 'pu', 'ぺ': 'pe', 'ぽ': 'po',
+  'ゔ': 'vu'
+};
+
+function kanaToRomaji(src) {
+  if (!src || typeof src !== 'string') return '';
+  if (/[\u4e00-\u9fff\u3400-\u4dbf]/.test(src)) return '';
+  if (!/[\u3040-\u30ff]/.test(src)) return '';
+  const hira = src.replace(/[\u30a1-\u30f6]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+  let out = '';
+  for (let i = 0; i < hira.length; i++) {
+    const ch = hira[i];
+    if (ch === 'っ') {
+      const nextTwo = hira.slice(i + 1, i + 3);
+      const nextRom = HIRA_DIGRAPH_MAP[nextTwo] || HIRA_MONO_MAP[hira[i + 1]] || '';
+      if (nextRom) {
+        out += nextRom.startsWith('ch') ? 't' : nextRom[0];
+      }
+      continue;
+    }
+    if (ch === 'ー') {
+      const m = out.match(/[aeiou]$/i);
+      if (m) out += m[0];
+      continue;
+    }
+    const two = hira.slice(i, i + 2);
+    if (two.length === 2 && HIRA_DIGRAPH_MAP[two]) {
+      out += HIRA_DIGRAPH_MAP[two];
+      i++;
+      continue;
+    }
+    if (HIRA_MONO_MAP[ch]) {
+      out += HIRA_MONO_MAP[ch];
+      continue;
+    }
+    if (/^[\s.,!?'"()\-:;。、！？「」『』・…]+$/.test(ch)) {
+      out += ch === '。' ? '. ' : (ch === '、' ? ', ' : (ch === '！' ? '!' : (ch === '？' ? '?' : (ch === '・' ? ' ' : ch))));
+      continue;
+    }
+    return '';
+  }
+  return out.split(/\r?\n/).map(line => line.replace(/[ \t]{2,}/g, ' ').trim()).join('\n').trim();
+}
+
 function applyGlossaryPreTranslate(text, entries, options = {}) {
   if (!text || typeof text !== 'string') return { maskedText: text || '', tokens: [] };
   const matcher = buildGlossaryPattern(entries);
@@ -1224,8 +1330,14 @@ function applyGlossaryPreTranslate(text, entries, options = {}) {
   if (!rx) return { maskedText: text, tokens: [] };
 
   const allowNaturalNouns = Boolean(options && options.naturalNouns === true);
+  const allowSynthetic = Boolean(options && options.syntheticPlaceholders === true);
   const targetLang = options && options.targetLang ? options.targetLang : '';
+  const baseTargetLang = String(targetLang || '').toLowerCase().split('-')[0];
+  const isLatinTarget = GLOSSARY_LATIN_TARGETS.has(baseTargetLang);
+  const textLower = text.toLowerCase();
   const trimmedLen = text.trim().length;
+  let synthIdx = 0;
+  const targetToSynth = new Map();
 
   const tokens = [];
   let maskedText = text.replace(rx, (...args) => {
@@ -1234,7 +1346,7 @@ function applyGlossaryPreTranslate(text, entries, options = {}) {
     const fullStr = args[args.length - 1];
     const lowerMatched = matched.toLowerCase();
     const normMatched = normalizeGlossaryLookupKey(matched);
-    const entry = matcher.lookup.get(lowerMatched) || (matcher.normalizedLookup && matcher.normalizedLookup.get(normMatched));
+    const entry = matcher.lookup.get(lowerMatched) || (matcher.normalizedLookup && (matcher.normalizedLookup.get(normMatched) || matcher.normalizedLookup.get(lowerMatched.replace(/ー/g, ''))));
     if (!entry) return matched;
     const isCustom = matcher.customSourceSet ? (matcher.customSourceSet.has(lowerMatched) || matcher.customSourceSet.has(entry.source.toLowerCase())) : false;
     const hasTrailingHonorific = typeof fullStr === 'string' && GLOSSARY_HONORIFIC_PREFIX_RE.test(fullStr.slice(offset + matched.length));
@@ -1244,6 +1356,34 @@ function applyGlossaryPreTranslate(text, entries, options = {}) {
     if (allowNaturalNouns && !isCustom && !hasTrailingHonorific && trimmedLen > matched.length && isSafeDirectProperNoun(entry.target, targetLang)) {
       tokens.push({ token: entry.target, source: matched, target: entry.target, isDirectNoun: true });
       return entry.target;
+    }
+
+    // Typed Semantic Placeholder: use a synthetic human proper-noun so NMT preserves person grammar/particles.
+    const cleanTarget = String(entry.target || '').trim();
+    if (
+      allowSynthetic &&
+      allowNaturalNouns &&
+      isLatinTarget &&
+      !isCustom &&
+      !hasTrailingHonorific &&
+      trimmedLen > matched.length &&
+      GLOSSARY_PROPER_NOUN_RE.test(cleanTarget) &&
+      !GLOSSARY_SAFE_DIRECT_NOUNS.has(cleanTarget.toLowerCase())
+    ) {
+      const targetLower = cleanTarget.toLowerCase();
+      if (targetToSynth.has(targetLower)) {
+        const reused = targetToSynth.get(targetLower);
+        tokens.push({ token: reused, source: matched, target: entry.target, isDirectNoun: false, isSyntheticPlaceholder: true });
+        return reused;
+      }
+      while (synthIdx < GLOSSARY_SYNTHETIC_PLACEHOLDERS.length) {
+        const cand = GLOSSARY_SYNTHETIC_PLACEHOLDERS[synthIdx++];
+        if (!textLower.includes(cand.toLowerCase())) {
+          targetToSynth.set(targetLower, cand);
+          tokens.push({ token: cand, source: matched, target: entry.target, isDirectNoun: false, isSyntheticPlaceholder: true });
+          return cand;
+        }
+      }
     }
 
     const token = `ZXQ${tokens.length}QXZ`;
@@ -1265,13 +1405,84 @@ function applyGlossaryPreTranslate(text, entries, options = {}) {
   return { maskedText, tokens };
 }
 
-function buildFlexibleTokenRegex(token, isDirectNoun = false) {
-  if (isDirectNoun) {
+function buildFlexibleTokenRegex(token, isDirectNoun = false, isSyntheticPlaceholder = false) {
+  if (isDirectNoun || isSyntheticPlaceholder) {
     return new RegExp(`\\b${escapeGlossaryRegex(token)}\\b`, 'gi');
   }
   const m = /^ZXQ(\d+)QXZ$/i.exec(String(token || ''));
   if (m) return new RegExp(`ZXQ\\s*${m[1]}\\s*QXZ`, 'gi');
   return new RegExp(escapeGlossaryRegex(token), 'gi');
+}
+
+const FUZZY_COMMON_WORDS = new Set([
+  'before', 'during', 'always', 'though', 'really', 'should', 'around', 'before',
+  'between', 'through', 'without', 'against', 'nothing', 'another', 'because',
+  'someone', 'everyone', 'already', 'perhaps', 'however', 'actually', 'together',
+  'remember', 'anything', 'something', 'continue', 'complete', 'anything',
+  'character', 'battle', 'strong', 'please', 'thanks', 'sorry', 'welcome',
+  'stream', 'gaming', 'video', 'youtube', 'channel', 'comment', 'subscribe',
+  'sekarang', 'dengan', 'adalah', 'karena', 'bahwa', 'mereka', 'seperti', 'menjadi',
+  'sangat', 'tetapi', 'namun', 'bukan', 'semua', 'banyak', 'sedang', 'sudah'
+]);
+
+function editDistanceAtMost1(a, b) {
+  if (a === b) return 0;
+  const la = a.length;
+  const lb = b.length;
+  if (Math.abs(la - lb) > 1) return 2;
+  let i = 0;
+  let j = 0;
+  let diffs = 0;
+  while (i < la && j < lb) {
+    if (a[i] === b[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    diffs++;
+    if (diffs > 1) return 2;
+    if (la > lb) i++;
+    else if (lb > la) j++;
+    else { i++; j++; }
+  }
+  if (i < la || j < lb) diffs++;
+  return diffs <= 1 ? 1 : 2;
+}
+
+function applyFuzzyProperNounRescue(text, entries) {
+  if (!text || typeof text !== 'string' || !Array.isArray(entries) || entries.length <= 5) {
+    return text || '';
+  }
+  const byFirstChar = new Map();
+  const exactLower = new Set();
+  for (let i = 0; i < entries.length; i++) {
+    const tgt = entries[i] && typeof entries[i].target === 'string' ? entries[i].target.trim() : '';
+    if (!tgt || !/^[A-Z][a-zA-Z]{5,}$/.test(tgt)) continue;
+    const low = tgt.toLowerCase();
+    if (exactLower.has(low)) continue;
+    exactLower.add(low);
+    const ch = low[0];
+    if (!byFirstChar.has(ch)) byFirstChar.set(ch, []);
+    byFirstChar.get(ch).push({ target: tgt, lower: low });
+  }
+  if (exactLower.size === 0) return text;
+
+  return text.replace(/\b([A-Z][a-zA-Z]{5,})\b/g, (tok) => {
+    const low = tok.toLowerCase();
+    if (exactLower.has(low) || FUZZY_COMMON_WORDS.has(low)) return tok;
+    const cands = byFirstChar.get(low[0]);
+    if (!cands) return tok;
+    let found = null;
+    for (let i = 0; i < cands.length; i++) {
+      const c = cands[i];
+      if (Math.abs(c.lower.length - low.length) > 1) continue;
+      if (editDistanceAtMost1(low, c.lower) === 1) {
+        if (found) return tok; // ambiguous -> skip
+        found = c.target;
+      }
+    }
+    return found || tok;
+  });
 }
 
 function applyGlossaryPostTranslate(translatedText, entries, tokens = [], options = {}) {
@@ -1283,8 +1494,20 @@ function applyGlossaryPostTranslate(translatedText, entries, tokens = [], option
   const rx = selectGlossaryRegexForText(matcher, out, Object.assign({ pass: 'post' }, options));
   if (rx) {
     out = out.replace(rx, (matched) => {
-      const entry = matcher.lookup.get(matched.toLowerCase()) || (matcher.normalizedLookup && matcher.normalizedLookup.get(normalizeGlossaryLookupKey(matched)));
-      return entry ? entry.target : matched;
+      const low = matched.toLowerCase();
+      const entry = matcher.lookup.get(low) || (matcher.normalizedLookup && (matcher.normalizedLookup.get(normalizeGlossaryLookupKey(matched)) || matcher.normalizedLookup.get(low.replace(/ー/g, ''))));
+      if (entry) return entry.target;
+      const enclMatch = matched.match(/^(.{5,}?)(nya|ku|mu|'s|s)$/i);
+      if (enclMatch) {
+        const baseEntry = matcher.lookup.get(enclMatch[1].toLowerCase());
+        if (baseEntry) {
+          const sfx = enclMatch[2];
+          return /^(?:nya|ku|mu)$/i.test(sfx)
+            ? `${baseEntry.target}-${sfx.toLowerCase()}`
+            : `${baseEntry.target}${sfx}`;
+        }
+      }
+      return matched;
     });
   }
 
@@ -1293,9 +1516,12 @@ function applyGlossaryPostTranslate(translatedText, entries, tokens = [], option
     for (const t of tokens) {
       if (!t || !t.token) continue;
       const replacement = t.honorific ? `${t.target}${t.honorific}` : t.target;
-      out = out.replace(buildFlexibleTokenRegex(t.token, t.isDirectNoun), () => replacement);
+      out = out.replace(buildFlexibleTokenRegex(t.token, t.isDirectNoun, t.isSyntheticPlaceholder === true), () => replacement);
     }
   }
+
+  // Pass 2C: bounded edit-distance=1 rescue for proper nouns when a game pack is active
+  out = applyFuzzyProperNounRescue(out, entries);
   return out;
 }
 
@@ -1306,7 +1532,7 @@ function restoreGlossaryRomaji(romajiText, tokens = []) {
   let out = romajiText;
   for (const t of tokens) {
     if (!t || !t.token) continue;
-    out = out.replace(buildFlexibleTokenRegex(t.token, t.isDirectNoun), () => t.source);
+    out = out.replace(buildFlexibleTokenRegex(t.token, t.isDirectNoun, t.isSyntheticPlaceholder === true), () => t.source);
   }
   return out;
 }
@@ -1611,6 +1837,7 @@ const ImmerseTL_Common = {
   mergeGlossaryEntries,
   isSafeDirectProperNoun,
   katakanaToRomaji,
+  kanaToRomaji,
   applyGlossaryPreTranslate,
   applyGlossaryPostTranslate,
   restoreGlossaryRomaji,

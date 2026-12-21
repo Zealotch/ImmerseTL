@@ -42,7 +42,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       trimmed.match(/^([^\x00-\x7F\s:：\[\]【】<0-9.!?。！？]{1,15}):\s+/) ||
       trimmed.match(/^([^\s:：\[\]【】]{1,15})：\s*/);
 
-    if (match) return match[1].trim();
+    if (match) return applyGlossaryToSpeakerName(match[1].trim());
 
     const jpQuote = trimmed.match(/^([^\s:：\[\]【】「」『』0-9.!?。！？]{1,10})(?:「[^」]+」|『[^』]+』)$/);
     if (
@@ -52,10 +52,31 @@ window.ImmerseTL = window.ImmerseTL || {};
       !JP_QUOTE_NON_SPEAKER_END_RE.test(jpQuote[1]) &&
       !JP_KANJI_VERB_ADJ_RE.test(jpQuote[1])
     ) {
-      return jpQuote[1].trim();
+      return applyGlossaryToSpeakerName(jpQuote[1].trim());
     }
 
     return '';
+  }
+
+  function applyGlossaryToSpeakerName(name) {
+    if (!name || (ITL.settings && ITL.settings.glossaryEnabled === false)) return name;
+    const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+    if (!commonApi || typeof commonApi.applyGlossaryPostTranslate !== 'function' || typeof commonApi.getMergedGlossaryEntries !== 'function') {
+      return name;
+    }
+    const s = ITL.settings || {};
+    const packOpts = typeof commonApi.resolveGlossaryPackOptions === 'function'
+      ? commonApi.resolveGlossaryPackOptions(s, ITL.autoDetectedPacks)
+      : {
+          includeWuwa: s.wuwaGlossaryEnabled === true,
+          includeGenshin: s.genshinGlossaryEnabled === true,
+          includeHsr: s.hsrGlossaryEnabled === true,
+          includeZzz: s.zzzGlossaryEnabled === true,
+          includeArknights: s.arknightsGlossaryEnabled === true
+        };
+    const entries = commonApi.getMergedGlossaryEntries(s.customGlossary, packOpts);
+    if (!entries || entries.length === 0) return name;
+    return commonApi.applyGlossaryPostTranslate(name, entries, [], { pass: 'post' }) || name;
   }
 
   /**

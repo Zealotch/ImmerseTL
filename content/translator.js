@@ -401,6 +401,23 @@ window.ImmerseTL = window.ImmerseTL || {};
     return { prefix: "", speaker: "", dialogue: trimmed };
   }
 
+  function applyGlossaryToSpeakerPrefix(prefix, speaker) {
+    if (!prefix || !speaker || !ITL.settings || ITL.settings.glossaryEnabled === false) {
+      return prefix;
+    }
+    const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+    if (!commonApi || typeof commonApi.applyGlossaryPostTranslate !== 'function') {
+      return prefix;
+    }
+    const entries = getActiveGlossaryEntries(speaker);
+    if (!entries || entries.length === 0) return prefix;
+    const translatedSpeaker = commonApi.applyGlossaryPostTranslate(speaker, entries, [], { pass: 'post' });
+    if (translatedSpeaker && translatedSpeaker !== speaker) {
+      return prefix.replace(speaker, translatedSpeaker);
+    }
+    return prefix;
+  }
+
   function reattachSpeakerPrefix(prefix, translatedDialogue) {
     if (!prefix) return translatedDialogue;
     if (!translatedDialogue) return prefix.trim();
@@ -517,6 +534,10 @@ window.ImmerseTL = window.ImmerseTL || {};
     // Only Japanese cues rely on Google's Romaji track; Korean/Chinese/Latin Dual mode shows original CC on top
     const script = detectScriptFamily(dialogue);
     if (script === 'hangul' || script === 'latin' || script === 'cyrillic') return false;
+    const commonApiRef = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+    if (commonApiRef && typeof commonApiRef.kanaToRomaji === 'function' && commonApiRef.kanaToRomaji(dialogue)) {
+      return false;
+    }
     if (/[\u3040-\u30ff]/.test(dialogue)) return true;
     if (script === 'cjk') {
       if (CHINESE_EXCLUSIVE_CHAR_RE.test(dialogue)) return false;
@@ -545,8 +566,10 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (prevScript !== 'other' && currScript !== 'other' && prevScript !== currScript) return false;
 
     const words = countWordsApprox(dialogue);
-    const maxWords = mode === 'accurate' ? CONTEXT_ACCURATE_MAX_WORDS : CONTEXT_MAX_WORDS;
-    const maxChars = mode === 'accurate' ? 95 : 45;
+    const activeLangHint = trackSourceLang || getSessionSourceLang();
+    const isProDrop = /[\u3040-\u30ff\uac00-\ud7af]/.test(dialogue) || activeLangHint === 'ja' || activeLangHint === 'ko';
+    const maxWords = mode === 'accurate' ? CONTEXT_ACCURATE_MAX_WORDS : (isProDrop ? 9 : CONTEXT_MAX_WORDS);
+    const maxChars = mode === 'accurate' ? 95 : (isProDrop ? 65 : 45);
     return words >= 1 && words <= maxWords && dialogue.length <= maxChars;
   }
 
@@ -584,7 +607,8 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function getCachedTranslation(text, targetLang) {
     if (!text || !text.trim()) return null;
-    const { prefix, dialogue: rawDialogue } = separateSpeakerPrefix(text);
+    const { prefix: rawPrefix, speaker, dialogue: rawDialogue } = separateSpeakerPrefix(text);
+    const prefix = applyGlossaryToSpeakerPrefix(rawPrefix, speaker);
     const dialogue = cleanAsrNoise(rawDialogue);
     const needRomaji = isDualRomajiNeededForDialogue(dialogue);
     const isCacheUsable = (entry) => entry !== undefined && (
@@ -753,7 +777,11 @@ window.ImmerseTL = window.ImmerseTL || {};
   function sendTranslationRequest(queryText, targetLang, reqId, timestamp, forcedSourceLang = 'auto', reqOptions = {}) {
     const isDualMode = isActiveDualMode();
     const wantOriginalTop = Boolean(ITL.settings && ITL.settings.dualTopTrack === 'original');
-    const needRomaji = !reqOptions.isRescue && (
+    const commonApiRef = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+    const localKanaRomaji = (!reqOptions.skipLocalRomaji && isDualMode && !wantOriginalTop && !reqOptions.isRescue && commonApiRef && typeof commonApiRef.kanaToRomaji === 'function')
+      ? commonApiRef.kanaToRomaji(queryText)
+      : '';
+    const needRomaji = !reqOptions.forceNoRomaji && !reqOptions.isRescue && !localKanaRomaji && (
       forcedSourceLang === 'ja'
         ? (isDualMode && !wantOriginalTop)
         : isDualRomajiNeededForDialogue(queryText)
@@ -768,8 +796,10 @@ window.ImmerseTL = window.ImmerseTL || {};
         const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
         const glossaryEntries = getActiveGlossaryEntries(queryText);
         const useNaturalNouns = forcedSourceLang === 'ko' || forcedSourceLang === 'ja' || /[\uac00-\ud7af\u3040-\u30ff]/.test(queryText);
+        const baseTgtForSynth = String(targetLang || '').toLowerCase().split('-')[0];
+        const useSyntheticPlaceholders = !needRomaji && LATIN_TARGET_LANGS.has(baseTgtForSynth);
         const preMasked = (glossaryEntries.length > 0 && commonApi && typeof commonApi.applyGlossaryPreTranslate === 'function')
-          ? commonApi.applyGlossaryPreTranslate(queryText, glossaryEntries, { pass: 'pre', naturalNouns: useNaturalNouns, targetLang })
+          ? commonApi.applyGlossaryPreTranslate(queryText, glossaryEntries, { pass: 'pre', naturalNouns: useNaturalNouns, syntheticPlaceholders: useSyntheticPlaceholders, targetLang })
           : { maskedText: queryText, tokens: [] };
 
         let outgoingText = preMasked.maskedText;
@@ -777,8 +807,8 @@ window.ImmerseTL = window.ImmerseTL || {};
         // (so user Custom Glossary always wins, and Japanese Dual Romaji stays faithful to spoken audio).
         if (!needRomaji) {
           outgoingText = normalizeStreamSlang(outgoingText, forcedSourceLang);
-          outgoingText = injectClauseBoundaries(outgoingText, forcedSourceLang);
         }
+        outgoingText = injectClauseBoundaries(outgoingText, forcedSourceLang);
 
         let isResolved = false;
         const fallbackTimeout = setTimeout(() => {
@@ -828,9 +858,9 @@ window.ImmerseTL = window.ImmerseTL || {};
             const finalTrans = (glossaryEntries.length > 0 && commonApi && typeof commonApi.applyGlossaryPostTranslate === 'function')
               ? commonApi.applyGlossaryPostTranslate(rawTrans, glossaryEntries, preMasked.tokens, { pass: 'post' })
               : rawTrans;
-            const finalRomaji = (preMasked.tokens.length > 0 && commonApi && typeof commonApi.restoreGlossaryRomaji === 'function')
+            const finalRomaji = ((preMasked.tokens.length > 0 && commonApi && typeof commonApi.restoreGlossaryRomaji === 'function')
               ? commonApi.restoreGlossaryRomaji(rawRomaji, preMasked.tokens)
-              : rawRomaji;
+              : rawRomaji) || localKanaRomaji;
 
             const baseTgtForRecord = String(targetLang || '').toLowerCase().split('-')[0];
             const echoedRaw = LATIN_TARGET_LANGS.has(baseTgtForRecord) && countForeignChars(queryText) >= 2 && countForeignChars(finalTrans) >= countForeignChars(queryText);
@@ -1154,7 +1184,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (!text || !text.trim()) return null;
 
     const useContext = options && options.useContext === true;
-    const { prefix, dialogue: rawDialogue } = separateSpeakerPrefix(text);
+    const { prefix: rawPrefix, speaker, dialogue: rawDialogue } = separateSpeakerPrefix(text);
+    const prefix = applyGlossaryToSpeakerPrefix(rawPrefix, speaker);
     const dialogue = cleanAsrNoise(rawDialogue);
     if (dialogue && ITL.channelProfile && typeof ITL.channelProfile.observeCaptionForAutoPack === 'function') {
       ITL.channelProfile.observeCaptionForAutoPack(dialogue, { silent: true });
@@ -1196,7 +1227,18 @@ window.ImmerseTL = window.ImmerseTL || {};
       }
 
       const combinedQuery = `${anchorBlock}\n${dialogue}`;
-      const ctxRaw = await sendTranslationRequest(combinedQuery, targetLang, reqId, timestamp, inferredSl);
+      const commonApiRef = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+      const localDlgRomaji = (isActiveDualMode() && ITL.settings && ITL.settings.dualTopTrack !== 'original' && commonApiRef && typeof commonApiRef.kanaToRomaji === 'function')
+        ? commonApiRef.kanaToRomaji(dialogue)
+        : '';
+      const ctxRaw = await sendTranslationRequest(
+        combinedQuery,
+        targetLang,
+        reqId,
+        timestamp,
+        inferredSl,
+        { skipLocalRomaji: Boolean(localDlgRomaji), forceNoRomaji: Boolean(localDlgRomaji) }
+      );
       if (ctxRaw && ctxRaw.translation) {
         const transLines = ctxRaw.translation.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
         if (transLines.length === expectedLineCount) {
@@ -1214,6 +1256,7 @@ window.ImmerseTL = window.ImmerseTL || {};
               romajiValid = false; // Fall back to standalone so Dual Romaji never mixes two cues
             }
           }
+          extractedRomaji = extractedRomaji || localDlgRomaji;
 
           if (romajiValid) {
             const cleanDialogueTrans = await rescueMixedScriptTranslation(

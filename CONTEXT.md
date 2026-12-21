@@ -2,7 +2,7 @@
 
 **Repo:** `C:\PROJECT\Extensions\ImmerseTL` (`https://github.com/Zealotch/ImmerseTL`)  
 **Stack:** Chrome Extension Manifest V3, 100% Non-AI, Zero-Bundler (Vanilla JS/CSS)  
-**Branch / Versi:** `main` (pengembangan `v2.7.0` belum di-commit; string versi masih `2.6.0` sampai Release Prep `#19`)
+**Branch / Versi:** `main` (checkpoint lokal `1165272`, pengembangan `v2.7.0` + Tahap 3 & VOD Stitcher di working tree; string versi masih `2.6.0` sampai Release Prep `#19`)
 
 ---
 
@@ -38,7 +38,11 @@
 - **Interactive Timestamped History:** Pencarian instan, click-to-seek, reparenting ke fullscreen, ekspor `.TXT`/`.SRT`/`.JSON`, dan O(1) DOM update (`>200` baris windowed).
 - **Visual & Layout:** Custom Glass presets, tema subtitle, speaker color badge, Dynamic Video Ambient Glow, emotion & Manga SFX, Free-Floating drag, Shorts 9:16 safe-zone, dan Channel Profiles independen.
 - **Rate-Limit Protection & Indicator:** Deteksi limit 429/403 & empty 200 di `yt-track-bridge.js`, replay early limit saat bridge ready, serta indikator status dekat toggle YT Instant.
-- **Test Suite:** **476/476 PASS** pada run penuh terakhir (`npm test`), ditambah 1 unit test baru di `tests/v27-voice-sync.test.js` (21/21 pass pada run terfokus).
+- **Precision Translation Pipeline (Tahap 1–3):** Typed Semantic Placeholders (`Kaelor`..`Nyrak`, opt-in via `syntheticPlaceholders`), `kanaToRomaji()` untuk pure-Kana JP Dual Mode + `injectClauseBoundaries`, Context Window adaptif pro-drop `ja`/`ko` (9 unit/65 char di `balanced`) + circuit-breaker `clients5-dict`, serta ground-truth `itl-yt-track-lang` & guard `itl-yt-track-untranslatable`.
+- **VOD Full-Sentence Lookahead (Sentence Stitcher):** `resolveStitchedVodCue()` & `clearActiveStitch()` di `content/voice-sync.js` (dengan `stitchedNorm`/`cueNorms` pre-computed) + orkestrasi anti-duplikat Cue 2/3 di `content/overlay.js` termasuk guard `forceRerender=true` saat `isContinuation`.
+- **Audit Fixes Tahap 3 & 4:** Reuse synthetic placeholder per nama karakter dalam 1 kalimat (`targetToSynth`), `kanaToRomaji()` preserve newline & sokuon `tch`, pure-Kana Dual Mode pada Context Window (`skipLocalRomaji`/`forceNoRomaji`), serta pembersihan dead condition di `useNativeTranslation` `onError`.
+- **Glossary Precision & ASR Aliases:** `asrAliases` scoped pada pack `wuwa` (`data/glossaries.js`), Katakana opsional `ー` (dengan guard `!/[・·]/`), lookahead 2-huruf KR gaming, enklitik Indonesia `-nya/-ku/-mu` & `'s`/`s` di Pass 2A, Fuzzy Proper-Noun Rescue (`editDistanceAtMost1`), serta aplikasi glossary pada speaker tag (`translator.js`) dan nameplate (`theme-renderer.js`).
+- **Test Suite:** **500/500 PASS** pada run penuh terakhir (`npm test`, 0 fail).
 
 ---
 
@@ -61,7 +65,7 @@
 
 ## 4. Status & Bug/Kendala Saat Ini
 
-- **Unit Tests:** Hijau semua (**476/476 pass**). Seluruh 2 cluster failure terakhir (`content/yt-track-bridge.js` dan mock/assertion di Cluster B) sudah selesai diperbaiki.
+- **Unit Tests:** Hijau semua (**500/500 pass**, 0 fail — termasuk `tests/v28-precision-fixes.test.js`, `tests/v28-precision-stage3.test.js`, `tests/v28-vod-sentence-stitcher.test.js`, dan `tests/v28-glossary-precision.test.js`).
 - **Belum Dikerjakan (Menuju Rilis `v2.7.0`):**
   - Verifikasi manual langsung di YouTube (live stream, miniplayer, Shorts, perpindahan video, dan skenario limit YT Instant).
   - Release Prep (`#19`): bump versi `2.6.0` -> `2.7.0` di `manifest.json`, `package.json`, `locales.js`, serta pembaruan What's New.

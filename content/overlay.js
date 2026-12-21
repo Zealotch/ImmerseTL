@@ -23,6 +23,9 @@ window.ImmerseTL = window.ImmerseTL || {};
   let currentText = "";
   let lastCueText = "";
   let lastCueTime = 0;
+  let activeStitchId = "";
+  let activeStitchSourceText = "";
+  let activeStitchRenderedForThemeKey = "";
   let pendingNewCueAnimation = false;
   let lastTransData = null;
   let cueScheduleSeq = 0;
@@ -1816,9 +1819,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
 
     let displayText = text;
+    const isNativeChunk = Boolean(ITL.settings && ITL.settings.useNativeTranslation === true);
+    const inShortsChunk = Boolean(overlayElement && overlayElement.classList && overlayElement.classList.contains('itl-shorts-mode'));
     if (ITL.captionProcessor && typeof ITL.captionProcessor.chunkCaptionText === 'function') {
-      const isNativeChunk = Boolean(ITL.settings && ITL.settings.useNativeTranslation === true);
-      const inShortsChunk = Boolean(overlayElement && overlayElement.classList && overlayElement.classList.contains('itl-shorts-mode'));
       const chunkOpts = inShortsChunk
         ? undefined
         : (isNativeChunk
@@ -1828,6 +1831,43 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
     
     const translateMode = getActiveTranslateMode();
+
+    if (!isNativeChunk && !inShortsChunk) {
+      const isLiveVodCheck = Boolean(ITL.cueStabilizer && typeof ITL.cueStabilizer.isLiveStream === 'function' && ITL.cueStabilizer.isLiveStream());
+      if (!isLiveVodCheck) {
+        const stitched = (ITL.voiceSync && typeof ITL.voiceSync.resolveStitchedVodCue === 'function')
+          ? ITL.voiceSync.resolveStitchedVodCue({
+              mode: 'extension',
+              captionText: displayText,
+              isLive: false,
+              isDual: translateMode === 'dual'
+            })
+          : null;
+        if (stitched && stitched.cueCount >= 2) {
+          const stitchTargetLang = ITL.settings ? ITL.settings.targetLang : 'id';
+          const hasRenderedOrInFlight = Boolean((currentTextElement && currentTextElement.innerHTML) || pendingNewCueAnimation || (ITL.translationTrigger && ITL.translationTrigger.hasInFlight));
+          const styleAndLangUnchanged = lastAppliedStyleKey === activeStitchRenderedForThemeKey && (!lastTransData || lastTransData.targetLang === stitchTargetLang);
+          if (activeStitchId === stitched.stitchId && hasRenderedOrInFlight && (!forceRerender || (stitched.isContinuation === true && styleAndLangUnchanged))) {
+            if (currentTextElement && currentTextElement.innerHTML) {
+              currentTextElement.style.opacity = '1';
+            }
+            markCaptionVisible();
+            return;
+          }
+          activeStitchId = stitched.stitchId;
+          activeStitchSourceText = stitched.stitchedText;
+          activeStitchRenderedForThemeKey = lastAppliedStyleKey;
+          displayText = stitched.stitchedText;
+        } else if (!stitched && activeStitchId) {
+          activeStitchId = '';
+          activeStitchSourceText = '';
+          activeStitchRenderedForThemeKey = '';
+          if (ITL.voiceSync && typeof ITL.voiceSync.clearActiveStitch === 'function') {
+            ITL.voiceSync.clearActiveStitch();
+          }
+        }
+      }
+    }
     const rawFontColor = (ITL.settings && ITL.settings.fontColor) ? ITL.settings.fontColor : '#ffffff';
     const highlightFn = (ITL.translator && ITL.translator.highlightSafeText)
       ? ITL.translator.highlightSafeText
@@ -2004,6 +2044,12 @@ window.ImmerseTL = window.ImmerseTL || {};
     };
 
     if (ITL.settings && ITL.settings.useNativeTranslation) {
+      activeStitchId = '';
+      activeStitchSourceText = '';
+      activeStitchRenderedForThemeKey = '';
+      if (ITL.voiceSync && typeof ITL.voiceSync.clearActiveStitch === 'function') {
+        ITL.voiceSync.clearActiveStitch();
+      }
       stopPendingPulse();
       let nativeDisplayText = String(displayText || '').replace(/\s*>>\s*/g, ' ').trim();
       if (ITL.translator && typeof ITL.translator.postProcessTranslation === 'function') {
@@ -2336,7 +2382,9 @@ window.ImmerseTL = window.ImmerseTL || {};
           if (!currentText || !currentTextElement || (ITL.settings && (ITL.settings.isSubtitleOverlayEnabled === false || ITL.settings.useNativeTranslation === true)) || ITL.isChannelMuted) return;
           if (reqSeq <= lastRenderedSeq) return;
           cancelVoiceSyncReveal();
-          const isRollingContinuation = isRollingOverlayMatch(text, currentText);
+          const isRollingContinuation = isRollingOverlayMatch(text, currentText) ||
+            (Boolean(activeStitchSourceText) && displayText === activeStitchSourceText &&
+              (activeStitchSourceText.includes(currentText) || isRollingOverlayMatch(activeStitchSourceText, currentText)));
           // Do not overwrite an already-rendered longer continuation of the same rolling sentence
           if (isRollingContinuation && lastTransData && lastTransData.text && lastTransData.text.startsWith(displayText) && lastTransData.text.length > displayText.length) {
             return;
@@ -2410,7 +2458,7 @@ window.ImmerseTL = window.ImmerseTL || {};
           stopPendingPulse();
           if (!currentText || !currentTextElement || (ITL.settings && (ITL.settings.isSubtitleOverlayEnabled === false || ITL.settings.useNativeTranslation === true)) || ITL.isChannelMuted) return;
           if (reqSeq <= lastRenderedSeq) return;
-          if (text === currentText || isRollingOverlayMatch(text, currentText) || !currentTextElement.innerHTML) {
+          if (text === currentText || isRollingOverlayMatch(text, currentText) || (Boolean(activeStitchSourceText) && displayText === activeStitchSourceText) || !currentTextElement.innerHTML) {
             cancelVoiceSyncReveal();
             lastRenderedSeq = Math.max(lastRenderedSeq, reqSeq);
             // Smart Fallback: Store plain text + isFallback flag so subsequent re-renders never double-escape badge HTML
@@ -2448,6 +2496,12 @@ window.ImmerseTL = window.ImmerseTL || {};
     currentText = "";
     lastCueText = "";
     lastCueTime = 0;
+    activeStitchId = "";
+    activeStitchSourceText = "";
+    activeStitchRenderedForThemeKey = "";
+    if (ITL.voiceSync && typeof ITL.voiceSync.clearActiveStitch === 'function') {
+      ITL.voiceSync.clearActiveStitch();
+    }
     lastTransData = null;
     lastRenderedSeq = cueScheduleSeq;
     pendingNewCueAnimation = false;
@@ -2517,6 +2571,12 @@ window.ImmerseTL = window.ImmerseTL || {};
     currentText = "";
     lastCueText = "";
     lastCueTime = 0;
+    activeStitchId = "";
+    activeStitchSourceText = "";
+    activeStitchRenderedForThemeKey = "";
+    if (ITL.voiceSync && typeof ITL.voiceSync.clearActiveStitch === 'function') {
+      ITL.voiceSync.clearActiveStitch();
+    }
     lastTransData = null;
     lastRenderedSeq = cueScheduleSeq;
     pendingNewCueAnimation = false;
