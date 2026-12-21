@@ -6,28 +6,26 @@
 
 **Custom YouTube Subtitle Overlay — 100% Free, No API Keys, Works Everywhere on YouTube**
 
-[![Version](https://img.shields.io/badge/version-2.6.0-ff3333?style=for-the-badge)](https://github.com/Zealotch/ImmerseTL/releases)
+[![Version](https://img.shields.io/badge/version-2.7.0-ff3333?style=for-the-badge)](https://github.com/Zealotch/ImmerseTL/releases)
 [![Chrome MV3](https://img.shields.io/badge/Chrome-Manifest%20V3-1e1e24?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/Zealotch/ImmerseTL/releases)
 [![No API Key](https://img.shields.io/badge/100%25%20Free-No%20API%20Key-10b981?style=for-the-badge)](#)
 [![Languages](https://img.shields.io/badge/UI-EN%20%7C%20ID%20%7C%20JA%20%7C%20KO%20%7C%20ZH-3b82f6?style=for-the-badge)](#)
-[![Unit Tests](https://img.shields.io/badge/tests-361%20passing-22c55e?style=for-the-badge)](#development--testing)
+[![Unit Tests](https://img.shields.io/badge/tests-501%20passing-22c55e?style=for-the-badge)](#development--testing)
 
 A fast, zero-bloat Chrome extension that replaces YouTube's default caption box with a customizable subtitle overlay. Built for everyday YouTube viewing — livestreams, podcasts, documentaries, tutorials, anime, films, and Shorts — with instant translation, dual-language lines, interactive transcripts, custom glossaries, and 19 visual themes.
 
-[What's New](#whats-new-in-v26) • [Everything ImmerseTL Offers](#everything-immersetl-offers) • [19 Themes](#19-built-in-themes) • [How to Use](#how-to-use) • [Install](#installation) • [Shortcuts](#shortcuts--controls) • [FAQ](#faq)
+[What's New](#whats-new-in-v27) • [Everything ImmerseTL Offers](#everything-immersetl-offers) • [19 Themes](#19-built-in-themes) • [How to Use](#how-to-use) • [Install](#installation) • [Shortcuts](#shortcuts--controls) • [FAQ](#faq)
 
 </div>
 
 ---
 
-## What's New in v2.6
+## What's New in v2.7
 
-- **History Panel Upgrades:** Floating **`▼ Latest`** pill appears when scrolled up from live captions to jump back down, plus a per-row **`📋` Copy** button (copies Dual Romaji + translation or Single/Raw text).
-- **Honorific Preservation:** Keeps Japanese & Korean honorifics (`-san`, `-chan`, `-kun`, `-sama`, `-senpai`, `-sensei`, `-nim`, `-ssi`, `さん`, `ちゃん`, `くん`, `様`, `先輩`, `先生`, `님`, `씨`, `선배`) intact across translation and glossary passes.
-- **YT Instant Sync & Rate-Limit Pill:** Automatically syncs YouTube CC tracks, self-heals stale tracks, rescues untranslated foreign-script leaks, and offers a 1-click **"Switch to YT Instant"** pill if translation is temporarily rate-limited.
-- **Smart Max Visible Lines & Bilingual Pre-Segmenter:** `Auto / 2 / 3` line clamping for fast livestreams, session source-language lock, Han CN vs JP script detection, and parallel mixed-language cue segmentation.
-- **Modular Glossaries & Auto-Detect Packs:** Searchable glossary drawer with optional auto-detected specialty packs (including 5 toggleable game lore packs) and +260 EN/ID literal-rescue terms.
-- **Performance & Reliability Overhaul:** O(1) history row caching, compiled glossary matchers, rAF-coalesced observers, Shorts/Live/Fullscreen stability fixes, and modular `popup/` architecture.
+- **Adaptive Voice Sync (Extension & YT Instant):** Passive voice-to-text timing sync with independent toggles (word-level for TL Extension, cue-level for YT Instant).
+- **Precision Translation Pipeline:** VOD Full-Sentence Lookahead (*Sentence Stitcher* from `json3`), *Typed Semantic Placeholders*, *Pro-Drop Context Window* for JP/KR, pure-Kana JP Dual Mode Romaji, and ground-truth YouTube track language detection.
+- **Smarter Glossary & ASR Rescue:** Scoped *ASR Aliases* for YouTube homophone drift (e.g. `脅迫者`/`Blackmailer` → `Rover`), *Zero-GC Fuzzy Proper-Noun Rescue*, optional Katakana `ー` tolerance, Indonesian `-nya/-ku/-mu` suffix support, and automatic glossary on speaker tags & theme nameplates.
+- **YT Instant 2-Way Sync & Rate-Limit Guard:** 429/403/empty-200 limit indicator near the YT Instant toggle plus stability fixes for DVR seek, video switching, Shorts, and Miniplayer.
 
 > Looking for earlier releases? See the full changelog on [GitHub Releases](https://github.com/Zealotch/ImmerseTL/releases).
 
@@ -198,7 +196,7 @@ ImmerseTL runs a 2-pass glossary (before and after translation) so names, jargon
 
 Install directly in Chrome, Edge, or Brave in under a minute:
 
-1. Download **`ImmerseTL-v2.6.0.zip`** from the [**Releases**](https://github.com/Zealotch/ImmerseTL/releases) page.
+1. Download **`ImmerseTL-v2.7.0.zip`** from the [**Releases**](https://github.com/Zealotch/ImmerseTL/releases) page.
 2. Unzip it into a permanent folder (for example `Documents/ImmerseTL`).
 3. Open `chrome://extensions/` in your browser.
 4. Turn on **Developer mode** (top-right switch).

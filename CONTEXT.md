@@ -2,7 +2,7 @@
 
 **Repo:** `C:\PROJECT\Extensions\ImmerseTL` (`https://github.com/Zealotch/ImmerseTL`)  
 **Stack:** Chrome Extension Manifest V3, 100% Non-AI, Zero-Bundler (Vanilla JS/CSS)  
-**Branch / Versi:** `main` (checkpoint lokal `1165272`, pengembangan `v2.7.0` + Tahap 3 & VOD Stitcher di working tree; string versi masih `2.6.0` sampai Release Prep `#19`)
+**Branch / Versi:** `main` (`v2.7.0` siap rilis — string versi di `manifest.json`, `package.json`, `popup.html`, dan `README.md` telah dinaikkan ke `2.7.0`)
 
 ---
 
