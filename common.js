@@ -1156,12 +1156,32 @@ function buildGlossaryPattern(entries) {
 
   compiledItems.sort((a, b) => b.rawLen - a.rawLen);
 
+  let fuzzyIndex = null;
+  if (valid.length > 5) {
+    const byFirstChar = new Map();
+    const exactLower = new Set();
+    for (let i = 0; i < valid.length; i++) {
+      const tgt = valid[i] && typeof valid[i].target === 'string' ? valid[i].target.trim() : '';
+      if (!tgt || !/^[A-Z][a-zA-Z]{6,}$/.test(tgt)) continue;
+      const low = tgt.toLowerCase();
+      if (FUZZY_EXCLUDED_TARGETS.has(low) || exactLower.has(low)) continue;
+      exactLower.add(low);
+      const ch = low[0];
+      if (!byFirstChar.has(ch)) byFirstChar.set(ch, []);
+      byFirstChar.get(ch).push({ target: tgt, lower: low });
+    }
+    if (exactLower.size > 0) {
+      fuzzyIndex = { byFirstChar, exactLower };
+    }
+  }
+
   const matcher = {
     compiledItems,
     customSourceSet,
     maskCache: new Map(),
     lookup,
-    normalizedLookup
+    normalizedLookup,
+    fuzzyIndex
   };
   _glossaryPatternCacheKey = cacheKey;
   _glossaryPatternCacheVal = matcher;
@@ -1414,13 +1434,20 @@ function buildFlexibleTokenRegex(token, isDirectNoun = false, isSyntheticPlaceho
   return new RegExp(escapeGlossaryRegex(token), 'gi');
 }
 
+const FUZZY_EXCLUDED_TARGETS = new Set([
+  'friends', 'pulling', 'pistols', 'grapple', 'rotation', 'discord', 'firefly', 'reunion',
+  'artifact', 'overclock', 'substats', 'reroll', 'quickswap', 'hypercarry', 'sentinel',
+  'resonator', 'resonators', 'waveplate', 'waveplates', 'gondola', 'trophies', 'livestream'
+]);
+
 const FUZZY_COMMON_WORDS = new Set([
-  'before', 'during', 'always', 'though', 'really', 'should', 'around', 'before',
+  'before', 'during', 'always', 'though', 'really', 'should', 'around',
   'between', 'through', 'without', 'against', 'nothing', 'another', 'because',
   'someone', 'everyone', 'already', 'perhaps', 'however', 'actually', 'together',
-  'remember', 'anything', 'something', 'continue', 'complete', 'anything',
+  'remember', 'anything', 'something', 'continue', 'complete',
   'character', 'battle', 'strong', 'please', 'thanks', 'sorry', 'welcome',
   'stream', 'gaming', 'video', 'youtube', 'channel', 'comment', 'subscribe',
+  'friend', 'putting', 'pistol', 'senior', 'fright', 'slight', 'hollow', 'latent',
   'sekarang', 'dengan', 'adalah', 'karena', 'bahwa', 'mereka', 'seperti', 'menjadi',
   'sangat', 'tetapi', 'namun', 'bukan', 'semua', 'banyak', 'sedang', 'sudah'
 ]);
@@ -1449,23 +1476,11 @@ function editDistanceAtMost1(a, b) {
   return diffs <= 1 ? 1 : 2;
 }
 
-function applyFuzzyProperNounRescue(text, entries) {
-  if (!text || typeof text !== 'string' || !Array.isArray(entries) || entries.length <= 5) {
+function applyFuzzyProperNounRescue(text, matcher) {
+  if (!text || typeof text !== 'string' || !matcher || !matcher.fuzzyIndex) {
     return text || '';
   }
-  const byFirstChar = new Map();
-  const exactLower = new Set();
-  for (let i = 0; i < entries.length; i++) {
-    const tgt = entries[i] && typeof entries[i].target === 'string' ? entries[i].target.trim() : '';
-    if (!tgt || !/^[A-Z][a-zA-Z]{5,}$/.test(tgt)) continue;
-    const low = tgt.toLowerCase();
-    if (exactLower.has(low)) continue;
-    exactLower.add(low);
-    const ch = low[0];
-    if (!byFirstChar.has(ch)) byFirstChar.set(ch, []);
-    byFirstChar.get(ch).push({ target: tgt, lower: low });
-  }
-  if (exactLower.size === 0) return text;
+  const { byFirstChar, exactLower } = matcher.fuzzyIndex;
 
   return text.replace(/\b([A-Z][a-zA-Z]{5,})\b/g, (tok) => {
     const low = tok.toLowerCase();
@@ -1501,7 +1516,13 @@ function applyGlossaryPostTranslate(translatedText, entries, tokens = [], option
       if (enclMatch) {
         const baseEntry = matcher.lookup.get(enclMatch[1].toLowerCase());
         if (baseEntry) {
+          if (matched.toLowerCase() === baseEntry.target.toLowerCase()) {
+            return baseEntry.target;
+          }
           const sfx = enclMatch[2];
+          if (sfx.toLowerCase() === 's' && baseEntry.target.toLowerCase().endsWith('s')) {
+            return baseEntry.target;
+          }
           return /^(?:nya|ku|mu)$/i.test(sfx)
             ? `${baseEntry.target}-${sfx.toLowerCase()}`
             : `${baseEntry.target}${sfx}`;
@@ -1521,7 +1542,7 @@ function applyGlossaryPostTranslate(translatedText, entries, tokens = [], option
   }
 
   // Pass 2C: bounded edit-distance=1 rescue for proper nouns when a game pack is active
-  out = applyFuzzyProperNounRescue(out, entries);
+  out = applyFuzzyProperNounRescue(out, matcher);
   return out;
 }
 

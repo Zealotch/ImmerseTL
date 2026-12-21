@@ -89,3 +89,19 @@ test('5. Speaker tag 【漂泊者】こんにちは renders Rover in translator.
     global.chrome = prevChrome;
   }
 });
+
+test('6. Regression: no double-s on Wuthering Waves / Black Shores and no fuzzy false-positives on common words', () => {
+  const common = loadCommon();
+  const wuwaOn = common.getMergedGlossaryEntries([], { includeWuwa: true, includeGenshin: false, includeHsr: false, includeZzz: false, includeArknights: false });
+
+  assert.equal(common.applyGlossaryPostTranslate('Wuthering Waves', wuwaOn), 'Wuthering Waves');
+  assert.equal(common.applyGlossaryPostTranslate('Black Shores', wuwaOn), 'Black Shores');
+  assert.equal(common.applyGlossaryPostTranslate('Friend, wait!', wuwaOn), 'Friend, wait!');
+  assert.equal(common.applyGlossaryPostTranslate('Putting this here', wuwaOn), 'Putting this here');
+  assert.equal(common.applyGlossaryPostTranslate('Senior student', wuwaOn), 'Senior student');
+  assert.equal(common.applyGlossaryPostTranslate('Pistol shot', wuwaOn), 'Pistol shot');
+  assert.equal(
+    common.applyGlossaryPostTranslate('Carlota, Shorekeper, Rinasita, Pengembaranya', wuwaOn),
+    'Carlotta, Shorekeeper, Rinascita, Rover-nya'
+  );
+});

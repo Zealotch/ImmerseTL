@@ -41,8 +41,8 @@
 - **Precision Translation Pipeline (Tahap 1–3):** Typed Semantic Placeholders (`Kaelor`..`Nyrak`, opt-in via `syntheticPlaceholders`), `kanaToRomaji()` untuk pure-Kana JP Dual Mode + `injectClauseBoundaries`, Context Window adaptif pro-drop `ja`/`ko` (9 unit/65 char di `balanced`) + circuit-breaker `clients5-dict`, serta ground-truth `itl-yt-track-lang` & guard `itl-yt-track-untranslatable`.
 - **VOD Full-Sentence Lookahead (Sentence Stitcher):** `resolveStitchedVodCue()` & `clearActiveStitch()` di `content/voice-sync.js` (dengan `stitchedNorm`/`cueNorms` pre-computed) + orkestrasi anti-duplikat Cue 2/3 di `content/overlay.js` termasuk guard `forceRerender=true` saat `isContinuation`.
 - **Audit Fixes Tahap 3 & 4:** Reuse synthetic placeholder per nama karakter dalam 1 kalimat (`targetToSynth`), `kanaToRomaji()` preserve newline & sokuon `tch`, pure-Kana Dual Mode pada Context Window (`skipLocalRomaji`/`forceNoRomaji`), serta pembersihan dead condition di `useNativeTranslation` `onError`.
-- **Glossary Precision & ASR Aliases:** `asrAliases` scoped pada pack `wuwa` (`data/glossaries.js`), Katakana opsional `ー` (dengan guard `!/[・·]/`), lookahead 2-huruf KR gaming, enklitik Indonesia `-nya/-ku/-mu` & `'s`/`s` di Pass 2A, Fuzzy Proper-Noun Rescue (`editDistanceAtMost1`), serta aplikasi glossary pada speaker tag (`translator.js`) dan nameplate (`theme-renderer.js`).
-- **Test Suite:** **500/500 PASS** pada run penuh terakhir (`npm test`, 0 fail).
+- **Glossary Precision & ASR Aliases:** `asrAliases` scoped pada pack `wuwa` (`data/glossaries.js`), Katakana opsional `ー` (dengan guard `!/[・·]/`), lookahead 2-huruf KR gaming, enklitik Indonesia `-nya/-ku/-mu` & `'s`/`s` di Pass 2A (dengan guard double-`s`), Zero-GC `fuzzyIndex` di `buildGlossaryPattern()` + `FUZZY_EXCLUDED_TARGETS` untuk Fuzzy Proper-Noun Rescue (`editDistanceAtMost1`), serta aplikasi glossary pada speaker tag (`translator.js`) dan nameplate (`theme-renderer.js`).
+- **Test Suite:** **501/501 PASS** pada run penuh terakhir (`npm test`, 0 fail).
 
 ---
 
@@ -65,7 +65,7 @@
 
 ## 4. Status & Bug/Kendala Saat Ini
 
-- **Unit Tests:** Hijau semua (**500/500 pass**, 0 fail — termasuk `tests/v28-precision-fixes.test.js`, `tests/v28-precision-stage3.test.js`, `tests/v28-vod-sentence-stitcher.test.js`, dan `tests/v28-glossary-precision.test.js`).
+- **Unit Tests:** Hijau semua (**501/501 pass**, 0 fail — termasuk `tests/v28-precision-fixes.test.js`, `tests/v28-precision-stage3.test.js`, `tests/v28-vod-sentence-stitcher.test.js`, dan `tests/v28-glossary-precision.test.js`).
 - **Belum Dikerjakan (Menuju Rilis `v2.7.0`):**
   - Verifikasi manual langsung di YouTube (live stream, miniplayer, Shorts, perpindahan video, dan skenario limit YT Instant).
   - Release Prep (`#19`): bump versi `2.6.0` -> `2.7.0` di `manifest.json`, `package.json`, `locales.js`, serta pembaruan What's New.
