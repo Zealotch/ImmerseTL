@@ -26,7 +26,6 @@
         "common.js",
         "src/cache/translation-cache.js",
         "src/network/vod-prefetch-batcher.js",
-        "src/network/live-adaptive-debounce.js",
         "locales.js",
         "content/drag.js",
         "content/settings.js",

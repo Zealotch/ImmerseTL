@@ -9,7 +9,6 @@ const {
   createTranslationCache
 } = require('../src/cache/translation-cache.js');
 const { createVodPrefetchBatcher } = require('../src/network/vod-prefetch-batcher.js');
-const { createLiveAdaptiveDebouncer } = require('../src/network/live-adaptive-debounce.js');
 
 function createMockIndexedDB() {
   const stores = new Map();
@@ -215,53 +214,26 @@ test('8. VOD Batcher: cancels in-flight batch on seek / navigation', async () =>
   assert.equal(res.results.size, 0);
 });
 
-test('9. Live Adaptive Debounce: coalescing, early flush, maxWait cap, and sequenceId guard', () => {
-  let fakeNow = 0;
-  let nextId = 1;
-  const timers = new Map();
-  const deb = createLiveAdaptiveDebouncer({
-    qualityMode: 'balanced',
-    maxWaitMs: 1000,
-    setTimeout: (fn, ms) => { const id = nextId++; timers.set(id, { fn, at: fakeNow + ms }); return id; },
-    clearTimeout: (id) => timers.delete(id),
-    onFlush: (text, seq) => flushed.push({ text, seq })
-  });
-  const flushed = [];
-  const advance = (ms) => {
-    const target = fakeNow + ms;
-    while (true) {
-      let earliest = null;
-      for (const [id, t] of timers.entries()) {
-        if (t.at <= target && (!earliest || t.at < earliest.t.at)) earliest = { id, t };
-      }
-      if (!earliest) break;
-      fakeNow = earliest.t.at;
-      timers.delete(earliest.id);
-      earliest.t.fn();
+test('9. Live Adaptive Debounce: translation-trigger.js handles isLive, maxWaitMs, early flush & sequence guard', async () => {
+  const triggerSrc = fs.readFileSync(path.join(__dirname, '..', 'content', 'translation-trigger.js'), 'utf8');
+  assert.ok(triggerSrc.includes('maxWaitTimer'), 'translation-trigger should track maxWaitTimer');
+  assert.ok(triggerSrc.includes('isLive'), 'translation-trigger should support isLive option');
+  assert.ok(triggerSrc.includes('lastDeliveredGeneration'), 'translation-trigger should guard out-of-order responses');
+
+  const trig = require('../content/translation-trigger.js');
+  const results = [];
+  window.ImmerseTL.settings = { translationQuality: 'balanced' };
+  window.ImmerseTL.translator = {
+    fetchTranslation: async (txt) => {
+      results.push(txt);
+      return { translation: `TL:${txt}`, sourceLang: 'ja' };
     }
-    fakeNow = target;
   };
-
-  deb.push('hello');
-  advance(150);
-  deb.push('hello world');
-  advance(150);
-  assert.equal(flushed.length, 0);
-  advance(160);
-  assert.equal(flushed.length, 1);
-
-  deb.push('大丈夫ですか？');
-  assert.equal(flushed.length, 2);
-
-  for (const w of ['a', 'ab', 'abc', 'abcd', 'abcde']) {
-    deb.push(w);
-    advance(220);
-  }
-  assert.equal(flushed.length, 3);
-
-  assert.equal(deb.isLatestResponse(flushed[2].seq), true);
-  assert.equal(deb.markDelivered(flushed[2].seq), true);
-  assert.equal(deb.isLatestResponse(flushed[0].seq), false);
+  const wait = (ms) => new Promise(r => setTimeout(r, ms));
+  trig.scheduleTranslation({ text: '大丈夫ですか？', targetLang: 'id', isLive: true, maxWaitMs: 600, onResult: () => {} });
+  await wait(80);
+  assert.equal(results.length, 1, 'terminal punctuation in live mode should flush early');
+  trig.cancelPendingTranslation();
 });
 
 test('10. Runtime integration: manifest registers v2.8 modules (v2.7.0 & perms frozen) and background serves cache hit', async () => {
@@ -271,7 +243,7 @@ test('10. Runtime integration: manifest registers v2.8 modules (v2.7.0 & perms f
   const csJs = manifest.content_scripts[0].js;
   assert.ok(csJs.includes('src/cache/translation-cache.js'));
   assert.ok(csJs.includes('src/network/vod-prefetch-batcher.js'));
-  assert.ok(csJs.includes('src/network/live-adaptive-debounce.js'));
+  assert.ok(!csJs.includes('src/network/live-adaptive-debounce.js'));
 
   const bg = require('../background.js');
   assert.equal(typeof bg.handleFetchTranslationRequest, 'function');

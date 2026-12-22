@@ -252,6 +252,40 @@ window.ImmerseTL = window.ImmerseTL || {};
     vodBatcherInstance = batcherApi.createVodPrefetchBatcher({
       maxBatchCues: 12,
       maxBatchChars: 2200,
+      cache: {
+        get: (cacheKey, segmentKey) => new Promise((resolve) => {
+          if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) {
+            resolve(null);
+            return;
+          }
+          chrome.runtime.sendMessage(
+            { action: 'cacheGet', cacheKey, segmentKey },
+            (resp) => {
+              if (chrome.runtime.lastError || !resp || !resp.success) {
+                resolve(null);
+                return;
+              }
+              resolve(resp.entry || null);
+            }
+          );
+        }),
+        setMany: (cacheKey, videoId, entries) => new Promise((resolve) => {
+          if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) {
+            resolve(false);
+            return;
+          }
+          chrome.runtime.sendMessage(
+            { action: 'cacheSetMany', cacheKey, videoId, entries },
+            (resp) => {
+              if (chrome.runtime.lastError || !resp) {
+                resolve(false);
+                return;
+              }
+              resolve(Boolean(resp.success));
+            }
+          );
+        })
+      },
       translateFn: (joined, opts) => new Promise((resolve) => {
         if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) {
           resolve({ success: false });

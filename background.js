@@ -526,6 +526,12 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
         .catch(() => sendResponse({ success: false }));
       return true;
     }
+    if (request.action === 'cacheSetMany' && bgTranslationCache) {
+      bgTranslationCache.setMany(request.cacheKey, request.videoId, request.entries)
+        .then(ok => sendResponse({ success: ok }))
+        .catch(() => sendResponse({ success: false }));
+      return true;
+    }
     if (request.action === 'cachePrune' && bgTranslationCache) {
       bgTranslationCache.prune()
         .then(() => sendResponse({ success: true }))

@@ -8,6 +8,7 @@
   --controls-offset-y: 0px;
   transform: translateX(calc(-50% + var(--drag-x))) translateY(calc(var(--drag-y) + var(--controls-offset-y)));
   will-change: transform;
+  contain: layout style;
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   width: var(--itl-sub-max-width, 80%);
   max-width: min(95%, 980px);

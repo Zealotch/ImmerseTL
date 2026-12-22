@@ -447,6 +447,7 @@ function getPackKeywordMatcher(pack, isCaptionMode) {
     }
   }
   const asciiRegex = asciiParts.length > 0 ? new RegExp(`(?:^|[^a-z0-9])(?:${asciiParts.join('|')})(?:[^a-z0-9]|$)`, 'i') : null;
+  _glossaryPatternCompileCount++;
   const matcher = { asciiRegex, nonAscii };
   _packMatcherCache.set(key, matcher);
   return matcher;
@@ -904,6 +905,7 @@ function mergeGlossaryEntries(existing, incoming) {
 
 let _glossaryPatternCacheKey = '';
 let _glossaryPatternCacheVal = null;
+let _glossaryPatternCompileCount = 0;
 let _glossaryPatternLastRef = null;
 let _glossaryPatternLastLen = -1;
 
@@ -1175,6 +1177,7 @@ function buildGlossaryPattern(entries) {
     }
   }
 
+  _glossaryPatternCompileCount++;
   const matcher = {
     compiledItems,
     customSourceSet,
@@ -1862,6 +1865,7 @@ const ImmerseTL_Common = {
   applyGlossaryPreTranslate,
   applyGlossaryPostTranslate,
   restoreGlossaryRomaji,
+  getGlossaryPatternCompileCount: () => _glossaryPatternCompileCount,
   isSameSubtitleTrack,
   resolveDualReferenceTrack,
   buildInvisibleTextFx,

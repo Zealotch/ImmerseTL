@@ -2196,6 +2196,7 @@ document.addEventListener('DOMContentLoaded', () => {
       let actionText = '';
       let actionType = '';
 
+      let elTitle = '';
       if (ytActive && (isNativeCard || isNativeActive || !extActive)) {
         stateClass = 'is-yt-limited';
         const rem = formatCountdown(yt.cooldownUntil, yt.estimated !== false);
@@ -2216,14 +2217,15 @@ document.addEventListener('DOMContentLoaded', () => {
           actionType = 'switch-yt-instant';
         }
       } else if (extDegraded && !isNativeCard && !isNativeActive) {
-        stateClass = 'is-degraded';
-        const baseDegraded = tr('rlStatusExtDegraded') || 'Mirror cooling down (backup active)';
-        labelText = (ext.coolingMirrors > 1 && ext.totalMirrors > 0)
-          ? `${baseDegraded} (${ext.coolingMirrors}/${ext.totalMirrors})`
-          : baseDegraded;
+        elTitle = tr('rlStatusExtDegradedTooltip') || 'Backup translation server active';
       }
 
-      const sig = `${stateClass}|${labelText}|${subText}|${actionType}|${actionText}`;
+      if (stateClass === 'is-ready' && !subText && latestStatus.ccOff) {
+        subText = tr('rlStatusNoCcHint') || 'Turn on YouTube CC (C) to start translating';
+      }
+
+      if (el.title !== elTitle) el.title = elTitle;
+      const sig = `${stateClass}|${labelText}|${subText}|${actionType}|${actionText}|${elTitle}`;
       if (el.dataset && el.dataset.rlSig === sig) return;
       if (el.dataset) el.dataset.rlSig = sig;
 

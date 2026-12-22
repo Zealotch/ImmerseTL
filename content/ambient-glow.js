@@ -6,7 +6,7 @@ if (typeof window === 'undefined') {
 window.ImmerseTL = window.ImmerseTL || {};
 
 (function (ITL) {
-  const SAMPLE_INTERVAL_MS = 750;
+  const SAMPLE_INTERVAL_MS = 400;
   const SAMPLE_W = 8;
   const SAMPLE_H = 4;
 
@@ -15,6 +15,72 @@ window.ImmerseTL = window.ImmerseTL || {};
   let offscreenCtx = null;
   let securityBlocked = false;
   let lastAppliedRgb = '';
+  let boundVideoEl = null;
+  let visibilityBound = false;
+
+  function stopSamplerInterval() {
+    if (samplerIntervalId) {
+      clearInterval(samplerIntervalId);
+      samplerIntervalId = null;
+    }
+  }
+
+  function handleVideoPauseOrEnded() {
+    stopSamplerInterval();
+  }
+
+  function handleVideoPlay() {
+    if (isAmbientEnabled() && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) {
+      if (!samplerIntervalId) {
+        samplerIntervalId = setInterval(sampleOnce, SAMPLE_INTERVAL_MS);
+      }
+      sampleOnce();
+    }
+  }
+
+  function handleVisibilityChange() {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+      stopSamplerInterval();
+      return;
+    }
+    syncState();
+  }
+
+  function unbindVideoListeners() {
+    if (boundVideoEl && typeof boundVideoEl.removeEventListener === 'function') {
+      boundVideoEl.removeEventListener('pause', handleVideoPauseOrEnded);
+      boundVideoEl.removeEventListener('ended', handleVideoPauseOrEnded);
+      boundVideoEl.removeEventListener('play', handleVideoPlay);
+    }
+    boundVideoEl = null;
+  }
+
+  function bindVideoListeners(video) {
+    if (video === boundVideoEl) return;
+    unbindVideoListeners();
+    if (video && typeof video.addEventListener === 'function') {
+      boundVideoEl = video;
+      video.addEventListener('pause', handleVideoPauseOrEnded);
+      video.addEventListener('ended', handleVideoPauseOrEnded);
+      video.addEventListener('play', handleVideoPlay);
+    }
+  }
+
+  function ensureVisibilityListener() {
+    if (visibilityBound) return;
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+      visibilityBound = true;
+    }
+  }
+
+  function removeVisibilityListener() {
+    if (!visibilityBound) return;
+    if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    }
+    visibilityBound = false;
+  }
 
   function rgbToHsl(r, g, b) {
     const rn = r / 255;
@@ -265,8 +331,10 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function syncState() {
     if (isAmbientEnabled()) {
+      ensureVisibilityListener();
+      const curVideo = resolveActiveVideo();
+      bindVideoListeners(curVideo);
       if (securityBlocked) {
-        const curVideo = resolveActiveVideo();
         const curSrc = curVideo ? (curVideo.currentSrc || curVideo.src || '') : '';
         if (!curVideo || (curVideo === lastSampledVideoEl && curSrc === lastSampledVideoSrc)) {
           return;
@@ -275,15 +343,18 @@ window.ImmerseTL = window.ImmerseTL || {};
         lastSampledVideoSrc = curSrc;
         securityBlocked = false;
       }
+      if ((typeof document !== 'undefined' && document.visibilityState === 'hidden') || (curVideo && (curVideo.paused || curVideo.ended))) {
+        stopSamplerInterval();
+        return;
+      }
       if (!samplerIntervalId) {
         samplerIntervalId = setInterval(sampleOnce, SAMPLE_INTERVAL_MS);
       }
       sampleOnce();
     } else {
-      if (samplerIntervalId) {
-        clearInterval(samplerIntervalId);
-        samplerIntervalId = null;
-      }
+      stopSamplerInterval();
+      unbindVideoListeners();
+      removeVisibilityListener();
       securityBlocked = false;
       lastSampledVideoEl = null;
       lastSampledVideoSrc = '';
@@ -292,10 +363,9 @@ window.ImmerseTL = window.ImmerseTL || {};
   }
 
   function cleanup() {
-    if (samplerIntervalId) {
-      clearInterval(samplerIntervalId);
-      samplerIntervalId = null;
-    }
+    stopSamplerInterval();
+    unbindVideoListeners();
+    removeVisibilityListener();
     securityBlocked = false;
     offscreenCanvas = null;
     offscreenCtx = null;
@@ -309,6 +379,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     sampleOnce,
     syncState,
     cleanup,
+    SAMPLE_W,
+    SAMPLE_H,
+    SAMPLE_INTERVAL_MS,
     get isRunning() { return samplerIntervalId !== null; },
     get lastAppliedRgb() { return lastAppliedRgb; },
     get isSecurityBlocked() { return securityBlocked; }
