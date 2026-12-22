@@ -2373,10 +2373,16 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (!bypassSchedule && ITL.translationTrigger && !cachedTrans && !hasValidLastTrans) {
       const reqSeq = ++cueScheduleSeq;
       startPendingPulse();
+      const isLiveSchedule = Boolean(ITL.cueStabilizer && typeof ITL.cueStabilizer.isLiveStream === 'function' && ITL.cueStabilizer.isLiveStream());
+      if (!isLiveSchedule && ITL.translator && typeof ITL.translator.triggerVodPrefetch === 'function') {
+        ITL.translator.triggerVodPrefetch(targetLang);
+      }
       ITL.translationTrigger.scheduleTranslation({
         text: displayText,
         targetLang: targetLang,
         delay: 0,
+        isLive: isLiveSchedule,
+        maxWaitMs: 1000,
         onResult: (transData) => {
           stopPendingPulse();
           if (!currentText || !currentTextElement || (ITL.settings && (ITL.settings.isSubtitleOverlayEnabled === false || ITL.settings.useNativeTranslation === true)) || ITL.isChannelMuted) return;

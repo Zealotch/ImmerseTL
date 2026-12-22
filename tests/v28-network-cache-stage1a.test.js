@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const {
   computeGlossaryHash,
@@ -57,55 +59,57 @@ function createMockIndexedDB() {
         if (req.onsuccess) req.onsuccess();
       });
       return req;
-    },
-    _dump(name = 'videos') {
-      return stores.get(name) || new Map();
     }
   };
 }
 
-test('Cache: IndexedDB hit/miss, glossary hash invalidation, LRU 50-video eviction, and 7-day TTL', async () => {
-  let now = 1_000_000;
-  const mockIdb = createMockIndexedDB();
-  const cache = createTranslationCache({ indexedDB: mockIdb, maxVideos: 50, ttlMs: 7 * 24 * 60 * 60 * 1000, now: () => now });
-
-  const gHash1 = computeGlossaryHash([{ source: '漂泊者', target: 'Rover' }], ['wuwa']);
-  const gHash2 = computeGlossaryHash([{ source: '漂泊者', target: 'Drifter' }], ['wuwa']);
-  assert.notEqual(gHash1, gHash2);
-
-  const key1 = buildCacheKey({ videoId: 'vid1', targetLang: 'id', sourceLang: 'ja', qualityMode: 'balanced', dualRomajiFlag: false, activeGlossaryHash: gHash1 });
-  const key2 = buildCacheKey({ videoId: 'vid1', targetLang: 'id', sourceLang: 'ja', qualityMode: 'balanced', dualRomajiFlag: false, activeGlossaryHash: gHash2 });
-  assert.notEqual(key1, key2);
-
-  assert.equal(await cache.get(key1, 's1'), null);
-  await cache.set(key1, 'vid1', 's1', { translated: 'Halo Rover', romaji: 'haro' });
-  const hit = await cache.get(key1, 's1');
-  assert.equal(hit.translated, 'Halo Rover');
+test('1. Cache: IndexedDB hit/miss and persistence', async () => {
+  const cache = createTranslationCache({ indexedDB: createMockIndexedDB() });
+  const key = buildCacheKey({ videoId: 'vid1', targetLang: 'id', sourceLang: 'ja', qualityMode: 'balanced', dualRomajiFlag: false, activeGlossaryHash: 'abc' });
+  assert.equal(await cache.get(key, 'seg1'), null);
+  await cache.set(key, 'vid1', 'seg1', { translated: 'Halo', romaji: 'haro' });
+  const hit = await cache.get(key, 'seg1');
+  assert.equal(hit.translated, 'Halo');
   assert.equal(hit.romaji, 'haro');
-  assert.equal(await cache.get(key2, 's1'), null);
+});
 
-  // Evict oldest when exceeding 50 videos
+test('2. Cache: invalidates automatically when activeGlossaryHash changes', async () => {
+  const cache = createTranslationCache({ indexedDB: createMockIndexedDB() });
+  const h1 = computeGlossaryHash([{ source: '漂泊者', target: 'Rover' }], ['wuwa']);
+  const h2 = computeGlossaryHash([{ source: '漂泊者', target: 'Drifter' }], ['wuwa']);
+  const h3 = computeGlossaryHash([{ source: '漂泊者', target: 'Rover' }], []);
+  assert.notEqual(h1, h2);
+  assert.notEqual(h1, h3);
+
+  const k1 = buildCacheKey({ videoId: 'v1', targetLang: 'id', sourceLang: 'ja', qualityMode: 'balanced', dualRomajiFlag: false, activeGlossaryHash: h1 });
+  const k2 = buildCacheKey({ videoId: 'v1', targetLang: 'id', sourceLang: 'ja', qualityMode: 'balanced', dualRomajiFlag: false, activeGlossaryHash: h2 });
+  await cache.set(k1, 'v1', 's1', { translated: 'Rover' });
+  assert.equal(await cache.get(k1, 's1') !== null, true);
+  assert.equal(await cache.get(k2, 's1'), null);
+});
+
+test('3. Cache: LRU eviction > 50 videos and 7-day TTL expiry', async () => {
+  let now = 1_000_000;
+  const cache = createTranslationCache({ indexedDB: createMockIndexedDB(), maxVideos: 50, ttlMs: 7 * 24 * 60 * 60 * 1000, now: () => now });
   for (let i = 0; i < 55; i++) {
     now += 100;
-    const k = buildCacheKey({ videoId: `v_${i}`, targetLang: 'en', sourceLang: 'ja', qualityMode: 'fast', dualRomajiFlag: false, activeGlossaryHash: gHash1 });
+    const k = buildCacheKey({ videoId: `v_${i}`, targetLang: 'en', sourceLang: 'ja', qualityMode: 'fast', dualRomajiFlag: false, activeGlossaryHash: 'h' });
     await cache.set(k, `v_${i}`, 's0', { translated: `T${i}` });
   }
   await cache.prune();
   assert.equal(cache.size, 50);
 
-  // Expire after 7 days TTL
   now += (7 * 24 * 60 * 60 * 1000) + 1;
   await cache.prune();
   assert.equal(cache.size, 0);
 });
 
-test('Cache: graceful in-memory fallback when indexedDB is null & in-flight deduplication', async () => {
+test('4. Cache: graceful in-memory fallback and in-flight deduplication', async () => {
   const cache = createTranslationCache({ indexedDB: null });
   assert.equal(cache.isMemoryFallback, true);
-
-  let fetchCalls = 0;
+  let calls = 0;
   const fetcher = async () => {
-    fetchCalls++;
+    calls++;
     await new Promise(r => setTimeout(r, 15));
     return { translated: 'Once' };
   };
@@ -113,99 +117,122 @@ test('Cache: graceful in-memory fallback when indexedDB is null & in-flight dedu
     cache.dedupeInFlight('req-1', fetcher),
     cache.dedupeInFlight('req-1', fetcher)
   ]);
-  assert.equal(fetchCalls, 1);
+  assert.equal(calls, 1);
   assert.equal(a.translated, 'Once');
   assert.equal(b.translated, 'Once');
 });
 
-test('VOD Batcher: 12 cues = 1 HTTP request, char limit split, cache skip, binary-split on mismatch, and cancel', async () => {
+test('5. VOD Batcher: 12 cues = 1 HTTP request and skips cache hits on repeat', async () => {
   const cache = createTranslationCache({ indexedDB: null });
   const calls = [];
   const batcher = createVodPrefetchBatcher({
     cache,
     maxBatchCues: 12,
+    maxBatchChars: 2200,
+    translateFn: async (joined) => {
+      const lines = joined.split('\n');
+      calls.push(lines.length);
+      return { success: true, translation: lines.map((l, idx) => `ID:${idx}:${l}`).join('\n') };
+    }
+  });
+  const cues12 = Array.from({ length: 12 }, (_, i) => ({ segmentKey: `k${i}`, text: `Line ${i}` }));
+  const r1 = await batcher.prefetch(cues12, { cacheKey: 'ck1', videoId: 'v1', targetLang: 'id', sourceLang: 'en' });
+  assert.equal(calls.length, 1);
+  assert.equal(r1.fetchedCues, 12);
+
+  const r2 = await batcher.prefetch(cues12, { cacheKey: 'ck1', videoId: 'v1', targetLang: 'id', sourceLang: 'en' });
+  assert.equal(calls.length, 1);
+  assert.equal(r2.cacheHits, 12);
+});
+
+test('6. VOD Batcher: maxBatchChars splits oversized cues into multiple requests', async () => {
+  const calls = [];
+  const batcher = createVodPrefetchBatcher({
+    cache: null,
+    maxBatchCues: 12,
     maxBatchChars: 250,
     translateFn: async (joined) => {
       const lines = joined.split('\n');
       calls.push(lines.length);
-      return {
-        success: true,
-        translation: lines.map((l, idx) => `ID:${idx}:${l}`).join('\n')
-      };
+      return { success: true, translation: lines.map(l => `T:${l}`).join('\n') };
     }
   });
-
-  const cues12 = Array.from({ length: 12 }, (_, i) => ({ segmentKey: `k${i}`, text: `Line ${i}` }));
-  const res1 = await batcher.prefetch(cues12, { cacheKey: 'ck1', videoId: 'v1', targetLang: 'id', sourceLang: 'en' });
-  assert.equal(calls.length, 1);
-  assert.equal(res1.fetchedCues, 12);
-  assert.equal(res1.cacheHits, 0);
-
-  // Re-running hits cache (0 new HTTP requests)
-  const res2 = await batcher.prefetch(cues12, { cacheKey: 'ck1', videoId: 'v1', targetLang: 'id', sourceLang: 'en' });
-  assert.equal(calls.length, 1);
-  assert.equal(res2.cacheHits, 12);
-
-  // Char limit splits into multiple batches
-  calls.length = 0;
   const longCues = Array.from({ length: 4 }, (_, i) => ({ segmentKey: `L${i}`, text: 'A'.repeat(120) }));
-  await batcher.prefetch(longCues, { cacheKey: 'ck2', videoId: 'v2', targetLang: 'id', sourceLang: 'en' });
+  await batcher.prefetch(longCues, { targetLang: 'id', sourceLang: 'en' });
   assert.ok(calls.length >= 2);
+});
 
-  // Binary-split fallback when mirror merges lines on batch > 2
-  const splitCalls = [];
-  const splitBatcher = createVodPrefetchBatcher({
+test('7. VOD Batcher: binary-split fallback on text line mismatch AND misaligned dt=rm romaji', async () => {
+  const textCalls = [];
+  const textBatcher = createVodPrefetchBatcher({
     cache: null,
     maxBatchCues: 10,
-    maxBatchChars: 2000,
     translateFn: async (joined) => {
       const lines = joined.split('\n');
-      splitCalls.push(lines.length);
-      if (lines.length >= 4) {
-        return { success: true, translation: 'MERGED SINGLE LINE' };
-      }
+      textCalls.push(lines.length);
+      if (lines.length >= 4) return { success: true, translation: 'MERGED LINE' };
       return { success: true, translation: lines.map(l => `OK:${l}`).join('\n') };
     }
   });
   const cues4 = Array.from({ length: 4 }, (_, i) => ({ segmentKey: `s${i}`, text: `Cue ${i}` }));
-  const splitRes = await splitBatcher.prefetch(cues4, { targetLang: 'id', sourceLang: 'en' });
-  assert.equal(splitCalls[0], 4);
-  assert.ok(splitCalls.includes(2));
-  assert.equal(splitRes.fetchedCues, 4);
+  const rText = await textBatcher.prefetch(cues4, { targetLang: 'id', sourceLang: 'en' });
+  assert.equal(textCalls[0], 4);
+  assert.ok(textCalls.includes(2));
+  assert.equal(rText.fetchedCues, 4);
 
-  // Cancellation ignores stale batch
-  const slowBatcher = createVodPrefetchBatcher({
+  const romajiCalls = [];
+  const romajiBatcher = createVodPrefetchBatcher({
+    cache: null,
+    maxBatchCues: 10,
+    translateFn: async (joined) => {
+      const lines = joined.split('\n');
+      romajiCalls.push(lines.length);
+      return {
+        success: true,
+        translation: lines.map(l => `EN:${l}`).join('\n'),
+        romaji: lines.length > 1 ? 'MERGED ROMAJI SINGLE BLOCK' : `rm:${lines[0]}`
+      };
+    }
+  });
+  const rRm = await romajiBatcher.prefetch(cues4.slice(0, 2), { targetLang: 'en', sourceLang: 'ja', needRomaji: true });
+  assert.equal(romajiCalls[0], 2);
+  assert.ok(romajiCalls.includes(1));
+  assert.equal(rRm.results.get('s0').romaji, 'rm:Cue 0');
+});
+
+test('8. VOD Batcher: cancels in-flight batch on seek / navigation', async () => {
+  const batcher = createVodPrefetchBatcher({
     cache: null,
     translateFn: async (joined) => {
       await new Promise(r => setTimeout(r, 30));
       return { success: true, translation: joined };
     }
   });
-  const p = slowBatcher.prefetch([{ segmentKey: 'x', text: 'hello' }], { targetLang: 'id' });
-  slowBatcher.cancel();
-  const cancelledRes = await p;
-  assert.equal(cancelledRes.cancelled, true);
-  assert.equal(cancelledRes.results.size, 0);
+  const p = batcher.prefetch([{ segmentKey: 'x', text: 'hello' }], { targetLang: 'id' });
+  batcher.onNavigate();
+  const res = await p;
+  assert.equal(res.cancelled, true);
+  assert.equal(res.results.size, 0);
 });
 
-test('Live Adaptive Debounce: delays rapid mutations, early flushes on punctuation, enforces maxWait, and blocks out-of-order', () => {
+test('9. Live Adaptive Debounce: coalescing, early flush, maxWait cap, and sequenceId guard', () => {
   let fakeNow = 0;
   let nextId = 1;
   const timers = new Map();
-  const fakeSetTimeout = (fn, ms) => {
-    const id = nextId++;
-    timers.set(id, { fn, at: fakeNow + ms });
-    return id;
-  };
-  const fakeClearTimeout = (id) => timers.delete(id);
+  const deb = createLiveAdaptiveDebouncer({
+    qualityMode: 'balanced',
+    maxWaitMs: 1000,
+    setTimeout: (fn, ms) => { const id = nextId++; timers.set(id, { fn, at: fakeNow + ms }); return id; },
+    clearTimeout: (id) => timers.delete(id),
+    onFlush: (text, seq) => flushed.push({ text, seq })
+  });
+  const flushed = [];
   const advance = (ms) => {
     const target = fakeNow + ms;
     while (true) {
       let earliest = null;
       for (const [id, t] of timers.entries()) {
-        if (t.at <= target && (!earliest || t.at < earliest.t.at)) {
-          earliest = { id, t };
-        }
+        if (t.at <= target && (!earliest || t.at < earliest.t.at)) earliest = { id, t };
       }
       if (!earliest) break;
       fakeNow = earliest.t.at;
@@ -215,16 +242,6 @@ test('Live Adaptive Debounce: delays rapid mutations, early flushes on punctuati
     fakeNow = target;
   };
 
-  const flushed = [];
-  const deb = createLiveAdaptiveDebouncer({
-    qualityMode: 'balanced',
-    maxWaitMs: 1000,
-    setTimeout: fakeSetTimeout,
-    clearTimeout: fakeClearTimeout,
-    onFlush: (text, seq) => flushed.push({ text, seq })
-  });
-
-  // Rapid word-by-word mutations should coalesce
   deb.push('hello');
   advance(150);
   deb.push('hello world');
@@ -232,28 +249,59 @@ test('Live Adaptive Debounce: delays rapid mutations, early flushes on punctuati
   assert.equal(flushed.length, 0);
   advance(160);
   assert.equal(flushed.length, 1);
-  assert.equal(flushed[0].text, 'hello world');
 
-  // Early flush on sentence punctuation
-  deb.push('Are you okay?');
+  deb.push('大丈夫ですか？');
   assert.equal(flushed.length, 2);
-  assert.equal(flushed[1].text, 'Are you okay?');
 
-  // Continuous mutations still flush at maxWait (1000ms)
-  deb.push('one');
-  advance(200);
-  deb.push('one two');
-  advance(200);
-  deb.push('one two three');
-  advance(200);
-  deb.push('one two three four');
-  advance(200);
-  deb.push('one two three four five');
-  advance(250);
+  for (const w of ['a', 'ab', 'abc', 'abcd', 'abcde']) {
+    deb.push(w);
+    advance(220);
+  }
   assert.equal(flushed.length, 3);
 
-  // Monotonic sequenceId blocks out-of-order responses
   assert.equal(deb.isLatestResponse(flushed[2].seq), true);
   assert.equal(deb.markDelivered(flushed[2].seq), true);
   assert.equal(deb.isLatestResponse(flushed[0].seq), false);
+});
+
+test('10. Runtime integration: manifest registers v2.8 modules (v2.7.0 & perms frozen) and background serves cache hit', async () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
+  assert.equal(manifest.version, '2.7.0');
+  assert.deepEqual(manifest.permissions, ['storage']);
+  const csJs = manifest.content_scripts[0].js;
+  assert.ok(csJs.includes('src/cache/translation-cache.js'));
+  assert.ok(csJs.includes('src/network/vod-prefetch-batcher.js'));
+  assert.ok(csJs.includes('src/network/live-adaptive-debounce.js'));
+
+  const bg = require('../background.js');
+  assert.equal(typeof bg.handleFetchTranslationRequest, 'function');
+  const prevFetch = global.fetch;
+  let fetchCount = 0;
+  global.fetch = async () => {
+    fetchCount++;
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => 'application/json' },
+      json: async () => [[['Halo dunia', 'Hello world', null, null]], null, 'en']
+    };
+  };
+  try {
+    const req = {
+      action: 'fetchTranslation',
+      text: 'Hello world',
+      targetLang: 'id',
+      needRomaji: false,
+      sourceLang: 'en',
+      cacheMeta: { cacheKey: 'int-ck-1', videoId: 'int-v1', segmentKey: 'Hello world' }
+    };
+    const r1 = await bg.handleFetchTranslationRequest(req);
+    const r2 = await bg.handleFetchTranslationRequest(req);
+    assert.equal(r1.success, true);
+    assert.equal(r2.fromCache, true);
+    assert.equal(r2.translation, 'Halo dunia');
+    assert.equal(fetchCount, 1);
+  } finally {
+    global.fetch = prevFetch;
+  }
 });

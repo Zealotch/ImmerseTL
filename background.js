@@ -461,12 +461,43 @@ if (typeof chrome !== 'undefined' && chrome.commands && chrome.commands.onComman
   });
 }
 
+async function handleFetchTranslationRequest(request) {
+  const { text, targetLang, needRomaji, sourceLang, cacheMeta } = request || {};
+  const hasCacheMeta = Boolean(bgTranslationCache && cacheMeta && cacheMeta.cacheKey && cacheMeta.segmentKey);
+  if (hasCacheMeta) {
+    const cached = await bgTranslationCache.get(cacheMeta.cacheKey, cacheMeta.segmentKey);
+    if (cached && cached.translated) {
+      return {
+        success: true,
+        translation: cached.translated,
+        romaji: cached.romaji || '',
+        sourceLang: sourceLang || '',
+        mirror: 'idb-cache',
+        fromCache: true
+      };
+    }
+  }
+  const runFetch = async () => {
+    const res = await fetchWithMirrorFallback(text, targetLang, needRomaji, sourceLang);
+    if (hasCacheMeta && res && res.success && res.translation) {
+      await bgTranslationCache.set(cacheMeta.cacheKey, cacheMeta.videoId || '', cacheMeta.segmentKey, {
+        translated: res.translation,
+        romaji: res.romaji || ''
+      });
+    }
+    return res;
+  };
+  if (hasCacheMeta) {
+    return bgTranslationCache.dedupeInFlight(`${cacheMeta.cacheKey}::${cacheMeta.segmentKey}`, runFetch);
+  }
+  return runFetch();
+}
+
 if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
   chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (!request) return;
     if (request.action === 'fetchTranslation') {
-      const { text, targetLang, needRomaji, sourceLang } = request;
-      fetchWithMirrorFallback(text, targetLang, needRomaji, sourceLang)
+      handleFetchTranslationRequest(request)
         .then(result => sendResponse(result))
         .catch(error => sendResponse({ success: false, error: (error && error.message) ? error.message : String(error || 'Translation error') }));
       return true; // Indicates async response
@@ -514,6 +545,8 @@ if (typeof module !== 'undefined' && module.exports) {
     resetMirrorCooldowns,
     reportYtInstantLimit,
     getRateLimitStatus,
-    fetchWithMirrorFallback
+    fetchWithMirrorFallback,
+    handleFetchTranslationRequest,
+    bgTranslationCache
   };
 }

@@ -195,6 +195,116 @@ window.ImmerseTL = window.ImmerseTL || {};
     trackSourceLang = lang ? (normalizeSourceLangCode(lang) || String(lang).trim()) : '';
   }
 
+  function getActiveVideoIdForCache() {
+    try {
+      if (typeof location !== 'undefined' && location.search) {
+        const m = location.search.match(/[?&]v=([^&]+)/);
+        if (m && m[1]) return m[1];
+      }
+      if (typeof location !== 'undefined' && location.pathname) {
+        const s = location.pathname.match(/\/shorts\/([^/?#]+)/);
+        if (s && s[1]) return `shorts:${s[1]}`;
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  function getActiveGlossaryHash() {
+    const cacheApi = (typeof globalThis !== 'undefined' && globalThis.ImmerseTL_TranslationCache)
+      || (typeof window !== 'undefined' ? window.ImmerseTL_TranslationCache : null);
+    if (!cacheApi || typeof cacheApi.computeGlossaryHash !== 'function') return '';
+    const s = ITL.settings || {};
+    if (s.glossaryEnabled === false) return 'off';
+    const packs = [];
+    if (s.glossaryPackWuwa) packs.push('wuwa');
+    if (s.glossaryPackGenshin) packs.push('genshin');
+    if (s.glossaryPackHsr) packs.push('hsr');
+    if (s.glossaryPackZzz) packs.push('zzz');
+    if (s.glossaryPackArknights) packs.push('arknights');
+    return cacheApi.computeGlossaryHash(Array.isArray(s.customGlossary) ? s.customGlossary : [], packs);
+  }
+
+  function buildVodCacheMeta(segmentText, targetLang, sourceLang, needRomaji) {
+    const cacheApi = (typeof globalThis !== 'undefined' && globalThis.ImmerseTL_TranslationCache)
+      || (typeof window !== 'undefined' ? window.ImmerseTL_TranslationCache : null);
+    if (!cacheApi || typeof cacheApi.buildCacheKey !== 'function') return null;
+    const videoId = getActiveVideoIdForCache();
+    if (!videoId || !segmentText) return null;
+    const cacheKey = cacheApi.buildCacheKey({
+      videoId,
+      targetLang: targetLang || '',
+      sourceLang: sourceLang || 'auto',
+      qualityMode: (ITL.settings && ITL.settings.translationQuality) || 'balanced',
+      dualRomajiFlag: Boolean(needRomaji),
+      activeGlossaryHash: getActiveGlossaryHash()
+    });
+    return { videoId, cacheKey, segmentKey: String(segmentText).trim() };
+  }
+
+  let vodBatcherInstance = null;
+  let lastVodPrefetchKey = '';
+
+  function getVodBatcher() {
+    if (vodBatcherInstance) return vodBatcherInstance;
+    const batcherApi = (typeof globalThis !== 'undefined' && globalThis.ImmerseTL_VodPrefetchBatcher)
+      || (typeof window !== 'undefined' ? window.ImmerseTL_VodPrefetchBatcher : null);
+    if (!batcherApi || typeof batcherApi.createVodPrefetchBatcher !== 'function') return null;
+    vodBatcherInstance = batcherApi.createVodPrefetchBatcher({
+      maxBatchCues: 12,
+      maxBatchChars: 2200,
+      translateFn: (joined, opts) => new Promise((resolve) => {
+        if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) {
+          resolve({ success: false });
+          return;
+        }
+        chrome.runtime.sendMessage(
+          {
+            action: 'fetchTranslation',
+            text: joined,
+            targetLang: opts.targetLang,
+            needRomaji: Boolean(opts.needRomaji),
+            sourceLang: opts.sourceLang || 'auto'
+          },
+          (resp) => {
+            if (chrome.runtime.lastError || !resp || !resp.success) {
+              resolve({ success: false });
+              return;
+            }
+            resolve(resp);
+          }
+        );
+      })
+    });
+    return vodBatcherInstance;
+  }
+
+  function cancelVodPrefetch() {
+    lastVodPrefetchKey = '';
+    if (vodBatcherInstance && typeof vodBatcherInstance.cancel === 'function') {
+      vodBatcherInstance.cancel();
+    }
+  }
+
+  function triggerVodPrefetch(targetLang, nowVideoMs = null) {
+    if (!ITL.voiceSync || typeof ITL.voiceSync.getUpcomingVodCues !== 'function') return;
+    const batcher = getVodBatcher();
+    if (!batcher) return;
+    const cues = ITL.voiceSync.getUpcomingVodCues(12, nowVideoMs);
+    if (!cues || cues.length < 2) return;
+    const meta = buildVodCacheMeta(cues[0].text, targetLang, trackSourceLang || 'auto', false);
+    if (!meta) return;
+    const prefetchSignature = `${meta.cacheKey}::${cues[0].segmentKey}`;
+    if (prefetchSignature === lastVodPrefetchKey) return;
+    lastVodPrefetchKey = prefetchSignature;
+    batcher.prefetch(cues, {
+      cacheKey: meta.cacheKey,
+      videoId: meta.videoId,
+      targetLang,
+      sourceLang: trackSourceLang || 'auto',
+      needRomaji: false
+    }).catch(() => {});
+  }
+
   function resetContext() {
     contextEpoch++;
     lastContextCacheLookup = null;
@@ -208,6 +318,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     lastContextTimestamp = 0;
     lastRecordedContextReqId = 0;
     recentSourceLangs = [];
+    cancelVodPrefetch();
   }
 
   /**
@@ -824,8 +935,13 @@ window.ImmerseTL = window.ImmerseTL || {};
           throw new Error("Extension context invalidated");
         }
 
+        const cacheMeta = reqOptions.skipPersistentCache
+          ? null
+          : buildVodCacheMeta(outgoingText, targetLang, forcedSourceLang, needRomaji);
+        const msgPayload = { action: 'fetchTranslation', text: outgoingText, targetLang: targetLang, needRomaji: needRomaji, sourceLang: forcedSourceLang };
+        if (cacheMeta) msgPayload.cacheMeta = cacheMeta;
         chrome.runtime.sendMessage(
-          { action: 'fetchTranslation', text: outgoingText, targetLang: targetLang, needRomaji: needRomaji, sourceLang: forcedSourceLang },
+          msgPayload,
           (response) => {
             if (isResolved) return;
             isResolved = true;
@@ -1552,6 +1668,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     canUseContextForDialogue: canUseContextForDialogue,
     postProcessTranslation: postProcessTranslation,
     resetContext: resetContext,
+    triggerVodPrefetch: triggerVodPrefetch,
+    cancelVodPrefetch: cancelVodPrefetch,
+    getActiveGlossaryHash: getActiveGlossaryHash,
     get cacheSize() { return translationCache.size; },
     get maxCacheSize() { return MAX_CACHE_SIZE; },
     clearCache: clearCacheInternal
@@ -1575,6 +1694,9 @@ window.ImmerseTL = window.ImmerseTL || {};
       canUseContextForDialogue,
       postProcessTranslation,
       resetContext,
+      triggerVodPrefetch,
+      cancelVodPrefetch,
+      getActiveGlossaryHash,
       get cacheSize() { return translationCache.size; },
       get maxCacheSize() { return MAX_CACHE_SIZE; },
       clearCache: clearCacheInternal
