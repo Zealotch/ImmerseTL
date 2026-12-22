@@ -2329,6 +2329,25 @@ document.addEventListener('DOMContentLoaded', () => {
     if (minusBtn) minusBtn.addEventListener('click', () => sendToActiveTab({ action: 'adjustSessionTiming', deltaMs: -250 }));
     if (plusBtn) plusBtn.addEventListener('click', () => sendToActiveTab({ action: 'adjustSessionTiming', deltaMs: 250 }));
     if (resetBtn) resetBtn.addEventListener('click', () => sendToActiveTab({ action: 'adjustSessionTiming', reset: true }));
+
+    const mismatchBanner = document.getElementById('asrMismatchBanner');
+    if (mismatchBanner && typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.query === 'function') {
+      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        if (!tabs || !tabs[0] || tabs[0].id === undefined) return;
+        chrome.tabs.sendMessage(tabs[0].id, { action: 'getAsrMismatchStatus' }, (resp) => {
+          if (chrome.runtime && chrome.runtime.lastError) return;
+          const m = resp && resp.asrMismatch;
+          if (m && m.mismatch && m.activeLang) {
+            const tpl = (typeof tr === 'function' && tr('msgAsrMismatch'))
+              || 'YouTube only provides auto-generated {lang} captions for this video — translation may be inaccurate.';
+            mismatchBanner.textContent = tpl.replace('{lang}', String(m.activeLang).toUpperCase());
+            mismatchBanner.style.display = 'block';
+          } else {
+            mismatchBanner.style.display = 'none';
+          }
+        });
+      });
+    }
   })();
 
   // Release boot animation guard after initial paint settles

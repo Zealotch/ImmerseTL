@@ -601,6 +601,109 @@
     return moviePlayer || shortsPlayer;
   }
 
+  function normalizeBaseLang(code) {
+    if (!code || typeof code !== 'string') return '';
+    return code.trim().toLowerCase().split(/[-_]/)[0];
+  }
+
+  function isAsrTrack(track) {
+    if (!track || typeof track !== 'object') return false;
+    return track.kind === 'asr' || (typeof track.vssId === 'string' && track.vssId.indexOf('a.') === 0);
+  }
+
+  function getDefaultAudioLanguage(player) {
+    try {
+      var pr = (player && typeof player.getPlayerResponse === 'function')
+        ? player.getPlayerResponse()
+        : (typeof window !== 'undefined' ? window.ytInitialPlayerResponse : null);
+      if (pr && pr.captions && pr.captions.playerCaptionsTracklistRenderer) {
+        var r = pr.captions.playerCaptionsTracklistRenderer;
+        if (Array.isArray(r.audioTracks) && r.audioTracks.length > 0) {
+          var defIdx = (typeof r.defaultAudioTrackIndex === 'number') ? r.defaultAudioTrackIndex : 0;
+          var at = r.audioTracks[defIdx] || r.audioTracks[0];
+          if (at && at.captionTrackIndices && Array.isArray(r.captionTracks)) {
+            var cIdx = at.captionTrackIndices[0];
+            if (typeof cIdx === 'number' && r.captionTracks[cIdx] && r.captionTracks[cIdx].languageCode) {
+              return String(r.captionTracks[cIdx].languageCode);
+            }
+          }
+          if (at && at.languageCode) return String(at.languageCode);
+        }
+      }
+      if (pr && pr.microformat && pr.microformat.playerMicroformatRenderer && pr.microformat.playerMicroformatRenderer.defaultAudioLanguage) {
+        return String(pr.microformat.playerMicroformatRenderer.defaultAudioLanguage);
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  function pickNativeTargetTrack(tracklist, targetLang) {
+    if (!Array.isArray(tracklist) || !targetLang) return null;
+    var normTarget = String(targetLang).trim().toLowerCase();
+    var baseTarget = normalizeBaseLang(normTarget);
+    if (!baseTarget) return null;
+    var exactManual = null, baseManual = null, exactAsr = null, baseAsr = null;
+    for (var i = 0; i < tracklist.length; i++) {
+      var t = tracklist[i];
+      if (!t || !t.languageCode || t.translationLanguage) continue;
+      var tNorm = String(t.languageCode).trim().toLowerCase();
+      if (normalizeBaseLang(tNorm) !== baseTarget) continue;
+      var isAsr = isAsrTrack(t);
+      var isExact = tNorm === normTarget;
+      if (!isAsr) {
+        if (isExact && !exactManual) exactManual = t;
+        else if (!baseManual) baseManual = t;
+      } else {
+        if (isExact && !exactAsr) exactAsr = t;
+        else if (!baseAsr) baseAsr = t;
+      }
+    }
+    if (baseTarget === 'zh') return exactManual || exactAsr || null;
+    return exactManual || baseManual || exactAsr || baseAsr || null;
+  }
+
+  function rankSourceTrack(tracklist, defaultAudioLang, requireTranslatable) {
+    if (!Array.isArray(tracklist) || tracklist.length === 0) return null;
+    var audioBase = normalizeBaseLang(defaultAudioLang);
+    var bestTrack = null, bestTier = 99;
+    for (var i = 0; i < tracklist.length; i++) {
+      var t = tracklist[i];
+      if (!t || !t.languageCode || t.translationLanguage) continue;
+      if (requireTranslatable && t.isTranslatable === false) continue;
+      var isAsr = isAsrTrack(t);
+      var matchesAudio = Boolean(audioBase && normalizeBaseLang(t.languageCode) === audioBase);
+      var tier = (!isAsr && matchesAudio) ? 1 : (!isAsr ? 2 : (matchesAudio ? 3 : 4));
+      if (tier < bestTier) {
+        bestTier = tier;
+        bestTrack = t;
+        if (bestTier === 1) break;
+      }
+    }
+    return bestTrack;
+  }
+
+  var lastEmittedMismatchKey = '';
+  var lastEmittedWasMismatch = false;
+  function emitAsrMismatch(activeTrack, defaultAudioLang, player, reset) {
+    try {
+      var videoId = (player && typeof player.getVideoData === 'function' && player.getVideoData() && player.getVideoData().video_id) || '';
+      var detail = { mismatch: false, activeLang: '', audioLang: '', videoId: reset ? '' : videoId };
+      if (!reset && activeTrack && activeTrack.languageCode && isAsrTrack(activeTrack)) {
+        var audioBase = normalizeBaseLang(defaultAudioLang);
+        var activeBase = normalizeBaseLang(activeTrack.languageCode);
+        if (audioBase && activeBase && audioBase !== activeBase) {
+          detail = { mismatch: true, activeLang: activeBase, audioLang: audioBase, videoId: videoId };
+        }
+      }
+      if (!detail.mismatch && !lastEmittedWasMismatch) return;
+      var key = detail.videoId + '|' + detail.mismatch + '|' + detail.activeLang + '|' + detail.audioLang;
+      if (key === lastEmittedMismatchKey) return;
+      lastEmittedMismatchKey = key;
+      lastEmittedWasMismatch = detail.mismatch;
+      window.dispatchEvent(new CustomEvent('itl-yt-asr-mismatch', { detail: detail }));
+    } catch (e) {}
+  }
+
   function applyTrackSync(detail, attempt) {
     try {
       var tries = attempt || 0;
@@ -655,6 +758,8 @@
         return;
       }
       emitTrackLang(track.languageCode, player, false);
+      var defaultAudioLang = getDefaultAudioLanguage(player);
+      emitAsrMismatch(track, defaultAudioLang, player, false);
 
       var baseTrack = null;
       var matchedTrackExplicitlyUntranslatable = false;
@@ -675,13 +780,7 @@
           }
         }
         if (!baseTrack && mode === 'translate' && matchedTrackExplicitlyUntranslatable) {
-          for (var kt = 0; kt < tracklist.length; kt++) {
-            var tkt = tracklist[kt];
-            if (tkt && !tkt.translationLanguage && tkt.isTranslatable !== false) {
-              baseTrack = tkt;
-              break;
-            }
-          }
+          baseTrack = rankSourceTrack(tracklist, defaultAudioLang, true);
           if (!baseTrack) {
             lastObservedTrackKey = (track.languageCode || '') + '|';
             awaitingPostNavBaseline = false;
@@ -733,6 +832,19 @@
             lastObservedTrackKey = (baseTrack.languageCode || '') + '|';
             awaitingPostNavBaseline = false;
           }
+          return;
+        }
+
+        var nativeTargetTrack = pickNativeTargetTrack(tracklist, normTarget);
+        if (nativeTargetTrack && nativeTargetTrack.languageCode) {
+          if (track.translationLanguage || track.languageCode !== nativeTargetTrack.languageCode || (nativeTargetTrack.vssId && track.vssId !== nativeTargetTrack.vssId)) {
+            lastProgrammaticSyncTs = Date.now();
+            player.setOption('captions', 'track', nativeTargetTrack);
+          }
+          lastObservedTrackKey = (nativeTargetTrack.languageCode || '') + '|';
+          awaitingPostNavBaseline = false;
+          emitTrackUntranslatable(false, player, nativeTargetTrack.languageCode || '');
+          emitAsrMismatch(nativeTargetTrack, defaultAudioLang, player, false);
           return;
         }
 
@@ -876,6 +988,8 @@
         return;
       }
       emitTrackLang(track.languageCode, player, false);
+      var defaultAudioLang = getDefaultAudioLanguage(player);
+      emitAsrMismatch(track, defaultAudioLang, player, false);
       var tLangRaw = (track.translationLanguage && track.translationLanguage.languageCode) ? String(track.translationLanguage.languageCode) : '';
       var key = String(track.languageCode) + '|' + tLangRaw;
       if (lastObservedTrackKey === null) {
@@ -1068,6 +1182,7 @@
     }
     clearManualOffConfirm();
     clearSeekResync();
+    emitAsrMismatch(null, '', null, true);
     pendingSeekResyncLang = '';
     isVideoSeeking = false;
     activeSeekingVideo = null;

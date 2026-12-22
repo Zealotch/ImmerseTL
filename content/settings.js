@@ -888,7 +888,11 @@ window.ImmerseTL = window.ImmerseTL || {};
             ? ITL.channelProfile.getAutoDetectedPacks()
             : (Array.isArray(ITL.autoDetectedPacks) ? ITL.autoDetectedPacks : []);
           if (typeof sendResponse === 'function') {
-            sendResponse({ channel: info, autoDetectedPacks });
+            sendResponse({ channel: info, autoDetectedPacks, asrMismatch: ITL.asrMismatchState || { mismatch: false, activeLang: '', audioLang: '' } });
+          }
+        } else if (request.action === 'getAsrMismatchStatus') {
+          if (typeof sendResponse === 'function') {
+            sendResponse({ asrMismatch: ITL.asrMismatchState || { mismatch: false, activeLang: '', audioLang: '' } });
           }
         } else if (request.action === 'dismissAutoPack' && request.packId) {
           const remaining = (ITL.channelProfile && typeof ITL.channelProfile.dismissAutoPack === 'function')
@@ -929,6 +933,21 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (!e || !e.message || !e.message.includes('Extension context invalidated')) {
       console.warn("[ImmerseTL] onMessage listener failed:", e);
     }
+  }
+
+  ITL.asrMismatchState = { mismatch: false, activeLang: '', audioLang: '' };
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('itl-yt-asr-mismatch', (ev) => {
+      const d = ev && ev.detail;
+      ITL.asrMismatchState = (d && d.mismatch)
+        ? { mismatch: true, activeLang: String(d.activeLang || ''), audioLang: String(d.audioLang || '') }
+        : { mismatch: false, activeLang: '', audioLang: '' };
+    });
+  }
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('yt-navigate-finish', () => {
+      ITL.asrMismatchState = { mismatch: false, activeLang: '', audioLang: '' };
+    });
   }
 
   let timingToastTimer = null;

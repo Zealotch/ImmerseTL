@@ -27,6 +27,7 @@
         "src/glossary/phonetic-rescue.js",
         "src/glossary/silent-autodetect.js",
         "src/timing/session-offset.js",
+        "src/captions/track-hygiene.js",
         "src/cache/translation-cache.js",
         "src/network/vod-prefetch-batcher.js",
         "locales.js",
