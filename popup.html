@@ -698,16 +698,18 @@
   <!-- TAB 3: MODES & BEHAVIOR (FEATURES) -->
   <div id="tab-features" class="tab-panel">
 
-    <!-- Live Interactive Feature Preview Stage -->
-    <div id="featurePreviewStage" class="feature-preview-card">
-      <div class="fp-header">
-        <div class="fp-badge-wrap">
-          <span class="fp-live-dot" aria-hidden="true"></span>
-          <span id="featurePreviewBadge" class="fp-badge-text" data-i18n="lblFeaturePreview">Hover any feature to preview</span>
+    <!-- Live Interactive Feature Preview Stage (Always Pinned) -->
+    <div class="fp-sticky-wrap" id="featurePreviewStickyWrap">
+      <div id="featurePreviewStage" class="feature-preview-card">
+        <div class="fp-header">
+          <div class="fp-badge-wrap">
+            <span class="fp-live-dot" aria-hidden="true"></span>
+            <span id="featurePreviewBadge" class="fp-badge-text" data-i18n="lblFeaturePreview">Hover any feature to preview</span>
+          </div>
         </div>
-      </div>
-      <div id="featurePreviewCanvas" class="fp-canvas" aria-live="polite">
-        <div class="fp-sub-pill">Sample subtitle preview 字幕</div>
+        <div id="featurePreviewCanvas" class="fp-canvas" aria-live="polite">
+          <div class="fp-sub-pill">Sample subtitle preview 字幕</div>
+        </div>
       </div>
     </div>
 

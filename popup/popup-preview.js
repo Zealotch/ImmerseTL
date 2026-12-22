@@ -56,7 +56,18 @@
     const featurePreviewBadge = elements.featurePreviewBadge || (typeof document !== 'undefined' ? document.getElementById('featurePreviewBadge') : null);
     const featurePreviewCanvas = elements.featurePreviewCanvas || (typeof document !== 'undefined' ? document.getElementById('featurePreviewCanvas') : null);
     let activeFeaturePreviewId = 'combo';
+    let activePreviewRow = null;
     let featureTypewriterTimer = null;
+
+    function setActivePreviewRow(rowEl) {
+      if (activePreviewRow && activePreviewRow !== rowEl && activePreviewRow.classList) {
+        activePreviewRow.classList.remove('is-previewing');
+      }
+      activePreviewRow = rowEl || null;
+      if (activePreviewRow && activePreviewRow.classList) {
+        activePreviewRow.classList.add('is-previewing');
+      }
+    }
 
     function stopFeaturePreviewTimers() {
       if (featureTypewriterTimer) {
@@ -74,6 +85,7 @@
         useNativeTranslation: tr('lblUseNative') || 'Bypass Google (Instant)',
         voiceSyncExtension: tr('lblVoiceSyncExt') || 'Voice Sync (Extension)',
         voiceSyncYtInstant: tr('lblVoiceSyncYt') || 'Voice Sync (YT Instant)',
+        subtitleDelayMs: tr('lblSubtitleDelay') || 'Subtitle Display Delay',
         isFreeFloating: tr('lblFreeFloating') || 'Free-Floating Mode',
         showHoverToolbar: tr('lblHoverToolbar') || 'Mini Hover Toolbar',
         pendingPulseEnabled: tr('lblPendingPulse') || 'Pending-Translation Pulse',
@@ -100,6 +112,13 @@
         case 'voiceSyncYtInstant':
           featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill"><span class="fp-instant-tag">Cue Sync</span>0ms short lines &amp; smooth burst pacing</div>';
           break;
+        case 'subtitleDelayMs': {
+          const delaySelect = typeof document !== 'undefined' ? document.getElementById('subtitleDelayMs') : null;
+          const rawVal = delaySelect ? String(delaySelect.value || '0') : '0';
+          const tag = rawVal === '0' ? '0ms' : `+${Number(rawVal) / 1000}s`;
+          featurePreviewCanvas.innerHTML = `<div class="fp-sub-pill"><span class="fp-instant-tag">${tag}</span>Delays early CC to match speech</div>`;
+          break;
+        }
         case 'isFreeFloating':
           featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill fp-floating-pill">Drag anywhere on screen</div>';
           break;
@@ -154,7 +173,8 @@
     }
 
     const featureIdsForPreview = [
-      'useNativeTranslation', 'voiceSyncExtension', 'voiceSyncYtInstant', 'isFreeFloating', 'showHoverToolbar', 'pendingPulseEnabled', 'showHistory',
+      'useNativeTranslation', 'voiceSyncExtension', 'voiceSyncYtInstant', 'subtitleDelayMs',
+      'isFreeFloating', 'showHoverToolbar', 'pendingPulseEnabled', 'showHistory',
       'ambientGlowEnabled', 'wordGlowEnabled', 'autoEmojiEnabled', 'typewriterEffect',
       'emotionDetection', 'mangaSfxEnabled'
     ];
@@ -163,11 +183,16 @@
       const inputEl = typeof document !== 'undefined' ? document.getElementById(fid) : null;
       if (!inputEl) return;
       const cardEl = typeof inputEl.closest === 'function' ? inputEl.closest('.list-row, .setting-group') : null;
+      const activate = () => {
+        setActivePreviewRow(cardEl);
+        renderFeaturePreview(fid);
+      };
       if (cardEl && typeof cardEl.addEventListener === 'function') {
-        cardEl.addEventListener('mouseenter', () => renderFeaturePreview(fid));
-        cardEl.addEventListener('focusin', () => renderFeaturePreview(fid));
+        cardEl.addEventListener('mouseenter', activate);
+        cardEl.addEventListener('pointerenter', activate);
+        cardEl.addEventListener('focusin', activate);
       }
-      inputEl.addEventListener('change', () => renderFeaturePreview(fid));
+      inputEl.addEventListener('change', activate);
     });
 
     return { renderFeaturePreview, stopFeaturePreviewTimers };

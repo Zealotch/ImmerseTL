@@ -303,6 +303,18 @@ body.is-paused .tab-panel.active {
   display: block;
 }
 
+#tab-features {
+  contain: none;
+}
+
+#tab-features .list-row.is-previewing {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+#tab-features .list-row.is-previewing .label-info-row label {
+  color: #FFFFFF;
+}
+
 /* Shortcut List Styles */
 .shortcut-list {
   display: flex;
@@ -2539,16 +2551,25 @@ button:active {
    STYLE PACK v2.1 (STAGE 4): LIVE FEATURE PREVIEW STAGE
    ========================================================================= */
 
-.feature-preview-card {
+.fp-sticky-wrap {
   position: sticky;
-  top: 0;
-  z-index: 80;
+  top: -10px;
+  z-index: 40;
+  background: #0E0E10;
+  padding: 2px 0 8px;
+  margin: -2px 0 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.feature-preview-card {
+  position: relative;
+  z-index: auto;
   contain: layout style;
   background: #161619;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
   padding: 7px 9px 8px;
-  margin-bottom: 8px;
+  margin-bottom: 0;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
 }
 
@@ -2587,7 +2608,7 @@ button:active {
 
 .fp-canvas {
   position: relative;
-  height: 76px;
+  height: 70px;
   contain: layout style paint;
   border-radius: 7px;
   background: #0E0E10;
