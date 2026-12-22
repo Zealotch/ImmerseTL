@@ -843,7 +843,7 @@
     "message": "Cepat (Live) tanpa konteks agar instan; Akurat (VOD) pakai konteks 2 kalimat agar lebih natural"
   },
   "optQualityBalanced": {
-    "message": "Seimbang (Default)"
+    "message": "Seimbang"
   },
   "optQualityFast": {
     "message": "Cepat (Live)"

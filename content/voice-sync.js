@@ -311,10 +311,153 @@ window.ImmerseTL = window.ImmerseTL || {};
     };
   }
 
+  function clearActiveStitch() {
+    activeStitchWindow = null;
+  }
+
+  function findSplitPoint(str, limit) {
+    const len = str.length;
+    const mid = Math.floor(len / 2);
+    const minPos = Math.max(1, Math.floor(len * 0.25));
+    const maxPos = Math.min(len - 1, Math.ceil(len * 0.78));
+
+    let best = -1;
+    let bestDist = Infinity;
+
+    // 1. Sentence boundary near midpoint
+    const sentRe = /[.!?。！？](?:\s+|$)/g;
+    let m;
+    while ((m = sentRe.exec(str)) !== null) {
+      const pos = m.index + m[0].length;
+      if (pos >= minPos && pos <= maxPos && pos <= limit + 12) {
+        const d = Math.abs(pos - mid);
+        if (d < bestDist) { bestDist = d; best = pos; }
+      }
+    }
+    if (best > 0) return best;
+
+    // 2. Clause punctuation or natural conjunction near midpoint
+    const clauseRe = /(?:[,;:—、]\s*|\s+(?:and|but|because|which|while|so|that|dan|tetapi|karena|namun)\s+)/gi;
+    while ((m = clauseRe.exec(str)) !== null) {
+      const isPunct = /[,;:—、]/.test(m[0]);
+      const pos = isPunct ? (m.index + m[0].length) : m.index;
+      if (pos >= minPos && pos <= maxPos) {
+        const d = Math.abs(pos - mid);
+        if (d < bestDist) { bestDist = d; best = pos; }
+      }
+    }
+    if (best > 0) return best;
+
+    // 3. Nearest space boundary to midpoint
+    let leftSpace = -1;
+    let rightSpace = -1;
+    for (let i = mid; i >= minPos; i--) {
+      if (str[i] === ' ') { leftSpace = i; break; }
+    }
+    for (let i = mid; i <= maxPos; i++) {
+      if (str[i] === ' ') { rightSpace = i; break; }
+    }
+    if (leftSpace > 0 && rightSpace > 0) {
+      return (mid - leftSpace) <= (rightSpace - mid) ? leftSpace : rightSpace;
+    }
+    if (leftSpace > 0) return leftSpace;
+    if (rightSpace > 0) return rightSpace;
+
+    return Math.min(limit, mid > 0 ? mid : len);
+  }
+
+  function splitIntoTimedPages(text, startTimeMs, endTimeMs, options = {}) {
+    const clean = String(text || '').trim();
+    const startMs = Number.isFinite(startTimeMs) ? startTimeMs : 0;
+    const endMs = Number.isFinite(endTimeMs) ? Math.max(startMs, endTimeMs) : startMs;
+    if (!clean) return [];
+
+    const maxLatinChars = options.maxLatinChars || 88;
+    const maxCjkChars = options.maxCjkChars || 38;
+    const minPageMs = options.minPageMs || 900;
+    const maxPages = options.maxPages || 4;
+
+    const cjkCount = (clean.match(CJK_GLOBAL_RE) || []).length;
+    const isCjkDominant = cjkCount >= Math.ceil(clean.length * 0.35);
+    const limit = isCjkDominant ? maxCjkChars : maxLatinChars;
+    const hasMultiSentence = /[.!?。！？]\s+\S/.test(clean);
+
+    if (clean.length <= limit && !hasMultiSentence) {
+      return [{ text: clean, startMs, endMs }];
+    }
+
+    const parts = [clean];
+    while (parts.length < maxPages) {
+      let splitIdx = -1;
+      for (let i = 0; i < parts.length; i++) {
+        const p = parts[i];
+        const multi = /[.!?。！？]\s+\S/.test(p);
+        if (p.length > limit || multi) {
+          splitIdx = i;
+          break;
+        }
+      }
+      if (splitIdx < 0) break;
+
+      const target = parts[splitIdx];
+      const cut = findSplitPoint(target, limit);
+      const a = target.slice(0, cut).trim();
+      const b = target.slice(cut).trim();
+      if (!a || !b) break;
+      parts.splice(splitIdx, 1, a, b);
+    }
+
+    if (parts.length === 1) {
+      return [{ text: clean, startMs, endMs }];
+    }
+
+    const totalMs = Math.max(0, endMs - startMs);
+    const totalWeight = parts.reduce((sum, p) => sum + Math.max(1, p.length), 0);
+    const rawDurs = parts.map((p) => (Math.max(1, p.length) / totalWeight) * totalMs);
+
+    // Enforce minPageMs floor if total duration allows
+    if (totalMs >= minPageMs * parts.length) {
+      let deficit = 0;
+      let surplusWeight = 0;
+      for (let i = 0; i < rawDurs.length; i++) {
+        if (rawDurs[i] < minPageMs) {
+          deficit += (minPageMs - rawDurs[i]);
+          rawDurs[i] = minPageMs;
+        } else {
+          surplusWeight += (rawDurs[i] - minPageMs);
+        }
+      }
+      if (deficit > 0 && surplusWeight > 0) {
+        for (let i = 0; i < rawDurs.length; i++) {
+          if (rawDurs[i] > minPageMs) {
+            const take = deficit * ((rawDurs[i] - minPageMs) / surplusWeight);
+            rawDurs[i] -= take;
+          }
+        }
+      }
+    }
+
+    const pages = [];
+    let cursor = startMs;
+    for (let i = 0; i < parts.length; i++) {
+      const nextEnd = (i === parts.length - 1) ? endMs : Math.round(cursor + rawDurs[i]);
+      pages.push({
+        text: parts[i],
+        startMs: Math.round(cursor),
+        endMs: Math.max(Math.round(cursor), nextEnd)
+      });
+      cursor = pages[i].endMs;
+    }
+    return pages;
+  }
+
   function resolveStitchedVodCue({ mode = 'extension', captionText = '', isLive = false, isDual = false, video = null } = {}) {
     if (mode !== 'extension' || isLive === true || originalIsLive === true || originalCues.length < 2) {
       return null;
     }
+    const quality = (ITL.settings && ITL.settings.translationQuality) || 'accurate';
+    if (quality === 'fast') return null;
+
     const playback = getVideoPlaybackState(video);
     if (!playback || playback.isLive) return null;
 
@@ -333,9 +476,11 @@ window.ImmerseTL = window.ImmerseTL || {};
     const firstText = String(originalCues[idx].t || '').trim();
     if (!firstText || TERMINAL_PUNCT_RE.test(firstText)) return null;
 
-    const maxCues = isDual ? 2 : 3;
-    const maxLatinChars = isDual ? 125 : 180;
-    const maxCjkChars = isDual ? 42 : 62;
+    const isBalanced = quality === 'balanced';
+    const maxCues = isBalanced ? 2 : (isDual ? 2 : 3);
+    const maxLatinChars = isBalanced ? (isDual ? 105 : 135) : (isDual ? 125 : 175);
+    const maxCjkChars = isBalanced ? (isDual ? 36 : 48) : (isDual ? 42 : 60);
+    const maxDurationMs = isBalanced ? 5000 : 6500;
     const maxGapMs = 650;
 
     const firstTimes = resolveCueEndTimes(originalCues[idx], 'extension');
@@ -358,7 +503,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       const nextTimes = resolveCueEndTimes(nextCue, 'extension');
       const cjkCount = (joined.match(CJK_GLOBAL_RE) || []).length;
       const isCjkDominant = cjkCount >= Math.ceil(joined.length * 0.35);
-      if ((isCjkDominant ? joined.length > maxCjkChars : joined.length > maxLatinChars) || (nextTimes.endMs - firstTimes.startMs) > 9500) {
+      if ((isCjkDominant ? joined.length > maxCjkChars : joined.length > maxLatinChars) || (nextTimes.endMs - firstTimes.startMs) > maxDurationMs) {
         break;
       }
 
@@ -741,6 +886,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     resetCues,
     findActiveCue,
     resolveStitchedVodCue,
+    splitIntoTimedPages,
+    clearActiveStitch,
     clearActiveStitch,
     getUpcomingVodCues,
     splitIntoReadableSegments,

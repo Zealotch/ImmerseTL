@@ -511,7 +511,18 @@ window.ImmerseTL = window.ImmerseTL || {};
       }
     }
 
-    updateField('translationQuality', patch.translationQuality, 'balanced', false);
+    const qualityChanged = updateField('translationQuality', patch.translationQuality, 'accurate', false);
+    if (qualityChanged) {
+      if (ITL.translator && typeof ITL.translator.cancelVodPrefetch === 'function') {
+        ITL.translator.cancelVodPrefetch();
+      }
+      if (ITL.voiceSync && typeof ITL.voiceSync.clearActiveStitch === 'function') {
+        ITL.voiceSync.clearActiveStitch();
+      }
+      if (ITL.translationTrigger && typeof ITL.translationTrigger.invalidateCurrentRequest === 'function') {
+        ITL.translationTrigger.invalidateCurrentRequest();
+      }
+    }
     updateField('subtitleDelayMs', patch.subtitleDelayMs, '0', false);
     if (updateField('disabledChannels', patch.disabledChannels, undefined, false)) {
       if (ITL.channelProfile && typeof ITL.channelProfile.syncForCurrentChannel === 'function') {

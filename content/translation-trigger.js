@@ -59,13 +59,14 @@ window.ImmerseTL = window.ImmerseTL || {};
   function computeAdaptiveDelay(text, baseDelay = 400) {
     const delay = Number(baseDelay) || 0;
     if (delay < 200) return delay;
-    if (ITL.settings && ITL.settings.translationQuality === 'fast') return delay;
+    const mode = (ITL.settings && ITL.settings.translationQuality) || 'accurate';
+    if (mode === 'fast') return Math.max(120, Math.round(delay * 0.65));
     const trimmed = (text || "").trim();
     if (!trimmed) return delay;
     const endsWithPunct = /[.!?。！？…♪]$/.test(trimmed);
     const words = trimmed.split(/\s+/).filter(Boolean).length;
     if (!endsWithPunct && trimmed.length <= 40 && words <= 8) {
-      return delay + 160;
+      return mode === 'balanced' ? (delay + 100) : (delay + 180);
     }
     return delay;
   }

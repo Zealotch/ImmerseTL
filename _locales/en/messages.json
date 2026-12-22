@@ -843,7 +843,7 @@
     "message": "Fast (Live) skips context for instant speed; Accurate (VOD) uses 2-sentence context for better phrasing"
   },
   "optQualityBalanced": {
-    "message": "Balanced (Default)"
+    "message": "Balanced"
   },
   "optQualityFast": {
     "message": "Fast (Live)"

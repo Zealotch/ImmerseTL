@@ -96,9 +96,9 @@ describe('v2.3.x Script-Switch Guard, Subtitle Delay & Channel Mute', () => {
     window.ImmerseTL = window.ImmerseTL || {};
     window.ImmerseTL.settings = { translationQuality: 'balanced' };
     const trigger = require(path.join(ROOT, 'content', 'translation-trigger.js'));
-    assert.strictEqual(trigger.computeAdaptiveDelay('Wait for it', 400), 560);
+    assert.strictEqual(trigger.computeAdaptiveDelay('Wait for it', 400), 500);
     assert.strictEqual(trigger.computeAdaptiveDelay('Wait for it.', 400), 400);
     window.ImmerseTL.settings.translationQuality = 'fast';
-    assert.strictEqual(trigger.computeAdaptiveDelay('Wait for it', 400), 400);
+    assert.strictEqual(trigger.computeAdaptiveDelay('Wait for it', 400), 260);
   });
 });
