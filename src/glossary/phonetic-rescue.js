@@ -2,7 +2,16 @@
   'use strict';
 
   const MIN_PHONETIC_LEN = 6;
-  const MIN_SIMILARITY = 0.82;
+  const MIN_SIMILARITY = 0.85;
+  const JP_GRAMMAR_ENDING_RE = /(?:mashita|masita|masen|deshita|desita|kudasai|shimasu|simasu|imasu|teimasu|imashita|imasita|shimashita|simashita|itashimashita|arimasu|orimasu|arigatou|arigato|onegaishimasu|irasshaimashita)$/;
+
+  function tokenizeRomaji(str) {
+    if (!str || typeof str !== 'string') return [];
+    return str
+      .split(/[\s,.;:!?()\[\]{}"/\\]+/)
+      .map((tok) => normalizeJpRomaji(tok))
+      .filter(Boolean);
+  }
 
   function normalizeJpRomaji(str) {
     if (!str || typeof str !== 'string') return '';
@@ -64,8 +73,22 @@
     if (!romajiText || !Array.isArray(activePackIds) || activePackIds.length === 0 || !Array.isArray(registry)) {
       return [];
     }
-    const normInput = normalizeJpRomaji(romajiText);
-    if (normInput.length < MIN_PHONETIC_LEN) return [];
+    const tokens = tokenizeRomaji(romajiText);
+    if (tokens.length === 0) return [];
+
+    // Build candidate spans from 1..3 contiguous whole tokens only (never mid-word slices)
+    const candidates = [];
+    for (let i = 0; i < tokens.length; i++) {
+      let joined = '';
+      for (let span = 0; span < 3 && (i + span) < tokens.length; span++) {
+        const tok = tokens[i + span];
+        joined += tok;
+        if (joined.length < MIN_PHONETIC_LEN) continue;
+        if (JP_GRAMMAR_ENDING_RE.test(tok)) continue;
+        candidates.push(joined);
+      }
+    }
+    if (candidates.length === 0) return [];
 
     const activeSet = new Set(activePackIds);
     const matches = [];
@@ -85,28 +108,25 @@
         const termLen = normTerm.length;
         if (termLen < MIN_PHONETIC_LEN) continue;
 
-        const maxDist = termLen >= 9 ? 2 : 1;
+        // Length-tiered strict thresholds:
+        // <7: exact match only; 7-10: dist <= 1 & lenDiff <= 1 & sim >= 0.87; >=11: dist <= 2 & sim >= 0.85
+        const maxDist = termLen < 7 ? 0 : (termLen <= 10 ? 1 : 2);
+        const minSim = termLen < 7 ? 1.0 : (termLen <= 10 ? 0.87 : 0.85);
         let bestDist = maxDist + 1;
         let bestSlice = '';
 
-        const minWin = Math.max(MIN_PHONETIC_LEN - 1, termLen - maxDist);
-        const maxWin = termLen + maxDist;
-
-        for (let win = minWin; win <= maxWin; win++) {
-          if (win > normInput.length) continue;
-          for (let start = 0; start <= normInput.length - win; start++) {
-            const slice = normInput.slice(start, start + win);
-            const dist = levenshteinBounded(slice, normTerm, Math.min(maxDist, bestDist - 1));
-            if (dist < bestDist) {
-              const maxLen = win > termLen ? win : termLen;
-              if ((1 - dist / maxLen) >= MIN_SIMILARITY) {
-                bestDist = dist;
-                bestSlice = slice;
-                if (bestDist === 0) break;
-              }
+        for (let c = 0; c < candidates.length; c++) {
+          const cand = candidates[c];
+          if (Math.abs(cand.length - termLen) > maxDist) continue;
+          const dist = levenshteinBounded(cand, normTerm, Math.min(maxDist, bestDist - 1));
+          if (dist < bestDist) {
+            const maxLen = cand.length > termLen ? cand.length : termLen;
+            if ((1 - dist / maxLen) >= minSim) {
+              bestDist = dist;
+              bestSlice = cand;
+              if (bestDist === 0) break;
             }
           }
-          if (bestDist === 0) break;
         }
 
         if (bestDist <= maxDist) {
@@ -172,7 +192,9 @@
   const exported = {
     MIN_PHONETIC_LEN,
     MIN_SIMILARITY,
+    JP_GRAMMAR_ENDING_RE,
     normalizeJpRomaji,
+    tokenizeRomaji,
     levenshteinBounded,
     findPhoneticLoreMatches,
     createSessionAsrCache

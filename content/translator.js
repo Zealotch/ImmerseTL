@@ -1060,37 +1060,36 @@ window.ImmerseTL = window.ImmerseTL || {};
                 .filter((m) => m && m.target && !finalTrans.toLowerCase().includes(m.target.toLowerCase()));
               if (phoneticMatches.length > 0) {
                 const topMatch = phoneticMatches[0];
-                let rescueQuery = effectiveQueryText;
-                if (topMatch.source && rescueQuery.includes(topMatch.source)) {
-                  rescueQuery = rescueQuery.split(topMatch.source).join(topMatch.target);
+                if (!topMatch.source || !effectiveQueryText.includes(topMatch.source)) {
+                  // Never append raw "(Term)" hints when source segment cannot be cleanly isolated
                 } else {
-                  rescueQuery = `${effectiveQueryText} (${topMatch.target})`;
+                  const rescueQuery = effectiveQueryText.split(topMatch.source).join(topMatch.target);
+                  sendTranslationRequest(rescueQuery, targetLang, reqId, timestamp, forcedSourceLang, {
+                    ...reqOptions,
+                    isRescue: true,
+                    forceNoRomaji: true,
+                    skipPersistentCache: true,
+                    skipSessionRecord: true
+                  }).then((rescued) => {
+                    if (rescued && rescued.translation) {
+                      resolve({
+                        translation: rescued.translation,
+                        romaji: finalRomaji,
+                        sourceLang: rescued.sourceLang || response.sourceLang || "",
+                        mirror: rescued.mirror || response.mirror || "",
+                        rescuedTerm: topMatch.target
+                      });
+                    } else {
+                      resolve({
+                        translation: finalTrans,
+                        romaji: finalRomaji,
+                        sourceLang: response.sourceLang || "",
+                        mirror: response.mirror || ""
+                      });
+                    }
+                  });
+                  return;
                 }
-                sendTranslationRequest(rescueQuery, targetLang, reqId, timestamp, forcedSourceLang, {
-                  ...reqOptions,
-                  isRescue: true,
-                  forceNoRomaji: true,
-                  skipPersistentCache: true,
-                  skipSessionRecord: true
-                }).then((rescued) => {
-                  if (rescued && rescued.translation) {
-                    resolve({
-                      translation: rescued.translation,
-                      romaji: finalRomaji,
-                      sourceLang: rescued.sourceLang || response.sourceLang || "",
-                      mirror: rescued.mirror || response.mirror || "",
-                      rescuedTerm: topMatch.target
-                    });
-                  } else {
-                    resolve({
-                      translation: finalTrans,
-                      romaji: finalRomaji,
-                      sourceLang: response.sourceLang || "",
-                      mirror: response.mirror || ""
-                    });
-                  }
-                });
-                return;
               }
             }
 
