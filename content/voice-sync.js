@@ -696,6 +696,31 @@ window.ImmerseTL = window.ImmerseTL || {};
     });
   }
 
+  function getUpcomingVodCues(maxCount = 15, nowVideoMs = null) {
+    if (originalIsLive || originalCues.length === 0) return [];
+    const limit = Math.min(Math.max(Number(maxCount) || 15, 1), 15);
+    const refMs = (typeof nowVideoMs === 'number' && !Number.isNaN(nowVideoMs)) ? nowVideoMs : 0;
+    let startIdx = 0;
+    let lo = 0;
+    let hi = originalCues.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (originalCues[mid].s < refMs - 500) {
+        lo = mid + 1;
+      } else {
+        startIdx = mid;
+        hi = mid - 1;
+      }
+    }
+    const out = [];
+    for (let i = startIdx; i < originalCues.length && out.length < limit; i++) {
+      const c = originalCues[i];
+      if (!c || !c.t) continue;
+      out.push({ segmentKey: `${activeVideoId || 'vod'}:${c.s}`, text: c.t, startMs: c.s });
+    }
+    return out;
+  }
+
   ITL.voiceSync = {
     isEnabledForMode,
     ingestTimedtextCues,
@@ -703,6 +728,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     findActiveCue,
     resolveStitchedVodCue,
     clearActiveStitch,
+    getUpcomingVodCues,
     splitIntoReadableSegments,
     computeAdaptiveHoldMs,
     getRemainingVoiceMs,

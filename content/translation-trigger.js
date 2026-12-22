@@ -7,6 +7,7 @@ window.ImmerseTL = window.ImmerseTL || {};
 
 (function (ITL) {
   let debounceTimer = null;
+  let maxWaitTimer = null;
   let currentRequestText = "";
   let currentRequestGeneration = 0;
   let currentDebounceGeneration = 0;
@@ -22,8 +23,16 @@ window.ImmerseTL = window.ImmerseTL || {};
     currentDebounceGeneration++;
   }
 
+  function clearMaxWaitTimer() {
+    if (maxWaitTimer) {
+      clearTimeout(maxWaitTimer);
+      maxWaitTimer = null;
+    }
+  }
+
   function cancelPendingTranslation() {
     clearPendingDebounce();
+    clearMaxWaitTimer();
     invalidationEpoch++;
     activeEpochInFlight = 0;
     currentRequestGeneration++;
@@ -57,19 +66,23 @@ window.ImmerseTL = window.ImmerseTL || {};
   }
 
   function scheduleTranslation(params) {
-    const { text, delay = 400, onResult, onError } = params;
+    const { text, delay = 400, isLive = false, maxWaitMs = 1000, onResult, onError } = params;
 
     // Only cancel an unsent debounce timer — NEVER kill already-in-flight live requests
     // (killing in-flight requests on every rolling emit starves subtitles for 10-15s when
     // network latency > cue interval). Explicit cancel/invalidate bumps invalidationEpoch.
     clearPendingDebounce();
 
-    if (!text || !text.trim()) return;
+    if (!text || !text.trim()) {
+      clearMaxWaitTimer();
+      return;
+    }
 
     currentRequestText = text;
     const debGen = currentDebounceGeneration;
 
     const runFetch = async () => {
+      clearMaxWaitTimer();
       // Check if the debounce was superseded or explicitly cancelled
       if (debGen !== currentDebounceGeneration) {
         return;
@@ -111,8 +124,11 @@ window.ImmerseTL = window.ImmerseTL || {};
       }
     };
 
-    const effectiveDelay = computeAdaptiveDelay(text, delay);
+    const trimmedLive = isLive ? text.trim() : '';
+    const liveEarlyFlush = isLive && /[.!?。！？]$/.test(trimmedLive);
+    const effectiveDelay = liveEarlyFlush ? 0 : computeAdaptiveDelay(text, delay);
     if (effectiveDelay <= 0) {
+      clearMaxWaitTimer();
       if (typeof queueMicrotask === 'function') {
         queueMicrotask(runFetch);
       } else {
@@ -120,6 +136,13 @@ window.ImmerseTL = window.ImmerseTL || {};
       }
     } else {
       debounceTimer = setTimeout(runFetch, effectiveDelay);
+      if (isLive && !maxWaitTimer && maxWaitMs > 0) {
+        maxWaitTimer = setTimeout(() => {
+          clearPendingDebounce();
+          clearMaxWaitTimer();
+          runFetch();
+        }, maxWaitMs);
+      }
     }
   }
 

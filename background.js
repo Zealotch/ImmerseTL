@@ -1,4 +1,16 @@
 // background.js
+let TranslationCacheMod = null;
+try {
+  if (typeof importScripts === 'function') {
+    importScripts('src/cache/translation-cache.js');
+    TranslationCacheMod = (typeof globalThis !== 'undefined') ? globalThis.ImmerseTL_TranslationCache : null;
+  } else if (typeof require === 'function') {
+    TranslationCacheMod = require('./src/cache/translation-cache.js');
+  }
+} catch (e) {}
+const bgTranslationCache = (TranslationCacheMod && typeof TranslationCacheMod.createTranslationCache === 'function')
+  ? TranslationCacheMod.createTranslationCache()
+  : null;
 
 /**
  * Parses Google Translate single endpoint JSON response into clean translation,
@@ -469,6 +481,24 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
       hydrateMirrorCooldowns()
         .then(() => sendResponse({ success: true, status: getRateLimitStatus() }))
         .catch(() => sendResponse({ success: true, status: getRateLimitStatus() }));
+      return true;
+    }
+    if (request.action === 'cacheGet' && bgTranslationCache) {
+      bgTranslationCache.get(request.cacheKey, request.segmentKey)
+        .then(entry => sendResponse({ success: true, entry }))
+        .catch(() => sendResponse({ success: false, entry: null }));
+      return true;
+    }
+    if (request.action === 'cacheSet' && bgTranslationCache) {
+      bgTranslationCache.set(request.cacheKey, request.videoId, request.segmentKey, request.value)
+        .then(ok => sendResponse({ success: ok }))
+        .catch(() => sendResponse({ success: false }));
+      return true;
+    }
+    if (request.action === 'cachePrune' && bgTranslationCache) {
+      bgTranslationCache.prune()
+        .then(() => sendResponse({ success: true }))
+        .catch(() => sendResponse({ success: false }));
       return true;
     }
   });
