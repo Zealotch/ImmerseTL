@@ -11,6 +11,7 @@
 [![License](https://img.shields.io/badge/license-MIT-10b981?style=for-the-badge)](LICENSE)
 [![Unit Tests](https://img.shields.io/badge/tests-501%20passing-22c55e?style=for-the-badge)](#development--testing)
 [![Downloads](https://img.shields.io/github/downloads/Zealotch/ImmerseTL/total?style=for-the-badge&color=6366f1)](https://github.com/Zealotch/ImmerseTL/releases)
+[![Microsoft Edge Add-ons](https://img.shields.io/badge/Microsoft_Edge-Add--ons-0078D7?style=for-the-badge)](https://microsoftedge.microsoft.com/addons/detail/immersetl/bleaclaplnjncckadmfnbioaagfmjmdd)
 
 **[Download ImmerseTL v2.7.0 (.zip)](https://github.com/Zealotch/ImmerseTL/releases/latest)**
 
@@ -35,6 +36,14 @@
 
 ## Quick Installation
 
+### Option 1: Install from Microsoft Edge Add-ons (Recommended — 1-Click)
+
+Install directly from the official store with automatic updates:
+
+**[Get ImmerseTL on Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/immersetl/bleaclaplnjncckadmfnbioaagfmjmdd)**
+
+### Option 2: Manual ZIP Install (Chrome, Brave, Opera, Edge)
+
 Works on **Chrome, Edge, Brave, and Opera** in under a minute:
 
 1. Download **`ImmerseTL-v2.7.0.zip`** from the [**Latest Release**](https://github.com/Zealotch/ImmerseTL/releases/latest) page.
@@ -43,8 +52,6 @@ Works on **Chrome, Edge, Brave, and Opera** in under a minute:
 4. Click **Load unpacked**, select the extracted folder, and open any YouTube video with **CC** enabled.
 
 > **Updating from an older version?** Overwrite the contents of your extracted folder with the new ZIP, then click **Reload** on the ImmerseTL card in `chrome://extensions/`.
->
-> *Official **Microsoft Edge Add-ons** store listing coming soon.*
 
 <p align="center"><img src="docs/screenshots/Screenshot%202026-12-21%20181948.png" alt="Enable Developer mode and click Load unpacked in chrome://extensions" width="820" /></p>
 
