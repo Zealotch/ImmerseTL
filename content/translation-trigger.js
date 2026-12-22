@@ -8,6 +8,7 @@ window.ImmerseTL = window.ImmerseTL || {};
 (function (ITL) {
   let debounceTimer = null;
   let maxWaitTimer = null;
+  let liveOffsetDelayTimer = null;
   let currentRequestText = "";
   let currentRequestGeneration = 0;
   let currentDebounceGeneration = 0;
@@ -33,6 +34,10 @@ window.ImmerseTL = window.ImmerseTL || {};
   function cancelPendingTranslation() {
     clearPendingDebounce();
     clearMaxWaitTimer();
+    if (liveOffsetDelayTimer) {
+      clearTimeout(liveOffsetDelayTimer);
+      liveOffsetDelayTimer = null;
+    }
     invalidationEpoch++;
     activeEpochInFlight = 0;
     currentRequestGeneration++;
@@ -126,7 +131,23 @@ window.ImmerseTL = window.ImmerseTL || {};
 
     const trimmedLive = isLive ? text.trim() : '';
     const liveEarlyFlush = isLive && /[.!?。！？]$/.test(trimmedLive);
-    const effectiveDelay = liveEarlyFlush ? 0 : computeAdaptiveDelay(text, delay);
+    let effectiveDelay = liveEarlyFlush ? 0 : computeAdaptiveDelay(text, delay);
+    if (isLive && ITL.sessionTiming && typeof ITL.sessionTiming.computeLiveTimingAdjustment === 'function') {
+      const liveAdj = ITL.sessionTiming.computeLiveTimingAdjustment(effectiveDelay);
+      effectiveDelay = liveAdj.effectiveDebounceMs;
+      if (liveAdj.extraDelayMs > 0) {
+        const origOnResult = onResult;
+        onResult = (td) => {
+          if (liveOffsetDelayTimer) clearTimeout(liveOffsetDelayTimer);
+          liveOffsetDelayTimer = setTimeout(() => {
+            liveOffsetDelayTimer = null;
+            if (reqEpoch === invalidationEpoch && reqGen === lastDeliveredGeneration && origOnResult) {
+              origOnResult(td);
+            }
+          }, liveAdj.extraDelayMs);
+        };
+      }
+    }
     if (effectiveDelay <= 0) {
       clearMaxWaitTimer();
       if (typeof queueMicrotask === 'function') {

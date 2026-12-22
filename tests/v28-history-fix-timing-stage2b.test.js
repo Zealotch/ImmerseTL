@@ -90,3 +90,59 @@ test('Stage 2B: locales.js has 5-locale parity for all new Stage 2B keys', () =>
     }
   }
 });
+
+test('Stage 2B (Integration): saveQuickFixGlossaryEntry validates, saves Pre/Post-Pass, warns >30 chars, and invalidates cache/prefetch', () => {
+  global.window = global.window || {};
+  global.window.ImmerseTL = global.window.ImmerseTL || {};
+  const ITL = global.window.ImmerseTL;
+  let cleared = 0;
+  let cancelled = 0;
+  ITL.settings = { glossaryEnabled: true, customGlossary: [] };
+  ITL.translator = {
+    clearCache: () => { cleared++; },
+    cancelVodPrefetch: () => { cancelled++; }
+  };
+  ITL.applySettingsPatch = (patch) => Object.assign(ITL.settings, patch);
+
+  const historyMod = require('../content/history.js');
+  const saveFn = (ITL.history && ITL.history.saveQuickFixGlossaryEntry) || historyMod.saveQuickFixGlossaryEntry;
+  assert.equal(typeof saveFn, 'function');
+
+  assert.equal(saveFn({ source: '  ', target: 'Rover' }).ok, false);
+  const ok1 = saveFn({ source: '脅迫者', target: 'Rover', pass: 'pre' });
+  assert.equal(ok1.ok, true);
+  assert.equal(ok1.entry.pass, 'pre');
+  assert.equal(cleared, 1);
+  assert.equal(cancelled, 1);
+
+  assert.deepEqual(saveFn({ source: '脅迫者', target: 'Rover', pass: 'pre' }), { ok: false, reason: 'duplicate' });
+
+  const longRes = saveFn({ source: 'a'.repeat(35), target: 'LongTerm', pass: 'post' });
+  assert.equal(longRes.ok, true);
+  assert.equal(longRes.warning, 'long_source');
+  assert.equal(longRes.entry.pass, 'post');
+});
+
+test('Stage 2B (Integration): translation-trigger.js applies Live session timing adjustment cleanly', () => {
+  const triggerSrc = fs.readFileSync(path.join(ROOT, 'content/translation-trigger.js'), 'utf8');
+  assert.match(triggerSrc, /computeLiveTimingAdjustment/);
+  assert.match(triggerSrc, /liveOffsetDelayTimer/);
+  assert.match(triggerSrc, /clearTimeout\(liveOffsetDelayTimer\)/);
+});
+
+test('Stage 2B (Integration): Stage 2A reset hooks clear sessionAsrCache and silentAutoDetector on navigation', () => {
+  const translatorSrc = fs.readFileSync(path.join(ROOT, 'content/translator.js'), 'utf8');
+  assert.match(translatorSrc, /function resetContext\(\)[\s\S]*?if \(sessionAsrCache\) sessionAsrCache\.clear\(\);/);
+
+  const cpSrc = fs.readFileSync(path.join(ROOT, 'content/channel-profile.js'), 'utf8');
+  assert.match(cpSrc, /function cleanup\([\s\S]*?silentAutoDetector\.resetSession\(\)/);
+});
+
+test('Stage 2B (Integration): zero ISOLATED-world scripts reference ImmerseTL_TrackHygiene', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  const isolatedScripts = manifest.content_scripts[0].js;
+  for (const rel of isolatedScripts) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.equal(src.includes('ImmerseTL_TrackHygiene'), false, `ISOLATED script ${rel} must not reference ImmerseTL_TrackHygiene`);
+  }
+});
