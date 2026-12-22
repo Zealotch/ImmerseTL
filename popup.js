@@ -951,6 +951,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       });
       if (typeof document !== 'undefined' && document.body) {
+        if (document.body.classList && typeof document.body.classList.toggle === 'function') {
+          document.body.classList.toggle('is-features-tab', normalizedTab === 'tab-features');
+        }
         document.body.scrollTop = 0;
       }
     }

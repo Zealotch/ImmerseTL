@@ -303,8 +303,31 @@ body.is-paused .tab-panel.active {
   display: block;
 }
 
+body.is-features-tab {
+  display: flex;
+  flex-direction: column;
+  overflow-y: hidden;
+}
+
 #tab-features {
   contain: none;
+}
+
+#tab-features.active {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.features-scroll-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 2px;
+  overscroll-behavior: contain;
 }
 
 #tab-features .list-row.is-previewing {
@@ -2552,12 +2575,12 @@ button:active {
    ========================================================================= */
 
 .fp-sticky-wrap {
-  position: sticky;
-  top: -10px;
+  flex-shrink: 0;
+  position: relative;
   z-index: 40;
   background: #0E0E10;
-  padding: 2px 0 8px;
-  margin: -2px 0 6px;
+  padding: 0 0 8px;
+  margin-bottom: 6px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 

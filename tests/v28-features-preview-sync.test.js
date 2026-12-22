@@ -13,10 +13,13 @@ test('v2.8 Features Preview Stage: CSS fixes sticky containment and dropdown z-i
   const css = fs.readFileSync(path.join(ROOT, 'popup.css'), 'utf8');
 
   assert.equal(html.includes('id="featurePreviewStickyWrap"'), true);
+  assert.equal(html.includes('id="featuresScrollList"'), true);
   assert.equal(html.includes('class="fp-sticky-wrap"'), true);
 
-  assert.match(css, /#tab-features\s*\{[^}]*contain:\s*none/);
-  assert.match(css, /\.fp-sticky-wrap\s*\{[^}]*position:\s*sticky/);
+  assert.match(css, /body\.is-features-tab\s*\{[^}]*overflow-y:\s*hidden/);
+  assert.match(css, /#tab-features\.active\s*\{[^}]*flex-direction:\s*column/);
+  assert.match(css, /\.features-scroll-list\s*\{[^}]*overflow-y:\s*auto/);
+  assert.match(css, /\.fp-sticky-wrap\s*\{[^}]*flex-shrink:\s*0/);
   assert.match(css, /\.fp-sticky-wrap\s*\{[^}]*background:\s*#0E0E10/);
   assert.match(css, /\.fp-sticky-wrap\s*\{[^}]*z-index:\s*40/);
   assert.match(css, /\.itl-cs-menu\s*\{[^}]*z-index:\s*300/);
