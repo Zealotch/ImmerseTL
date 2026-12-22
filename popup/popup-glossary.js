@@ -164,14 +164,22 @@
         const box = document.createElement('div');
         box.className = 'gd-builtin-box';
 
+        const stripLeadingEmoji = (str) => String(str || '').replace(/^[^\p{L}\p{N}]+/u, '').trim() || String(str || '');
+        const SVG_LAYERS = '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>';
+        const SVG_TARGET = '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>';
+        const SVG_CHEV_DOWN = '<svg class="ui-ico gd-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+        const SVG_CHEV_RIGHT = '<svg class="ui-ico gd-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>';
+
         const isExpanded = isBuiltinGlossaryOpen || Boolean(q);
         const toggleBtn = document.createElement('button');
         toggleBtn.type = 'button';
         toggleBtn.className = 'gd-builtin-toggle';
         const titleSpan = document.createElement('span');
-        titleSpan.textContent = `⚡ Built-in (${q ? totalRegistryMatches : filteredBuiltin.length})`;
+        titleSpan.className = 'gd-pack-title-wrap';
+        titleSpan.innerHTML = `${SVG_LAYERS}<span>Built-in</span><span class="gd-pack-count">${q ? totalRegistryMatches : filteredBuiltin.length}</span>`;
         const chevSpan = document.createElement('span');
-        chevSpan.textContent = isExpanded ? '▾' : '▸';
+        chevSpan.className = 'gd-chev-wrap';
+        chevSpan.innerHTML = isExpanded ? SVG_CHEV_DOWN : SVG_CHEV_RIGHT;
         toggleBtn.appendChild(titleSpan);
         toggleBtn.appendChild(chevSpan);
         toggleBtn.addEventListener('click', () => {
@@ -187,7 +195,13 @@
           const autoBar = document.createElement('div');
           autoBar.className = 'gd-pack-bar gd-auto-detect-bar' + (autoDetectGlossaryPack ? '' : ' is-off');
           const autoLabel = document.createElement('span');
-          autoLabel.textContent = `🎯 ${tr('lblAutoDetectPack') || 'Auto-Detect Game Pack'}`;
+          autoLabel.className = 'gd-pack-title-wrap';
+          const autoIcoWrap = document.createElement('span');
+          autoIcoWrap.innerHTML = SVG_TARGET;
+          const autoTextSpan = document.createElement('span');
+          autoTextSpan.textContent = tr('lblAutoDetectPack') || 'Auto-Detect Game Pack';
+          autoLabel.appendChild(autoIcoWrap.firstChild);
+          autoLabel.appendChild(autoTextSpan);
           const autoPill = document.createElement('button');
           autoPill.type = 'button';
           autoPill.className = 'gd-pack-pill' + (autoDetectGlossaryPack ? ' is-on' : '');
@@ -213,7 +227,7 @@
           };
           const packGroups = registry.map((reg) => ({
             id: reg.id,
-            label: reg.label,
+            label: stripLeadingEmoji(reg.label),
             entries: reg.entries || [],
             key: reg.key || null,
             get: reg.key && packStateMap[reg.key] ? packStateMap[reg.key].get : null,
@@ -239,7 +253,17 @@
             });
 
             const packLabel = document.createElement('span');
-            packLabel.textContent = `${isPackOpen ? '▾' : '▸'} ${p.label} (${groupEntries.length})`;
+            packLabel.className = 'gd-pack-title-wrap';
+            const chevWrap = document.createElement('span');
+            chevWrap.innerHTML = isPackOpen ? SVG_CHEV_DOWN : SVG_CHEV_RIGHT;
+            const nameSpan = document.createElement('span');
+            nameSpan.textContent = p.label;
+            const cntSpan = document.createElement('span');
+            cntSpan.className = 'gd-pack-count';
+            cntSpan.textContent = String(groupEntries.length);
+            packLabel.appendChild(chevWrap.firstChild);
+            packLabel.appendChild(nameSpan);
+            packLabel.appendChild(cntSpan);
             packBar.appendChild(packLabel);
 
             if (p.key) {

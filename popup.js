@@ -115,14 +115,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Keep footer version dynamically synced with manifest.json
+  // Keep header & footer version dynamically synced with manifest.json
   try {
     const footerEl = document.querySelector('.popup-footer');
+    const headerVerEl = document.getElementById('headerVerLabel');
     const manifestVer = (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getManifest === 'function')
       ? chrome.runtime.getManifest().version
       : '';
-    if (footerEl && manifestVer) {
-      footerEl.textContent = `ImmerseTL v${manifestVer}`;
+    if (manifestVer) {
+      if (footerEl) footerEl.textContent = `ImmerseTL v${manifestVer}`;
+      if (headerVerEl) headerVerEl.textContent = `v${manifestVer}`;
     }
   } catch (e) {}
 
@@ -480,9 +482,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (previewBgToggle) {
+    const SVG_SUN = '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+    const SVG_MOON = '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
     previewBgToggle.addEventListener('click', () => {
       isPreviewLightBg = !isPreviewLightBg;
-      previewBgToggle.textContent = isPreviewLightBg ? '☀️' : '🌙';
+      previewBgToggle.innerHTML = isPreviewLightBg ? SVG_SUN : SVG_MOON;
       updateThemePreview(subtitleThemeSelect ? subtitleThemeSelect.value : 'default');
     });
   }
@@ -2346,37 +2350,6 @@ document.addEventListener('DOMContentLoaded', () => {
             mismatchBanner.style.display = 'none';
           }
         });
-      });
-    }
-  })();
-
-  (function initLocalFunFacts() {
-    const linesEl = document.getElementById('statLinesTranslated');
-    const stitchedEl = document.getElementById('statSentencesStitched');
-    const loreEl = document.getElementById('statLoreRescued');
-    const resetBtn = document.getElementById('resetFunFactsBtn');
-    if (!linesEl && !stitchedEl && !loreEl) return;
-
-    const renderStats = (stats) => {
-      const s = (stats && typeof stats === 'object') ? stats : {};
-      if (linesEl) linesEl.textContent = String(Number(s.linesTranslated) || 0);
-      if (stitchedEl) stitchedEl.textContent = String(Number(s.sentencesStitched) || 0);
-      if (loreEl) loreEl.textContent = String(Number(s.loreRescued) || 0);
-    };
-
-    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-      chrome.storage.local.get('itlLocalFunFacts', (res) => {
-        renderStats(res && res.itlLocalFunFacts);
-      });
-    }
-
-    if (resetBtn) {
-      resetBtn.addEventListener('click', () => {
-        const empty = { linesTranslated: 0, sentencesStitched: 0, loreRescued: 0 };
-        if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-          chrome.storage.local.set({ itlLocalFunFacts: empty });
-        }
-        renderStats(empty);
       });
     }
   })();

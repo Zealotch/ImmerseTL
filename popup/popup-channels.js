@@ -53,8 +53,8 @@
       if (pinChannelBtn) {
         pinChannelBtn.style.display = (activeChannelInfo && activeChannelInfo.key) ? 'inline-flex' : 'none';
         pinChannelBtn.textContent = isPinned
-          ? (tr('btnUpdatePin') || '📌 Update')
-          : (tr('btnPinChannel') || '📌 Pin');
+          ? (tr('btnUpdatePin') || 'Update')
+          : (tr('btnPinChannel') || 'Pin');
       }
       if (unpinChannelBtn) {
         unpinChannelBtn.style.display = isPinned ? 'inline-flex' : 'none';
@@ -65,8 +65,8 @@
         const isMuted = Boolean(normKey && disabledChannelsList.includes(normKey));
         muteChannelBtn.style.display = hasChannel ? 'inline-flex' : 'none';
         muteChannelBtn.textContent = isMuted
-          ? (tr('btnUnmuteChannel') || '🔊 Unmute')
-          : (tr('btnMuteChannel') || '🚫 Mute');
+          ? (tr('btnUnmuteChannel') || 'Unmute')
+          : (tr('btnMuteChannel') || 'Mute');
       }
 
       if (channelPinnedList) {
@@ -116,7 +116,7 @@
           if (disabledChannelsList.length > 0) {
             const hdr = document.createElement('div');
             hdr.className = 'gd-section-header';
-            hdr.textContent = `🚫 Muted (${disabledChannelsList.length})`;
+            hdr.textContent = `Muted (${disabledChannelsList.length})`;
             channelPinnedList.appendChild(hdr);
 
             disabledChannelsList.forEach((mutedKey) => {
@@ -224,14 +224,14 @@
         const idx = disabledChannelsList.indexOf(normKey);
         if (idx >= 0) {
           disabledChannelsList.splice(idx, 1);
-          showToast('🔊 Channel Unmuted');
+          showToast('Channel Unmuted');
         } else {
           if (disabledChannelsList.length >= 200) {
-            showToast('⚠️ Maximum 200 muted channels reached');
+            showToast('Maximum 200 muted channels reached');
             return;
           }
           disabledChannelsList.push(normKey);
-          showToast('🚫 Channel Muted');
+          showToast('Channel Muted');
         }
         chrome.storage.local.set({ disabledChannels: disabledChannelsList });
         notifyActiveTab({ disabledChannels: disabledChannelsList });

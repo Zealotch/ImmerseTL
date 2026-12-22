@@ -38,10 +38,10 @@ test('Batch C (#43-#46, #64-#71, #73-#75) Core & Popup Fixes', async (t) => {
     assert.ok(src.includes('allMirrorsRateLimited'), 'rate-limit banner should require all mirrors rate-limited');
   });
 
-  await t.test('#46 popup-ui.test.js expects 13 feature badges & tooltips', () => {
+  await t.test('#46 popup-ui.test.js expects 14 feature badges & tooltips (13 toggles + subtitleDelayMs)', () => {
     const src = read('tests/popup-ui.test.js');
-    assert.ok(src.includes('assert.strictEqual(badges.length, 13'));
-    assert.ok(src.includes('assert.strictEqual(tooltips.length, 13'));
+    assert.ok(src.includes('assert.strictEqual(badges.length, 14'));
+    assert.ok(src.includes('assert.strictEqual(tooltips.length, 14'));
   });
 
   await t.test('#65, #66, #67, #73 translator.js romaji, rescue retry, auto-pack, and context reqId guard', () => {

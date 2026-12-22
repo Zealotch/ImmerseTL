@@ -25,7 +25,6 @@
         "data/glossaries.js",
         "common.js",
         "src/dom/selectors.js",
-        "src/stats/local-fun-facts.js",
         "src/glossary/phonetic-rescue.js",
         "src/glossary/silent-autodetect.js",
         "src/timing/session-offset.js",

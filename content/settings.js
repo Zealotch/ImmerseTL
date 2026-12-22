@@ -637,6 +637,11 @@ window.ImmerseTL = window.ImmerseTL || {};
         }
       }
     }
+    if (updateField('uiAccent', patch.uiAccent, undefined, false)) {
+      if (ITL.history && typeof ITL.history.syncAccent === 'function') {
+        ITL.history.syncAccent();
+      }
+    }
 
     if (updateField('showHoverToolbar', patch.showHoverToolbar, undefined, false)) {
       if (ITL.overlay && typeof ITL.overlay.syncMiniToolbar === 'function') {

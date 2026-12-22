@@ -5,7 +5,6 @@ const path = require('node:path');
 
 const debouncedStorage = require('../src/storage/debounced-storage.js');
 const selectors = require('../src/dom/selectors.js');
-const localStats = require('../src/stats/local-fun-facts.js');
 const locales = require('../locales.js');
 
 const ROOT = path.resolve(__dirname, '..');
@@ -53,46 +52,79 @@ test('Stage 3: selectors.js uses primary selector and falls back cleanly when pr
   assert.deepEqual(selectors.queryFirst('player', fakeDocFallback), { id: 'shorts-player' });
 });
 
-test('Stage 3: local-fun-facts batches increments in memory, flushes merged totals, and resets cleanly', async () => {
-  let stored = { linesTranslated: 10, sentencesStitched: 2, loreRescued: 1 };
-  let writes = 0;
-  const tracker = localStats.createLocalStatsTracker({
-    storageGet: async () => ({ [localStats.STORAGE_KEY]: { ...stored } }),
-    storageSet: (obj) => {
-      writes++;
-      stored = obj[localStats.STORAGE_KEY];
-    },
-    autoFlush: false
-  });
+test('Stage 3 / UI Cleanup: local-fun-facts is completely removed from disk, manifest, HTML, JS, and locales', () => {
+  assert.equal(fs.existsSync(path.join(ROOT, 'src/stats/local-fun-facts.js')), false);
 
-  tracker.increment('linesTranslated', 5);
-  tracker.increment('sentencesStitched', 3);
-  tracker.increment('loreRescued', 2);
-  assert.equal(writes, 0);
-
-  await tracker.flush();
-  assert.equal(writes, 1);
-  assert.deepEqual(stored, { linesTranslated: 15, sentencesStitched: 5, loreRescued: 3 });
-
-  tracker.reset();
-  assert.deepEqual(stored, { linesTranslated: 0, sentencesStitched: 0, loreRescued: 0 });
-  tracker.destroy();
-});
-
-test('Stage 3: manifest keeps v2.7.0, isolates MAIN vs ISOLATED scripts, and syncs 5 locales', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
   assert.equal(manifest.version, '2.7.0');
   assert.equal(manifest.content_scripts[0].js.includes('src/dom/selectors.js'), true);
-  assert.equal(manifest.content_scripts[0].js.includes('src/stats/local-fun-facts.js'), true);
+  assert.equal(manifest.content_scripts[0].js.includes('src/stats/local-fun-facts.js'), false);
   assert.equal(manifest.content_scripts[1].world, 'MAIN');
   assert.equal(manifest.content_scripts[1].js.includes('src/dom/selectors.js'), false);
 
+  const popupHtml = fs.readFileSync(path.join(ROOT, 'popup.html'), 'utf8');
+  const popupJs = fs.readFileSync(path.join(ROOT, 'popup.js'), 'utf8');
+  const translatorJs = fs.readFileSync(path.join(ROOT, 'content/translator.js'), 'utf8');
+  assert.equal(popupHtml.includes('localFunFactsCard'), false);
+  assert.equal(popupJs.includes('initLocalFunFacts'), false);
+  assert.equal(translatorJs.includes('localStats'), false);
+
+  const removedKeys = ['lblFunFactsTitle', 'lblStatLines', 'lblStatStitched', 'lblStatLore', 'btnResetStats'];
   const langs = ['en', 'id', 'ja', 'ko', 'zh-CN'];
-  const keys = ['lblFunFactsTitle', 'lblStatLines', 'lblStatStitched', 'lblStatLore', 'btnResetStats'];
   for (const lang of langs) {
     assert.ok(locales.UI_DICT[lang], `Missing locale ${lang}`);
-    for (const k of keys) {
-      assert.ok(locales.UI_DICT[lang][k], `Missing ${k} in ${lang}`);
+    for (const k of removedKeys) {
+      assert.equal(Object.prototype.hasOwnProperty.call(locales.UI_DICT[lang], k), false, `Removed key ${k} still in ${lang}`);
+    }
+  }
+  for (const loc of ['en', 'id']) {
+    const msgs = JSON.parse(fs.readFileSync(path.join(ROOT, '_locales', loc, 'messages.json'), 'utf8'));
+    for (const k of removedKeys) {
+      assert.equal(Object.prototype.hasOwnProperty.call(msgs, k), false, `Removed key ${k} still in _locales/${loc}`);
+    }
+  }
+});
+
+test('UI Overhaul (Crisp Dark Utility): removes PRO badge, relocates #subtitleDelayMs to Features, preserves critical IDs & neutral surfaces', () => {
+  const popupHtml = fs.readFileSync(path.join(ROOT, 'popup.html'), 'utf8');
+  const popupCss = fs.readFileSync(path.join(ROOT, 'popup.css'), 'utf8');
+  const stylesCss = fs.readFileSync(path.join(ROOT, 'styles.css'), 'utf8');
+
+  assert.equal(popupHtml.includes('badge-ver'), false);
+  assert.equal(popupHtml.includes('>PRO<'), false);
+  assert.equal(popupHtml.includes('data-i18n="uiSubtitle"'), false);
+  assert.equal(popupHtml.includes('id="headerVerLabel"'), true);
+
+  const criticalIds = [
+    'enableSubtitle', 'fontSize', 'bgOpacity', 'bgBlur', 'target-lang', 'translate-mode',
+    'minHoldTime', 'translationQuality', 'timingOffsetValue', 'timingOffsetMinusBtn',
+    'timingOffsetPlusBtn', 'timingOffsetResetBtn', 'subtitleDelayMs', 'useNativeTranslation',
+    'voiceSyncExtension', 'voiceSyncYtInstant', 'glossaryDrawer', 'glossarySourceInput',
+    'glossaryTargetInput', 'glossaryAddBtn', 'glossarySearchInput', 'ui-accent', 'uiAccentSwatches'
+  ];
+  for (const id of criticalIds) {
+    assert.equal(popupHtml.includes(`id="${id}"`), true, `Missing critical control #${id}`);
+  }
+
+  const generalMatch = popupHtml.match(/<div id="tab-general"[\s\S]*?<!-- TAB 2: THEME BUILDER -->/);
+  const featuresMatch = popupHtml.match(/<div id="tab-features"[\s\S]*?<!-- TAB 4: TOOLS & SYSTEM -->/);
+  assert.ok(generalMatch && !generalMatch[0].includes('id="subtitleDelayMs"'), '#subtitleDelayMs must be moved out of Tab General');
+  assert.ok(featuresMatch && featuresMatch[0].includes('id="subtitleDelayMs"'), '#subtitleDelayMs must reside in Tab Features');
+
+  assert.equal(popupCss.includes('#0E0E10'), true);
+  assert.equal(popupCss.includes('#161619'), true);
+  assert.equal(popupCss.includes('#1F1F23'), true);
+  assert.equal(/box-shadow:[^\n]*accent-rgb/.test(popupCss), false, 'Popup CSS must not use neon accent box-shadow glows');
+
+  const histTitleMatch = stylesCss.match(/\.yt-history-header-title\s*\{[\s\S]*?\}/);
+  assert.ok(histTitleMatch && histTitleMatch[0].includes('#F4F4F5') && !histTitleMatch[0].includes('#ff4444'), 'History title must be neutral #F4F4F5');
+  assert.equal(stylesCss.includes('.yt-history-accent-dot'), true);
+
+  // Verify 5-locale key parity remains intact
+  const enKeys = Object.keys(locales.UI_DICT.en);
+  for (const lang of ['en', 'id', 'ja', 'ko', 'zh-CN']) {
+    for (const k of enKeys) {
+      assert.ok(locales.UI_DICT[lang][k], `Missing key ${k} in ${lang}`);
     }
   }
 });

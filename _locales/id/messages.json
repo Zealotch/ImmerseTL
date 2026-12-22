@@ -276,7 +276,7 @@
     "message": "Tidak ada subtitle yang cocok."
   },
   "logSearchPlaceholder": {
-    "message": "🔍 Cari kata di riwayat..."
+    "message": "Cari kata di riwayat..."
   },
   "tipHistoryJump": {
     "message": "Lompat ke"
@@ -441,7 +441,7 @@
     "message": "Kelola"
   },
   "glossaryDrawerTitle": {
-    "message": "📖 Kamus Kustom"
+    "message": "Kamus Kustom"
   },
   "btnBack": {
     "message": "← Kembali"
@@ -453,7 +453,7 @@
     "message": "Impor"
   },
   "phGlossarySource": {
-    "message": "Kata asli / salah..."
+    "message": "Kata sumber..."
   },
   "phGlossaryTarget": {
     "message": "Pengganti..."
@@ -462,7 +462,7 @@
     "message": "+ Tambah"
   },
   "phGlossarySearch": {
-    "message": "🔍 Cari di kamus..."
+    "message": "Cari di kamus..."
   },
   "glossaryEmpty": {
     "message": "Belum ada entri kamus. Tambah di atas atau klik +📖 di Riwayat Subtitle!"
@@ -480,10 +480,10 @@
     "message": "Sematkan tema, mode Dual & bahasa ke channel YouTube ini; otomatis kembali ke global di channel lain"
   },
   "btnPinChannel": {
-    "message": "📌 Pin"
+    "message": "Pin"
   },
   "btnUpdatePin": {
-    "message": "📌 Perbarui"
+    "message": "Perbarui"
   },
   "btnUnpinChannel": {
     "message": "Lepas"
@@ -870,10 +870,10 @@
     "message": "+1.0d"
   },
   "btnMuteChannel": {
-    "message": "🚫 Bisukan"
+    "message": "Bisukan"
   },
   "btnUnmuteChannel": {
-    "message": "🔊 Aktifkan"
+    "message": "Aktifkan"
   },
   "lblSubMaxLines": {
     "message": "Maks Baris"
@@ -996,21 +996,6 @@
     "message": "Sinkronkan teks YT Instan ke durasi cue (0ms untuk kalimat pendek & tahan halus saat panjang)"
   },
   "lblTimingOffsetSession": {
-    "message": "Offset Timing (Sesi)"
-  },
-  "lblFunFactsTitle": {
-    "message": "Statistik Lokal"
-  },
-  "lblStatLines": {
-    "message": "Baris"
-  },
-  "lblStatStitched": {
-    "message": "Disambung"
-  },
-  "lblStatLore": {
-    "message": "Lore terselamatkan"
-  },
-  "btnResetStats": {
-    "message": "Reset Statistik"
+    "message": "Offset Timing"
   }
 }

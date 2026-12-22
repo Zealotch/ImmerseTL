@@ -92,19 +92,19 @@
 
       switch (activeFeaturePreviewId) {
         case 'useNativeTranslation':
-          featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill"><span class="fp-instant-tag">⚡ 0ms</span>Original YouTube CC (Instant)</div>';
+          featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill"><span class="fp-instant-tag">0ms</span>Original YouTube CC (Instant)</div>';
           break;
         case 'voiceSyncExtension':
-          featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill"><span class="fp-instant-tag">🎙 Word Sync</span>Paced with speech &amp; smart hold</div>';
+          featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill"><span class="fp-instant-tag">Word Sync</span>Paced with speech &amp; smart hold</div>';
           break;
         case 'voiceSyncYtInstant':
-          featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill"><span class="fp-instant-tag">⚡ Cue Sync</span>0ms short lines &amp; smooth burst pacing</div>';
+          featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill"><span class="fp-instant-tag">Cue Sync</span>0ms short lines &amp; smooth burst pacing</div>';
           break;
         case 'isFreeFloating':
-          featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill fp-floating-pill">✥ Drag anywhere on screen</div>';
+          featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill fp-floating-pill">Drag anywhere on screen</div>';
           break;
         case 'showHoverToolbar':
-          featurePreviewCanvas.innerHTML = '<div class="fp-mini-toolbar"><span>A-</span><span>A+</span><span>|</span><b>Dual</b><span>|</span><span>🔒</span></div><div class="fp-sub-pill">Hover subtitle for quick controls</div>';
+          featurePreviewCanvas.innerHTML = '<div class="fp-mini-toolbar"><span>A-</span><span>A+</span><span>|</span><b>Dual</b><span>|</span><span>Lock</span></div><div class="fp-sub-pill">Hover subtitle for quick controls</div>';
           break;
         case 'pendingPulseEnabled':
           featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill">Translating next sentence...<span class="fp-pending-pulse"></span></div>';
@@ -162,7 +162,7 @@
     featureIdsForPreview.forEach((fid) => {
       const inputEl = typeof document !== 'undefined' ? document.getElementById(fid) : null;
       if (!inputEl) return;
-      const cardEl = typeof inputEl.closest === 'function' ? inputEl.closest('.setting-group') : null;
+      const cardEl = typeof inputEl.closest === 'function' ? inputEl.closest('.list-row, .setting-group') : null;
       if (cardEl && typeof cardEl.addEventListener === 'function') {
         cardEl.addEventListener('mouseenter', () => renderFeaturePreview(fid));
         cardEl.addEventListener('focusin', () => renderFeaturePreview(fid));

@@ -276,7 +276,7 @@
     "message": "No matching subtitles found."
   },
   "logSearchPlaceholder": {
-    "message": "🔍 Search transcript..."
+    "message": "Search transcript..."
   },
   "tipHistoryJump": {
     "message": "Jump to"
@@ -441,7 +441,7 @@
     "message": "Manage"
   },
   "glossaryDrawerTitle": {
-    "message": "📖 Custom Glossary"
+    "message": "Custom Glossary"
   },
   "btnBack": {
     "message": "← Back"
@@ -453,7 +453,7 @@
     "message": "Import"
   },
   "phGlossarySource": {
-    "message": "Source / wrong word..."
+    "message": "Source word..."
   },
   "phGlossaryTarget": {
     "message": "Replacement..."
@@ -462,7 +462,7 @@
     "message": "+ Add"
   },
   "phGlossarySearch": {
-    "message": "🔍 Search glossary..."
+    "message": "Search glossary..."
   },
   "glossaryEmpty": {
     "message": "No glossary entries yet. Add one above or click +📖 in Subtitle History!"
@@ -480,10 +480,10 @@
     "message": "Pin current theme, Dual mode & language to this YouTube channel; auto-restores on other channels"
   },
   "btnPinChannel": {
-    "message": "📌 Pin"
+    "message": "Pin"
   },
   "btnUpdatePin": {
-    "message": "📌 Update"
+    "message": "Update"
   },
   "btnUnpinChannel": {
     "message": "Unpin"
@@ -870,10 +870,10 @@
     "message": "+1.0s"
   },
   "btnMuteChannel": {
-    "message": "🚫 Mute"
+    "message": "Mute"
   },
   "btnUnmuteChannel": {
-    "message": "🔊 Unmute"
+    "message": "Unmute"
   },
   "lblSubMaxLines": {
     "message": "Max Lines"
@@ -996,21 +996,6 @@
     "message": "Sync YT Instant bursts to cue-level timing with 0ms short-line delay and smooth hold"
   },
   "lblTimingOffsetSession": {
-    "message": "Timing Offset (Session)"
-  },
-  "lblFunFactsTitle": {
-    "message": "Local Stats"
-  },
-  "lblStatLines": {
-    "message": "Lines"
-  },
-  "lblStatStitched": {
-    "message": "Stitched"
-  },
-  "lblStatLore": {
-    "message": "Lore rescued"
-  },
-  "btnResetStats": {
-    "message": "Reset Stats"
+    "message": "Timing Offset"
   }
 }
