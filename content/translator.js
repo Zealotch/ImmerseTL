@@ -209,20 +209,38 @@ window.ImmerseTL = window.ImmerseTL || {};
     return '';
   }
 
+  function getActiveGamePackIds() {
+    const s = ITL.settings || {};
+    const packs = new Set();
+    if (s.wuwaGlossaryEnabled || s.glossaryPackWuwa) packs.add('wuwa');
+    if (s.genshinGlossaryEnabled || s.glossaryPackGenshin) packs.add('genshin');
+    if (s.hsrGlossaryEnabled || s.glossaryPackHsr) packs.add('hsr');
+    if (s.zzzGlossaryEnabled || s.glossaryPackZzz) packs.add('zzz');
+    if (s.arknightsGlossaryEnabled || s.glossaryPackArknights) packs.add('arknights');
+    if (Array.isArray(ITL.autoDetectedPacks)) {
+      for (let i = 0; i < ITL.autoDetectedPacks.length; i++) {
+        if (ITL.autoDetectedPacks[i]) packs.add(ITL.autoDetectedPacks[i]);
+      }
+    }
+    return Array.from(packs);
+  }
+
   function getActiveGlossaryHash() {
     const cacheApi = (typeof globalThis !== 'undefined' && globalThis.ImmerseTL_TranslationCache)
       || (typeof window !== 'undefined' ? window.ImmerseTL_TranslationCache : null);
     if (!cacheApi || typeof cacheApi.computeGlossaryHash !== 'function') return '';
     const s = ITL.settings || {};
     if (s.glossaryEnabled === false) return 'off';
-    const packs = [];
-    if (s.glossaryPackWuwa) packs.push('wuwa');
-    if (s.glossaryPackGenshin) packs.push('genshin');
-    if (s.glossaryPackHsr) packs.push('hsr');
-    if (s.glossaryPackZzz) packs.push('zzz');
-    if (s.glossaryPackArknights) packs.push('arknights');
+    const packs = getActiveGamePackIds();
     return cacheApi.computeGlossaryHash(Array.isArray(s.customGlossary) ? s.customGlossary : [], packs);
   }
+
+  const phoneticRescueMod = (typeof window !== 'undefined' && window.ImmerseTL_PhoneticRescue)
+    || (typeof globalThis !== 'undefined' && globalThis.ImmerseTL_PhoneticRescue)
+    || null;
+  const sessionAsrCache = (phoneticRescueMod && typeof phoneticRescueMod.createSessionAsrCache === 'function')
+    ? phoneticRescueMod.createSessionAsrCache()
+    : null;
 
   function buildVodCacheMeta(segmentText, targetLang, sourceLang, needRomaji) {
     const cacheApi = (typeof globalThis !== 'undefined' && globalThis.ImmerseTL_TranslationCache)
@@ -940,12 +958,16 @@ window.ImmerseTL = window.ImmerseTL || {};
       try {
         const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
         const glossaryEntries = getActiveGlossaryEntries(queryText);
-        const useNaturalNouns = forcedSourceLang === 'ko' || forcedSourceLang === 'ja' || /[\uac00-\ud7af\u3040-\u30ff]/.test(queryText);
+        const activePackIds = getActiveGamePackIds();
+        const hasActiveGamePack = activePackIds.length > 0 && (!ITL.settings || ITL.settings.glossaryEnabled !== false);
+        const preAsr = (sessionAsrCache && hasActiveGamePack) ? sessionAsrCache.applyPrePass(queryText) : { text: queryText, applied: false };
+        const effectiveQueryText = preAsr.text;
+        const useNaturalNouns = forcedSourceLang === 'ko' || forcedSourceLang === 'ja' || /[\uac00-\ud7af\u3040-\u30ff]/.test(effectiveQueryText);
         const baseTgtForSynth = String(targetLang || '').toLowerCase().split('-')[0];
         const useSyntheticPlaceholders = !needRomaji && LATIN_TARGET_LANGS.has(baseTgtForSynth);
         const preMasked = (glossaryEntries.length > 0 && commonApi && typeof commonApi.applyGlossaryPreTranslate === 'function')
-          ? commonApi.applyGlossaryPreTranslate(queryText, glossaryEntries, { pass: 'pre', naturalNouns: useNaturalNouns, syntheticPlaceholders: useSyntheticPlaceholders, targetLang })
-          : { maskedText: queryText, tokens: [] };
+          ? commonApi.applyGlossaryPreTranslate(effectiveQueryText, glossaryEntries, { pass: 'pre', naturalNouns: useNaturalNouns, syntheticPlaceholders: useSyntheticPlaceholders, targetLang })
+          : { maskedText: effectiveQueryText, tokens: [] };
 
         let outgoingText = preMasked.maskedText;
         // Apply KR/JP slang paraphrase & unpunctuated live-ASR clause splitting after glossary masking
@@ -969,10 +991,17 @@ window.ImmerseTL = window.ImmerseTL || {};
           throw new Error("Extension context invalidated");
         }
 
+        const fetchRomaji = needRomaji || (
+          hasActiveGamePack &&
+          !reqOptions.isRescue &&
+          !reqOptions.forceNoRomaji &&
+          (forcedSourceLang === 'ja' || forcedSourceLang === 'auto') &&
+          /[\u3040-\u30ff\u4e00-\u9fff]/.test(effectiveQueryText)
+        );
         const cacheMeta = reqOptions.skipPersistentCache
           ? null
           : buildVodCacheMeta(outgoingText, targetLang, forcedSourceLang, needRomaji);
-        const msgPayload = { action: 'fetchTranslation', text: outgoingText, targetLang: targetLang, needRomaji: needRomaji, sourceLang: forcedSourceLang };
+        const msgPayload = { action: 'fetchTranslation', text: outgoingText, targetLang: targetLang, needRomaji: fetchRomaji, sourceLang: forcedSourceLang };
         if (cacheMeta) msgPayload.cacheMeta = cacheMeta;
         chrome.runtime.sendMessage(
           msgPayload,
@@ -1008,14 +1037,60 @@ window.ImmerseTL = window.ImmerseTL || {};
             const finalTrans = (glossaryEntries.length > 0 && commonApi && typeof commonApi.applyGlossaryPostTranslate === 'function')
               ? commonApi.applyGlossaryPostTranslate(rawTrans, glossaryEntries, preMasked.tokens, { pass: 'post' })
               : rawTrans;
-            const finalRomaji = ((preMasked.tokens.length > 0 && commonApi && typeof commonApi.restoreGlossaryRomaji === 'function')
-              ? commonApi.restoreGlossaryRomaji(rawRomaji, preMasked.tokens)
-              : rawRomaji) || localKanaRomaji;
+            const isPiggybackRomaji = !needRomaji && fetchRomaji;
+            const finalRomaji = isPiggybackRomaji
+              ? localKanaRomaji
+              : (((preMasked.tokens.length > 0 && commonApi && typeof commonApi.restoreGlossaryRomaji === 'function')
+                ? commonApi.restoreGlossaryRomaji(rawRomaji, preMasked.tokens)
+                : rawRomaji) || localKanaRomaji);
 
             const baseTgtForRecord = String(targetLang || '').toLowerCase().split('-')[0];
             const echoedRaw = LATIN_TARGET_LANGS.has(baseTgtForRecord) && countForeignChars(queryText) >= 2 && countForeignChars(finalTrans) >= countForeignChars(queryText);
             if (response.sourceLang && !reqOptions.skipSessionRecord && !echoedRaw) {
               recordSessionSourceLang(response.sourceLang);
+            }
+
+            if (!reqOptions.isRescue && hasActiveGamePack && rawRomaji && phoneticRescueMod && typeof phoneticRescueMod.findPhoneticLoreMatches === 'function') {
+              const glossariesApi = (typeof window !== 'undefined' && window.ImmerseTL_Glossaries)
+                || (typeof globalThis !== 'undefined' && globalThis.ImmerseTL_Glossaries)
+                || null;
+              const registry = (glossariesApi && Array.isArray(glossariesApi.GLOSSARY_PACK_REGISTRY)) ? glossariesApi.GLOSSARY_PACK_REGISTRY : [];
+              const phoneticMatches = phoneticRescueMod.findPhoneticLoreMatches(rawRomaji, activePackIds, registry)
+                .filter((m) => m && m.target && !finalTrans.toLowerCase().includes(m.target.toLowerCase()));
+              if (phoneticMatches.length > 0) {
+                const topMatch = phoneticMatches[0];
+                let rescueQuery = effectiveQueryText;
+                if (topMatch.source && rescueQuery.includes(topMatch.source)) {
+                  rescueQuery = rescueQuery.split(topMatch.source).join(topMatch.target);
+                } else {
+                  rescueQuery = `${effectiveQueryText} (${topMatch.target})`;
+                }
+                sendTranslationRequest(rescueQuery, targetLang, reqId, timestamp, forcedSourceLang, {
+                  ...reqOptions,
+                  isRescue: true,
+                  forceNoRomaji: true,
+                  skipPersistentCache: true,
+                  skipSessionRecord: true
+                }).then((rescued) => {
+                  if (rescued && rescued.translation) {
+                    resolve({
+                      translation: rescued.translation,
+                      romaji: finalRomaji,
+                      sourceLang: rescued.sourceLang || response.sourceLang || "",
+                      mirror: rescued.mirror || response.mirror || "",
+                      rescuedTerm: topMatch.target
+                    });
+                  } else {
+                    resolve({
+                      translation: finalTrans,
+                      romaji: finalRomaji,
+                      sourceLang: response.sourceLang || "",
+                      mirror: response.mirror || ""
+                    });
+                  }
+                });
+                return;
+              }
             }
 
             resolve({
@@ -1682,6 +1757,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     lastContextSplitMismatchTs = 0;
     translationCache.clear();
     inFlightRequests.clear();
+    if (sessionAsrCache) sessionAsrCache.clear();
     resetContext();
   }
 

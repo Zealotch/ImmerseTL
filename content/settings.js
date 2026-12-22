@@ -890,6 +890,13 @@ window.ImmerseTL = window.ImmerseTL || {};
           if (typeof sendResponse === 'function') {
             sendResponse({ channel: info, autoDetectedPacks });
           }
+        } else if (request.action === 'dismissAutoPack' && request.packId) {
+          const remaining = (ITL.channelProfile && typeof ITL.channelProfile.dismissAutoPack === 'function')
+            ? ITL.channelProfile.dismissAutoPack(request.packId)
+            : [];
+          if (typeof sendResponse === 'function') {
+            sendResponse({ success: true, autoDetectedPacks: remaining });
+          }
         } else if (request.command === 'toggle_subtitle') {
           toggleSubtitle();
         }

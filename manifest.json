@@ -24,6 +24,8 @@
       "js": [
         "data/glossaries.js",
         "common.js",
+        "src/glossary/phonetic-rescue.js",
+        "src/glossary/silent-autodetect.js",
         "src/cache/translation-cache.js",
         "src/network/vod-prefetch-batcher.js",
         "locales.js",

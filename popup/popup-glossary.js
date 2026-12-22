@@ -250,8 +250,28 @@
               if (isAutoHit) {
                 const autoBadge = document.createElement('span');
                 autoBadge.className = 'gd-auto-badge';
-                autoBadge.textContent = 'AUTO';
+                autoBadge.textContent = tr('lblAutoPackTag') || 'AUTO';
                 rightGroup.appendChild(autoBadge);
+                if (!p.get()) {
+                  const dismissBtn = document.createElement('button');
+                  dismissBtn.type = 'button';
+                  dismissBtn.className = 'gd-pack-pill';
+                  dismissBtn.title = tr('btnDismissAutoPack') || 'Off';
+                  dismissBtn.textContent = '✕';
+                  dismissBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    autoDetectedPackIds = autoDetectedPackIds.filter((id) => id !== p.id);
+                    if (typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.query === 'function') {
+                      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+                        if (tabs && tabs[0] && tabs[0].id !== undefined) {
+                          chrome.tabs.sendMessage(tabs[0].id, { action: 'dismissAutoPack', packId: p.id });
+                        }
+                      });
+                    }
+                    renderGlossaryDrawer();
+                  });
+                  rightGroup.appendChild(dismissBtn);
+                }
               }
               const packPill = document.createElement('button');
               packPill.type = 'button';
