@@ -628,7 +628,7 @@ function getMergedGlossaryEntries(customEntries, options = {}) {
   for (let i = 0; i < custom.length; i++) {
     const e = custom[i];
     if (e && typeof e.source === 'string') {
-      customKey += e.source + '\x00' + (e.target || '') + '\x01';
+      customKey += e.source + '\x00' + (e.target || '') + '\x00' + (e.pass || '') + '\x01';
     }
   }
   const store = getGlossariesStore();
@@ -786,7 +786,7 @@ function encodeShareCode(kind, payload) {
   }
   if (kind === 'glossary') {
     const valid = validateGlossaryEntries(payload);
-    const pairs = valid.map((e) => [e.source, e.target]);
+    const pairs = valid.map((e) => (e.pass === 'pre' || e.pass === 'post') ? [e.source, e.target, e.pass] : [e.source, e.target]);
     return 'ITL2-G:' + encodeUtf8Base64(JSON.stringify(pairs));
   }
   return '';
@@ -825,9 +825,12 @@ function decodeShareCode(rawCode) {
     try {
       const parsed = JSON.parse(decodeUtf8Base64(code.slice(7)));
       if (!Array.isArray(parsed)) return { ok: false, error: 'INVALID_GLOSSARY_CODE' };
-      const mapped = parsed.map((item) => Array.isArray(item)
-        ? { source: item[0], target: item[1] }
-        : item);
+      const mapped = parsed.map((item) => {
+        if (!Array.isArray(item)) return item;
+        const obj = { source: item[0], target: item[1] };
+        if (item[2] === 'pre' || item[2] === 'post' || item[2] === 'auto') obj.pass = item[2];
+        return obj;
+      });
       const entries = validateGlossaryEntries(mapped);
       if (entries.length === 0) return { ok: false, error: 'EMPTY_GLOSSARY_CODE' };
       return { ok: true, kind: 'glossary', entries };
@@ -873,6 +876,14 @@ function escapeGlossaryRegex(str) {
   return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+const GLOSSARY_CJK_HANGUL_RE = /[\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/;
+
+function inferGlossaryPass(sourceText, explicitPass) {
+  if (explicitPass === 'pre') return 'pre';
+  if (explicitPass === 'post') return 'post';
+  return GLOSSARY_CJK_HANGUL_RE.test(String(sourceText || '')) ? 'pre' : 'post';
+}
+
 function validateGlossaryEntries(entries, maxEntries = GLOSSARY_MAX_ENTRIES) {
   if (!Array.isArray(entries)) return [];
   const limit = (typeof maxEntries === 'number' && maxEntries > 0) ? maxEntries : GLOSSARY_MAX_ENTRIES;
@@ -884,7 +895,11 @@ function validateGlossaryEntries(entries, maxEntries = GLOSSARY_MAX_ENTRIES) {
     if (!source || !target) continue;
     const key = source.toLowerCase();
     if (map.has(key)) map.delete(key);
-    map.set(key, { source, target });
+    const clean = { source, target };
+    if (item.pass === 'pre' || item.pass === 'post' || item.pass === 'auto') {
+      clean.pass = item.pass;
+    }
+    map.set(key, clean);
     if (map.size >= limit) break;
   }
   return Array.from(map.values());
@@ -1076,7 +1091,7 @@ function buildGlossaryPattern(entries) {
 
   let cacheKey = `${valid.length}|${customSourceSet.size}|${romajiSourceSet.size}|`;
   for (let i = 0; i < valid.length; i++) {
-    cacheKey += valid[i].source + '\x00' + valid[i].target + '\x01';
+    cacheKey += valid[i].source + '\x00' + valid[i].target + '\x00' + (valid[i].pass || '') + '\x01';
   }
   if (cacheKey === _glossaryPatternCacheKey && _glossaryPatternCacheVal) {
     if (entries === _mergedGlossaryCacheVal || Object.isFrozen(entries)) {
@@ -1113,8 +1128,8 @@ function buildGlossaryPattern(entries) {
     } else if (!isCustom && /^[\uAC00-\uD7AF]{2}$/.test(src)) {
       part = `(?<![\\uAC00-\\uD7AF])${escaped}(?=$|[^\\uAC00-\\uD7AF]|[은는이가을를의도에와과로야아랑께만님씨네지요다였예으밖조마라팟덱팀전픽맘]|까지|부터|한테|에게|처럼|보다|이랑|하고)`;
     } else if (isLatinWord) {
-      const lead = '(?<![A-Za-z0-9\\u00C0-\\u024F\\u1E00-\\u1EFF])';
-      const trail = '(?![A-Za-z0-9\\u00C0-\\u024F\\u1E00-\\u1EFF])';
+      const lead = '(?<![A-Za-z0-9\\u00C0-\\u024F\\u1E00-\\u1EFF_])';
+      const trail = '(?![A-Za-z0-9\\u00C0-\\u024F\\u1E00-\\u1EFF_])';
       part = `${lead}${escaped}${trail}`;
       if (src.length >= 5) {
         partPost = `${lead}${escaped}(?:nya|ku|mu|'s|s)?${trail}`;
@@ -1131,7 +1146,9 @@ function buildGlossaryPattern(entries) {
     if (!isLatinWord && !isCyrillicWord && /^[0-9]/.test(src)) {
       part = `(?<![0-9])${part}`;
     }
-    compiledItems.push({ rawLen: src.length, part, partPost, mask, isCustom, postOnly: false });
+    const hasPass = (sorted[i].pass === 'pre' || sorted[i].pass === 'post' || sorted[i].pass === 'auto');
+    const effectivePass = hasPass ? inferGlossaryPass(src, sorted[i].pass) : null;
+    compiledItems.push({ rawLen: src.length, part, partPost, mask, isCustom, postOnly: false, effectivePass });
 
     const normKey = normalizeGlossaryLookupKey(src);
     if (!normalizedLookup.has(normKey)) {
@@ -1181,6 +1198,7 @@ function buildGlossaryPattern(entries) {
   const matcher = {
     compiledItems,
     customSourceSet,
+    hasExplicitCustomCount,
     maskCache: new Map(),
     lookup,
     normalizedLookup,
@@ -1197,7 +1215,7 @@ function selectGlossaryRegexForText(matcher, text, options = {}) {
   if (!matcher || !text) return null;
   const textMask = getScriptBitmask(text);
   const isPrePass = Boolean(options && options.pass === 'pre');
-  const skipBuiltinLatin = isPrePass && ((textMask & 3) !== 0);
+  const skipBuiltinLatin = isPrePass && Boolean(matcher.hasExplicitCustomCount) && ((textMask & 3) !== 0);
   const cacheKey = (textMask << 2) | (isPrePass ? 2 : 0) | (skipBuiltinLatin ? 1 : 0);
 
   if (matcher.maskCache.has(cacheKey)) {
@@ -1213,13 +1231,14 @@ function selectGlossaryRegexForText(matcher, text, options = {}) {
   const items = matcher.compiledItems;
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
-    if (isPrePass && it.postOnly) continue;
+    if (isPrePass && (it.postOnly || it.effectivePass === 'post')) continue;
+    if (!isPrePass && it.effectivePass === 'pre') continue;
     if ((it.mask & ~textMask) !== 0) continue;
     if (skipBuiltinLatin && !it.isCustom && (it.mask & 3) === 0 && (it.mask & 4) !== 0) continue;
     parts.push((!isPrePass && it.partPost) ? it.partPost : it.part);
   }
 
-  const rx = parts.length > 0 ? new RegExp(`(${parts.join('|')})`, 'gi') : null;
+  const rx = parts.length > 0 ? new RegExp(`(${parts.join('|')})`, 'giu') : null;
   matcher.maskCache.set(cacheKey, rx);
   return rx;
 }
@@ -1349,7 +1368,7 @@ function kanaToRomaji(src) {
 function applyGlossaryPreTranslate(text, entries, options = {}) {
   if (!text || typeof text !== 'string') return { maskedText: text || '', tokens: [] };
   const matcher = buildGlossaryPattern(entries);
-  const rx = selectGlossaryRegexForText(matcher, text, options);
+  const rx = selectGlossaryRegexForText(matcher, text, Object.assign({ pass: 'pre' }, options));
   if (!rx) return { maskedText: text, tokens: [] };
 
   const allowNaturalNouns = Boolean(options && options.naturalNouns === true);
@@ -1859,6 +1878,7 @@ const ImmerseTL_Common = {
   decodeShareCode,
   validateGlossaryEntries,
   mergeGlossaryEntries,
+  inferGlossaryPass,
   isSafeDirectProperNoun,
   katakanaToRomaji,
   kanaToRomaji,

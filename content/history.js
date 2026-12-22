@@ -709,7 +709,11 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (glossaryBtn) {
         if (typeof e.stopPropagation === 'function') e.stopPropagation();
         const lineEl = (typeof glossaryBtn.closest === 'function') ? glossaryBtn.closest('.yt-history-line') : null;
-        openQuickGlossaryForm(lineEl, glossaryBtn.dataset ? glossaryBtn.dataset.raw : '');
+        openQuickGlossaryForm(
+          lineEl,
+          glossaryBtn.dataset ? glossaryBtn.dataset.raw : '',
+          glossaryBtn.dataset ? glossaryBtn.dataset.trans : ''
+        );
       }
     };
     if (typeof historyContent.addEventListener === 'function') {
@@ -931,9 +935,10 @@ window.ImmerseTL = window.ImmerseTL || {};
         ? `<button type="button" class="yt-history-time-btn" data-time="${item.timeSec}" title="${jumpTipPrefix} ${item.formattedTime}">▶ ${item.formattedTime}</button>`
         : '';
       const safeRawAttr = String(item.raw || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const safeTransAttr = String(item.translation || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const safeCopyAttr = formatHistoryRowCopyText(item).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, '&#10;');
       const copyBtnHtml = `<button type="button" class="yt-history-copy-btn" data-copy="${safeCopyAttr}" title="${copyRowTip}">${SVG_HIST_COPY}</button>`;
-      const glossaryBtnHtml = `<button type="button" class="yt-history-glossary-btn" data-raw="${safeRawAttr}" title="${quickGlossaryTip}">${SVG_HIST_GLOSSARY}</button>`;
+      const glossaryBtnHtml = `<button type="button" class="yt-history-glossary-btn" data-raw="${safeRawAttr}" data-trans="${safeTransAttr}" title="${quickGlossaryTip}">${SVG_HIST_GLOSSARY}</button>`;
 
       let bodyHtml = '';
       if (item.translation) {
@@ -1043,19 +1048,45 @@ window.ImmerseTL = window.ImmerseTL || {};
     updateLatestButtonVisibility();
   }
 
-  function saveQuickFixGlossaryEntry({ source, target, pass = 'pre' } = {}) {
+  function extractWordChips(text) {
+    if (!text || typeof text !== 'string') return [];
+    const tokens = text.trim().split(/\s+/);
+    const chips = [];
+    for (let i = 0; i < tokens.length; i++) {
+      let cleaned = tokens[i]
+        .replace(/^[.,!?"'()[\]:;“”‘’]+/g, '')
+        .replace(/[.,!?"'()[\]:;“”‘’]+$/g, '')
+        .replace(/['’]s$/i, '')
+        .replace(/[.,!?"'()[\]:;“”‘’]+$/g, '');
+      if (cleaned) chips.push(cleaned);
+    }
+    return chips;
+  }
+
+  function inferPassFallback(sourceText, explicitPass) {
+    const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+    if (commonApi && typeof commonApi.inferGlossaryPass === 'function') {
+      return commonApi.inferGlossaryPass(sourceText, explicitPass);
+    }
+    if (explicitPass === 'pre') return 'pre';
+    if (explicitPass === 'post') return 'post';
+    return /[\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/.test(String(sourceText || '')) ? 'pre' : 'post';
+  }
+
+  function saveQuickFixGlossaryEntry({ source, target, pass = 'auto' } = {}) {
     const cleanSrc = String(source || '').trim();
     const cleanTgt = String(target || '').trim();
     if (!cleanSrc || !cleanTgt) {
       return { ok: false, reason: 'empty' };
     }
+    const cleanPass = (pass === 'pre' || pass === 'post' || pass === 'auto') ? pass : 'auto';
     const existing = (ITL.settings && Array.isArray(ITL.settings.customGlossary)) ? ITL.settings.customGlossary : [];
     const srcLower = cleanSrc.toLowerCase();
     const tgtLower = cleanTgt.toLowerCase();
-    if (existing.some((e) => e && String(e.source || '').trim().toLowerCase() === srcLower && String(e.target || '').trim().toLowerCase() === tgtLower)) {
+    if (existing.some((e) => e && String(e.source || '').trim().toLowerCase() === srcLower && String(e.target || '').trim().toLowerCase() === tgtLower && (e.pass || 'auto') === cleanPass)) {
       return { ok: false, reason: 'duplicate' };
     }
-    const entry = { source: cleanSrc, target: cleanTgt, pass: pass === 'post' ? 'post' : 'pre' };
+    const entry = { source: cleanSrc, target: cleanTgt, pass: cleanPass };
     const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
     const nextGlossary = (commonApi && typeof commonApi.mergeGlossaryEntries === 'function')
       ? commonApi.mergeGlossaryEntries(existing, [entry])
@@ -1080,27 +1111,33 @@ window.ImmerseTL = window.ImmerseTL || {};
     return {
       ok: true,
       entry,
+      effectivePass: inferPassFallback(cleanSrc, cleanPass),
       warning: cleanSrc.length > 30 ? 'long_source' : ''
     };
   }
 
-  function openQuickGlossaryForm(lineEl, fallbackRaw) {
+  function openQuickGlossaryForm(lineEl, fallbackRaw, fallbackTrans = '') {
     if (!lineEl || typeof document === 'undefined' || typeof document.createElement !== 'function') return;
 
-    // Remove any existing inline form in history panel
     if (historyContent && typeof historyContent.querySelectorAll === 'function') {
       historyContent.querySelectorAll('.yt-history-glossary-form').forEach((f) => {
         if (typeof f.remove === 'function') f.remove();
       });
     }
 
-    let initialSource = fallbackRaw || '';
+    const rawText = String(fallbackRaw || '');
+    const transText = String(fallbackTrans || '');
+    const chips = extractWordChips(transText);
+    const hasTransChips = chips.length > 0;
+    let sourceMode = hasTransChips ? 'trans' : 'orig';
+
+    let selectedText = '';
     try {
       if (typeof window !== 'undefined' && typeof window.getSelection === 'function') {
         const sel = window.getSelection();
         const selected = sel ? String(sel.toString() || '').trim() : '';
         if (selected && selected.length <= 80) {
-          initialSource = selected;
+          selectedText = selected;
         }
       }
     } catch (e) {}
@@ -1110,10 +1147,41 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (form.dataset) form.dataset.entryId = (lineEl.dataset && lineEl.dataset.entryId) ? lineEl.dataset.entryId : '';
     form.onclick = (e) => { if (e && typeof e.stopPropagation === 'function') e.stopPropagation(); };
 
+    const topRow = document.createElement('div');
+    topRow.className = 'yt-hg-top-row';
+
+    const stageHintEl = document.createElement('span');
+    stageHintEl.className = 'yt-hg-stage-hint';
+
+    const sourceToggle = document.createElement('div');
+    sourceToggle.className = 'yt-hg-source-toggle';
+
+    const btnSrcTrans = document.createElement('button');
+    btnSrcTrans.type = 'button';
+    btnSrcTrans.className = 'yt-hg-src-btn' + (sourceMode === 'trans' ? ' is-active' : '');
+    btnSrcTrans.textContent = getLocaleText('lblHistorySourceTrans', 'Translated');
+
+    const btnSrcOrig = document.createElement('button');
+    btnSrcOrig.type = 'button';
+    btnSrcOrig.className = 'yt-hg-src-btn' + (sourceMode === 'orig' ? ' is-active' : '');
+    btnSrcOrig.textContent = getLocaleText('lblHistorySourceOrig', 'Original');
+
+    sourceToggle.appendChild(btnSrcTrans);
+    sourceToggle.appendChild(btnSrcOrig);
+    topRow.appendChild(stageHintEl);
+    topRow.appendChild(sourceToggle);
+
+    const chipsWrap = document.createElement('div');
+    chipsWrap.className = 'yt-hg-chips-wrap';
+    chipsWrap.style.display = (hasTransChips && sourceMode === 'trans') ? 'flex' : 'none';
+
+    const inputsRow = document.createElement('div');
+    inputsRow.className = 'yt-hg-inputs-row';
+
     const srcInput = document.createElement('input');
     srcInput.type = 'text';
     srcInput.className = 'yt-hg-input yt-hg-source';
-    srcInput.value = initialSource;
+    srcInput.value = selectedText || (sourceMode === 'orig' ? rawText : '');
     srcInput.placeholder = getLocaleText('phGlossarySource', 'Source word...');
 
     const arrow = document.createElement('span');
@@ -1127,17 +1195,34 @@ window.ImmerseTL = window.ImmerseTL || {};
 
     const passSelect = document.createElement('select');
     passSelect.className = 'yt-hg-pass';
-    const optPre = document.createElement('option');
-    optPre.value = 'pre';
-    optPre.textContent = getLocaleText('lblPassPre', 'Pre-Pass');
+    const optAuto = document.createElement('option');
+    optAuto.value = 'auto';
+    optAuto.textContent = getLocaleText('lblPassAuto', 'Auto');
     const optPost = document.createElement('option');
     optPost.value = 'post';
-    optPost.textContent = getLocaleText('lblPassPost', 'Post-Pass');
-    passSelect.appendChild(optPre);
+    optPost.textContent = getLocaleText('lblPassAfterTl', 'After TL');
+    const optPre = document.createElement('option');
+    optPre.value = 'pre';
+    optPre.textContent = getLocaleText('lblPassBeforeTl', 'Before TL');
+    passSelect.appendChild(optAuto);
     passSelect.appendChild(optPost);
+    passSelect.appendChild(optPre);
+    passSelect.value = 'auto';
 
     const hintEl = document.createElement('div');
     hintEl.className = 'yt-history-fix-hint';
+
+    const updateStageHint = () => {
+      const mode = passSelect.value || 'auto';
+      const eff = inferPassFallback(srcInput.value, mode);
+      const effLabel = eff === 'pre'
+        ? getLocaleText('lblPassBeforeTl', 'Before TL')
+        : getLocaleText('lblPassAfterTl', 'After TL');
+      stageHintEl.textContent = mode === 'auto'
+        ? `${getLocaleText('lblPassAuto', 'Auto')} · ${effLabel}`
+        : effLabel;
+    };
+
     const updateHint = () => {
       const len = (srcInput.value || '').trim().length;
       if (len > 30) {
@@ -1147,15 +1232,129 @@ window.ImmerseTL = window.ImmerseTL || {};
         hintEl.textContent = '';
         hintEl.style.display = 'none';
       }
+      updateStageHint();
     };
+
+    let selStart = -1;
+    let selEnd = -1;
+    const chipButtons = [];
+
+    const syncChipVisuals = () => {
+      for (let i = 0; i < chipButtons.length; i++) {
+        const b = chipButtons[i];
+        const active = (selStart !== -1 && i >= selStart && i <= selEnd);
+        if (b.classList) b.classList.toggle('is-active', active);
+      }
+    };
+
+    chips.forEach((chipText, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'yt-hg-chip';
+      btn.textContent = chipText;
+      btn.onclick = (e) => {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        if (selStart === -1) {
+          selStart = idx;
+          selEnd = idx;
+        } else if (idx === selStart && idx === selEnd) {
+          selStart = -1;
+          selEnd = -1;
+        } else if (idx === selStart) {
+          selStart = idx + 1;
+        } else if (idx === selEnd) {
+          selEnd = idx - 1;
+        } else if (idx === selStart - 1) {
+          selStart = idx;
+        } else if (idx === selEnd + 1) {
+          selEnd = idx;
+        } else {
+          selStart = idx;
+          selEnd = idx;
+        }
+        syncChipVisuals();
+        if (selStart !== -1) {
+          srcInput.value = chips.slice(selStart, selEnd + 1).join(' ');
+          passSelect.value = 'auto';
+          updateHint();
+          if (typeof tgtInput.focus === 'function') tgtInput.focus();
+        } else {
+          srcInput.value = '';
+          updateHint();
+        }
+      };
+      chipButtons.push(btn);
+      chipsWrap.appendChild(btn);
+    });
+
+    btnSrcTrans.onclick = (e) => {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      sourceMode = 'trans';
+      if (btnSrcTrans.classList) btnSrcTrans.classList.add('is-active');
+      if (btnSrcOrig.classList) btnSrcOrig.classList.remove('is-active');
+      if (hasTransChips) chipsWrap.style.display = 'flex';
+      srcInput.value = selStart !== -1 ? chips.slice(selStart, selEnd + 1).join(' ') : '';
+      passSelect.value = 'auto';
+      updateHint();
+    };
+
+    btnSrcOrig.onclick = (e) => {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      sourceMode = 'orig';
+      if (btnSrcOrig.classList) btnSrcOrig.classList.add('is-active');
+      if (btnSrcTrans.classList) btnSrcTrans.classList.remove('is-active');
+      chipsWrap.style.display = 'none';
+      srcInput.value = rawText;
+      passSelect.value = 'pre';
+      updateHint();
+    };
+
     if (typeof srcInput.addEventListener === 'function') {
       srcInput.addEventListener('input', updateHint);
     }
+    if (typeof passSelect.addEventListener === 'function') {
+      passSelect.addEventListener('change', updateStageHint);
+    }
     updateHint();
+
+    const doSave = () => {
+      const res = saveQuickFixGlossaryEntry({
+        source: srcInput.value,
+        target: tgtInput.value,
+        pass: passSelect.value || 'auto'
+      });
+      if (!res.ok) return;
+      const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+      if (res.effectivePass === 'post' && commonApi && typeof commonApi.applyGlossaryPostTranslate === 'function') {
+        const transEl = (typeof lineEl.querySelector === 'function') ? lineEl.querySelector('.yt-history-trans') : null;
+        if (transEl && typeof transEl.textContent === 'string' && transEl.textContent) {
+          transEl.textContent = commonApi.applyGlossaryPostTranslate(transEl.textContent, [res.entry], []);
+        }
+      }
+      if (typeof form.remove === 'function') form.remove();
+      const savedBadge = document.createElement('span');
+      savedBadge.className = 'yt-history-fix-saved';
+      savedBadge.textContent = getLocaleText('lblFixLoreSaved', 'Saved');
+      lineEl.appendChild(savedBadge);
+      setTimeout(() => {
+        if (typeof savedBadge.remove === 'function') savedBadge.remove();
+      }, 1500);
+    };
+
+    const handleFormKey = (e) => {
+      stopPlayerKeys(e);
+      if (e && e.key === 'Escape') {
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        if (typeof form.remove === 'function') form.remove();
+      } else if (e && e.key === 'Enter' && e.target === tgtInput) {
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        doSave();
+      }
+    };
 
     [srcInput, tgtInput, passSelect].forEach((inp) => {
       if (typeof inp.addEventListener === 'function') {
-        inp.addEventListener('keydown', stopPlayerKeys);
+        inp.addEventListener('keydown', handleFormKey);
         inp.addEventListener('keyup', stopPlayerKeys);
         inp.addEventListener('keypress', stopPlayerKeys);
       }
@@ -1167,20 +1366,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     saveBtn.textContent = getLocaleText('btnSaveShort', 'Save');
     saveBtn.onclick = (e) => {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-      const res = saveQuickFixGlossaryEntry({
-        source: srcInput.value,
-        target: tgtInput.value,
-        pass: passSelect.value || 'pre'
-      });
-      if (!res.ok) return;
-      if (typeof form.remove === 'function') form.remove();
-      const savedBadge = document.createElement('span');
-      savedBadge.className = 'yt-history-fix-saved';
-      savedBadge.textContent = getLocaleText('lblFixLoreSaved', 'Saved');
-      lineEl.appendChild(savedBadge);
-      setTimeout(() => {
-        if (typeof savedBadge.remove === 'function') savedBadge.remove();
-      }, 1500);
+      doSave();
     };
 
     const cancelBtn = document.createElement('button');
@@ -1192,12 +1378,16 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (typeof form.remove === 'function') form.remove();
     };
 
-    form.appendChild(srcInput);
-    form.appendChild(arrow);
-    form.appendChild(tgtInput);
-    form.appendChild(passSelect);
-    form.appendChild(saveBtn);
-    form.appendChild(cancelBtn);
+    inputsRow.appendChild(srcInput);
+    inputsRow.appendChild(arrow);
+    inputsRow.appendChild(tgtInput);
+    inputsRow.appendChild(passSelect);
+    inputsRow.appendChild(saveBtn);
+    inputsRow.appendChild(cancelBtn);
+
+    form.appendChild(topRow);
+    form.appendChild(chipsWrap);
+    form.appendChild(inputsRow);
     form.appendChild(hintEl);
     lineEl.appendChild(form);
     if (typeof tgtInput.focus === 'function') tgtInput.focus();
@@ -1259,6 +1449,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     formatHistoryExport: formatHistoryExport,
     formatHistoryRowCopyText: formatHistoryRowCopyText,
     saveQuickFixGlossaryEntry: saveQuickFixGlossaryEntry,
+    extractWordChips: extractWordChips,
+    openQuickGlossaryForm: openQuickGlossaryForm,
     get overlay() { return historyOverlay; },
     get content() { return historyContent; },
     get list() { return subtitleHistory; },
@@ -1284,6 +1476,9 @@ window.ImmerseTL = window.ImmerseTL || {};
       formatTimestamp,
       formatHistoryExport,
       formatHistoryRowCopyText,
+      extractWordChips,
+      saveQuickFixGlossaryEntry,
+      openQuickGlossaryForm,
       get list() { return subtitleHistory; },
       get overlay() { return historyOverlay; },
       get content() { return historyContent; },

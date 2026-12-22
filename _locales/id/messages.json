@@ -1,4 +1,7 @@
 {
+  "tipGlossaryStagePill": {
+    "message": "Klik untuk ubah Sebelum TL / Sesudah TL"
+  },
   "extName": {
     "message": "ImmerseTL"
   },

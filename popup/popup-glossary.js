@@ -31,6 +31,7 @@
     } = elements;
 
     let customGlossaryList = [];
+    let pendingPass = 'auto';
     let isBuiltinGlossaryOpen = false;
     const openGlossaryPacks = {};
     let autoDetectGlossaryPack = true;
@@ -146,6 +147,27 @@
           }
         });
 
+        const passPill = document.createElement('button');
+        passPill.type = 'button';
+        const effectivePass = (commonApi && typeof commonApi.inferGlossaryPass === 'function')
+          ? commonApi.inferGlossaryPass(entry.source, entry.pass)
+          : (entry.pass === 'pre' ? 'pre' : 'post');
+        passPill.className = 'gd-pass-pill' + ((entry.pass === 'pre' || entry.pass === 'post') ? ' is-override' : '');
+        passPill.textContent = effectivePass === 'pre'
+          ? (tr('lblPassBeforeTl') || 'Before TL')
+          : (tr('lblPassAfterTl') || 'After TL');
+        passPill.title = tr('tipGlossaryStagePill') || 'Click to toggle Before TL / After TL';
+        passPill.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const nextPass = effectivePass === 'pre' ? 'post' : 'pre';
+          customGlossaryList = customGlossaryList.map((it) =>
+            it.source.toLowerCase() === entry.source.toLowerCase()
+              ? Object.assign({}, it, { pass: nextPass })
+              : it
+          );
+          saveGlossaryList();
+        });
+
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'gd-del';
@@ -156,6 +178,7 @@
         });
 
         row.appendChild(textWrap);
+        row.appendChild(passPill);
         row.appendChild(delBtn);
         glossaryListEl.appendChild(row);
       });
@@ -429,6 +452,38 @@
       });
     }
 
+    const passToggleBtn = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+      ? document.getElementById('glossaryPassToggle')
+      : null;
+
+    function updatePendingPassUI() {
+      if (!passToggleBtn) return;
+      const srcVal = glossarySourceInput ? (glossarySourceInput.value || '') : '';
+      const eff = (commonApi && typeof commonApi.inferGlossaryPass === 'function')
+        ? commonApi.inferGlossaryPass(srcVal, pendingPass)
+        : (pendingPass === 'pre' ? 'pre' : 'post');
+      const effLabel = eff === 'pre'
+        ? (tr('lblPassBeforeTl') || 'Before TL')
+        : (tr('lblPassAfterTl') || 'After TL');
+      passToggleBtn.textContent = pendingPass === 'auto'
+        ? `${tr('lblPassAuto') || 'Auto'} · ${effLabel}`
+        : effLabel;
+      if (passToggleBtn.classList) {
+        passToggleBtn.classList.toggle('is-override', pendingPass !== 'auto');
+      }
+    }
+
+    if (passToggleBtn) {
+      passToggleBtn.addEventListener('click', () => {
+        pendingPass = pendingPass === 'auto' ? 'post' : (pendingPass === 'post' ? 'pre' : 'auto');
+        updatePendingPassUI();
+      });
+    }
+    if (glossarySourceInput) {
+      glossarySourceInput.addEventListener('input', updatePendingPassUI);
+    }
+    updatePendingPassUI();
+
     if (glossaryAddBtn) {
       const handleAddGlossary = () => {
         const source = glossarySourceInput ? (glossarySourceInput.value || '').trim() : '';
@@ -440,13 +495,16 @@
           showToast('⚠️ ' + (tr('msgGlossaryLimitReached') || `Max ${maxEntries} custom glossary entries reached`));
           return;
         }
+        const newEntry = { source, target, pass: pendingPass };
         if (commonApi && typeof commonApi.mergeGlossaryEntries === 'function') {
-          customGlossaryList = commonApi.mergeGlossaryEntries(customGlossaryList, [{ source, target }]);
+          customGlossaryList = commonApi.mergeGlossaryEntries(customGlossaryList, [newEntry]);
         } else {
-          customGlossaryList.push({ source, target });
+          customGlossaryList.push(newEntry);
         }
         if (glossarySourceInput) glossarySourceInput.value = '';
         if (glossaryTargetInput) glossaryTargetInput.value = '';
+        pendingPass = 'auto';
+        updatePendingPassUI();
         saveGlossaryList();
         showToast(`✓ ${source} → ${target}`);
       };

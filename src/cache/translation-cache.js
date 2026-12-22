@@ -26,7 +26,7 @@
       ? activePacks.slice().sort().join(',')
       : String(activePacks || '');
     const listPart = Array.isArray(entries)
-      ? entries.map(e => `${e && e.source ? e.source : ''}=>${e && e.target ? e.target : ''}`).sort().join('|')
+      ? entries.map(e => `${e && e.source ? e.source : ''}=>${e && e.target ? e.target : ''}:${e && e.pass ? e.pass : ''}`).sort().join('|')
       : '';
     return fnv1aHash(`${packPart}::${listPart}`);
   }

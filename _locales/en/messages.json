@@ -1,4 +1,7 @@
 {
+  "tipGlossaryStagePill": {
+    "message": "Click to toggle Before TL / After TL"
+  },
   "extName": {
     "message": "ImmerseTL"
   },
