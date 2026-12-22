@@ -638,6 +638,9 @@
   }
 
   function pickNativeTargetTrack(tracklist, targetLang) {
+    if (typeof window !== 'undefined' && window.ImmerseTL_TrackHygiene && typeof window.ImmerseTL_TrackHygiene.pickNativeTargetTrack === 'function') {
+      return window.ImmerseTL_TrackHygiene.pickNativeTargetTrack(tracklist, targetLang);
+    }
     if (!Array.isArray(tracklist) || !targetLang) return null;
     var normTarget = String(targetLang).trim().toLowerCase();
     var baseTarget = normalizeBaseLang(normTarget);
@@ -663,6 +666,9 @@
   }
 
   function rankSourceTrack(tracklist, defaultAudioLang, requireTranslatable) {
+    if (typeof window !== 'undefined' && window.ImmerseTL_TrackHygiene && typeof window.ImmerseTL_TrackHygiene.rankSourceTrack === 'function') {
+      return window.ImmerseTL_TrackHygiene.rankSourceTrack(tracklist, defaultAudioLang, { requireTranslatable: Boolean(requireTranslatable) });
+    }
     if (!Array.isArray(tracklist) || tracklist.length === 0) return null;
     var audioBase = normalizeBaseLang(defaultAudioLang);
     var bestTrack = null, bestTier = 99;

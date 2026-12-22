@@ -12,7 +12,7 @@ test('1. manifest.json registers yt-track-bridge.js in MAIN world at document_st
   assert.ok(Array.isArray(manifest.content_scripts) && manifest.content_scripts.length >= 2);
   assert.ok(manifest.content_scripts[0].js.includes('content/content.js'), 'content_scripts[0] must remain ISOLATED');
   const mainEntry = manifest.content_scripts[1];
-  assert.deepEqual(mainEntry.js, ['content/yt-track-bridge.js']);
+  assert.deepEqual(mainEntry.js, ['src/captions/track-hygiene.js', 'content/yt-track-bridge.js']);
   assert.equal(mainEntry.world, 'MAIN');
   assert.equal(mainEntry.run_at, 'document_start');
 });
