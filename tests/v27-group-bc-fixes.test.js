@@ -76,7 +76,7 @@ test('v2.7 Group B & C Bug Fixes', async (t) => {
     assert.ok(capSrc.includes('if (observerDisposed || !targetNode.isConnected'));
 
     const setSrc = fs.readFileSync(path.join(ROOT, 'content', 'settings.js'), 'utf8');
-    assert.ok(setSrc.includes("uiAccent: 'rose'"));
+    assert.ok(setSrc.includes("uiAccent: 'red'"));
     assert.ok(setSrc.includes('invisibleFxEnabled: true'));
     assert.ok(setSrc.includes('const canSyncTrack = ITL.settings.isSubtitleOverlayEnabled !== false && !ITL.isChannelMuted;'));
 

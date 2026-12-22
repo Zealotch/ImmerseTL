@@ -8,14 +8,14 @@ const root = path.resolve(__dirname, '..');
 const common = require(path.join(root, 'common.js'));
 
 test('minHoldTime defaults, channel profile, and validation', () => {
-  assert.equal(common.DEFAULT_SETTINGS.minHoldTime, 'off');
+  assert.equal(common.DEFAULT_SETTINGS.minHoldTime, '2500');
   assert.ok(common.CHANNEL_PROFILE_KEYS.includes('minHoldTime'));
 
   assert.equal(common.validateSettings({ minHoldTime: 'off' }).minHoldTime, 'off');
   assert.equal(common.validateSettings({ minHoldTime: '1500' }).minHoldTime, '1500');
   assert.equal(common.validateSettings({ minHoldTime: '2500' }).minHoldTime, '2500');
-  assert.equal(common.validateSettings({ minHoldTime: '9999' }).minHoldTime, 'off');
-  assert.equal(common.validateSettings({ minHoldTime: 1500 }).minHoldTime, 'off');
+  assert.equal(common.validateSettings({ minHoldTime: '9999' }).minHoldTime, '2500');
+  assert.equal(common.validateSettings({ minHoldTime: 1500 }).minHoldTime, '2500');
 });
 
 test('caption-source getHideGraceMs respects minHoldTime', () => {

@@ -9,8 +9,8 @@ const locales = require('../locales.js');
 const ROOT_DIR = path.join(__dirname, '..');
 
 describe('Style Pack v2.1 - Stage 3 (Dual-Subtitle Visual Hierarchy)', () => {
-  it('defaults dualRefScale=82 and dualRefColor="auto", and validates/clamps inputs', () => {
-    assert.equal(common.DEFAULT_SETTINGS.dualRefScale, 82);
+  it('defaults dualRefScale=80 and dualRefColor="auto", and validates/clamps inputs', () => {
+    assert.equal(common.DEFAULT_SETTINGS.dualRefScale, 80);
     assert.equal(common.DEFAULT_SETTINGS.dualRefColor, 'auto');
 
     const valid = common.validateSettings({ dualRefScale: 74, dualRefColor: 'warm-gold' });

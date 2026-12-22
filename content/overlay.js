@@ -611,10 +611,10 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function getActiveFontSize(s) {
     const cfg = s || ITL.settings || {};
-    const base = typeof cfg.fontSize === 'number' ? cfg.fontSize : 28;
+    const base = typeof cfg.fontSize === 'number' ? cfg.fontSize : 18;
     const mode = getActivePlayerMode();
     if (mode === 'shorts') {
-      return typeof cfg.shortsFontSize === 'number' ? cfg.shortsFontSize : 18;
+      return typeof cfg.shortsFontSize === 'number' ? cfg.shortsFontSize : 16;
     }
     if (mode === 'fullscreen') {
       return (typeof cfg.fullscreenFontSize === 'number' && Number.isFinite(cfg.fullscreenFontSize))

@@ -11,7 +11,7 @@ const ROOT_DIR = path.join(__dirname, '..');
 describe('Style Pack v2.1 - Stage 2 (Layout & Box Geometry)', () => {
   it('sets sensible defaults and validates subtitleAlign, subtitleMaxWidth, and subtitleRadius', () => {
     assert.equal(common.DEFAULT_SETTINGS.subtitleAlign, 'center');
-    assert.equal(common.DEFAULT_SETTINGS.subtitleMaxWidth, 80);
+    assert.equal(common.DEFAULT_SETTINGS.subtitleMaxWidth, 75);
     assert.equal(common.DEFAULT_SETTINGS.subtitleRadius, 'theme');
 
     const valid = common.validateSettings({

@@ -248,46 +248,46 @@ const PRESETS = Object.freeze({
 
 const DEFAULT_SETTINGS = Object.freeze({
   isSubtitleOverlayEnabled: true,
-  fontSize: 28,
+  fontSize: 18,
   theaterFontSize: null, // null = inherit fontSize, or number (10..72) auto-saved for Theater Mode
   fullscreenFontSize: null, // null = auto-scale +25% of fontSize, or number (10..72) auto-saved for Fullscreen
-  shortsFontSize: 18,
-  bgOpacity: 60,
-  bgBlur: 8,
+  shortsFontSize: 16,
+  bgOpacity: 80,
+  bgBlur: 2,
   fontColor: '#ffffff',
   textGradient: 'none', // 'none' | 'gold' | 'cyber' | 'sakura' | 'crimson' | 'ice'
-  fontFamily: 'default', // 'default' | 'modern' | 'anime' | 'serif' | 'mono' | 'cjk' | 'custom'
+  fontFamily: 'vtuber', // 'default' | 'modern' | 'anime' | 'serif' | 'mono' | 'cjk' | 'custom'
   customFontName: '',
-  fontWeight: 600,
+  fontWeight: 800,
   letterSpacing: 0,
   subtitleLineHeight: 1.4, // 1.15..1.65
   speakerColorEnabled: true,
-  subtitleTheme: 'default',
+  subtitleTheme: 'invisible',
   subtitleAlign: 'center', // 'left' | 'center' | 'right'
   subtitlePositionAnchor: 'bottom', // 'bottom' | 'above-hud' | 'top'
-  subtitleMaxWidth: 80, // 50..95 (%)
+  subtitleMaxWidth: 75, // 50..95 (%)
   subtitleMaxLines: 'auto', // 'auto' | '2' | '3'
   subtitleRadius: 'theme', // 'theme' | 'sharp' | 'rounded' | 'pill'
   subtitleTexture: 'none', // 'none' | 'grain' | 'scanline' | 'paper' | 'grid'
-  cinemaScrimEnabled: false,
-  pendingPulseEnabled: true,
+  cinemaScrimEnabled: true,
+  pendingPulseEnabled: false,
   uiLang: 'en',
   uiAccent: 'red',
-  targetLang: 'id',
+  targetLang: 'en',
   translateMode: 'default',
   shortsTranslateMode: null, // null = inherit default, or 'default' | 'dual' independent for Shorts
   dualTopTrack: 'auto', // 'auto' | 'romaji' | 'original'
   dualSwapOrder: false,
   dualBlurTranslation: false,
-  dualRefScale: 82, // 65..100 (%)
+  dualRefScale: 80, // 65..100 (%)
   dualRefColor: 'auto', // 'auto' | 'soft-gray' | 'warm-gold' | 'sky-cyan' | 'sakura-pink'
-  animationLevel: 'full', // 'full' | 'subtle' | 'off'
+  animationLevel: 'subtle', // 'full' | 'subtle' | 'off'
   showHistory: false,
-  showHoverToolbar: true,
+  showHoverToolbar: false,
   isFreeFloating: false,
-  isPositionLocked: false,
-  isShortsPositionLocked: false,
-  wordGlowEnabled: true,
+  isPositionLocked: true,
+  isShortsPositionLocked: true,
+  wordGlowEnabled: false,
   ambientGlowEnabled: false,
   autoEmojiEnabled: false,
   typewriterEffect: false,
@@ -312,8 +312,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   dragY: 0,
   fullscreenDragX: 0,
   fullscreenDragY: 0,
-  minHoldTime: 'off', // 'off' | 'auto' | '1500' | '2500'
-  translationQuality: 'balanced', // 'balanced' | 'fast' | 'accurate'
+  minHoldTime: '2500', // 'off' | 'auto' | '1500' | '2500'
+  translationQuality: 'accurate', // 'balanced' | 'fast' | 'accurate'
   subtitleDelayMs: '0', // '0' | '250' | '500' | '1000'
   disabledChannels: [],
   shortsDragX: 0,
@@ -325,13 +325,13 @@ const DEFAULT_SETTINGS = Object.freeze({
   invisibleFxStyle: 'both', // 'both' | 'outline' | 'shadow'
   invisibleOutlineWidth: 2,
   invisibleOutlineColor: '#000000',
-  invisibleOutlineOpacity: 100,
-  invisibleShadowBlur: 6,
+  invisibleOutlineOpacity: 80,
+  invisibleShadowBlur: 0,
   invisibleShadowOffsetX: 2,
   invisibleShadowOffsetY: 2,
   invisibleShadowStrength: 2,
   invisibleShadowColor: '#000000',
-  invisibleShadowOpacity: 90
+  invisibleShadowOpacity: 100
 });
 
 const INVISIBLE_FX_STYLES = Object.freeze(['both', 'outline', 'shadow']);
