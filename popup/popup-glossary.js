@@ -126,6 +126,7 @@
 
         const textWrap = document.createElement('div');
         textWrap.className = 'gd-item-text';
+        textWrap.title = `${entry.source} → ${entry.target}`;
         const srcSpan = document.createElement('span');
         srcSpan.className = 'gd-src';
         srcSpan.textContent = entry.source;
@@ -145,6 +146,7 @@
             glossaryTargetInput.value = entry.target;
             if (typeof glossaryTargetInput.focus === 'function') glossaryTargetInput.focus();
           }
+          updatePendingPassUI();
         });
 
         const passPill = document.createElement('button');
@@ -152,7 +154,7 @@
         const effectivePass = (commonApi && typeof commonApi.inferGlossaryPass === 'function')
           ? commonApi.inferGlossaryPass(entry.source, entry.pass)
           : (entry.pass === 'pre' ? 'pre' : 'post');
-        passPill.className = 'gd-pass-pill' + ((entry.pass === 'pre' || entry.pass === 'post') ? ' is-override' : '');
+        passPill.className = 'gd-pass-pill';
         passPill.textContent = effectivePass === 'pre'
           ? (tr('lblPassBeforeTl') || 'Before TL')
           : (tr('lblPassAfterTl') || 'After TL');
@@ -171,7 +173,8 @@
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'gd-del';
-        delBtn.textContent = '✕';
+        delBtn.textContent = '×';
+        delBtn.title = 'Remove';
         delBtn.addEventListener('click', () => {
           customGlossaryList = customGlossaryList.filter((it) => it.source.toLowerCase() !== entry.source.toLowerCase());
           saveGlossaryList();
@@ -352,6 +355,7 @@
 
                 const textWrap = document.createElement('div');
                 textWrap.className = 'gd-item-text';
+                textWrap.title = `${entry.source} → ${entry.target}`;
                 const srcSpan = document.createElement('span');
                 srcSpan.className = 'gd-src';
                 srcSpan.textContent = entry.source;

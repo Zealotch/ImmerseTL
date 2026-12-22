@@ -1390,7 +1390,11 @@ window.ImmerseTL = window.ImmerseTL || {};
     form.appendChild(inputsRow);
     form.appendChild(hintEl);
     lineEl.appendChild(form);
-    if (typeof tgtInput.focus === 'function') tgtInput.focus();
+    if ((srcInput.value || '').trim()) {
+      if (typeof tgtInput.focus === 'function') tgtInput.focus();
+    } else if (typeof srcInput.focus === 'function') {
+      srcInput.focus();
+    }
   }
 
   function setSearchQuery(q) {

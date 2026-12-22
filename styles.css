@@ -2859,6 +2859,7 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
   outline: none;
   cursor: pointer;
+  color-scheme: dark;
 }
 
 .yt-hg-pass:focus {
@@ -2866,7 +2867,7 @@
 }
 
 .yt-hg-pass option {
-  background: #1F1F23;
+  background: #1C1C21;
   color: #F4F4F5;
 }
 
@@ -2916,24 +2917,42 @@
   box-shadow: inset 0 0 0 1px var(--itl-accent, #ff3333);
 }
 
+#yt-smart-translate-history .yt-hg-chips-wrap,
 .yt-hg-chips-wrap {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
   width: 100%;
-  max-height: 76px;
+  max-height: 108px;
   overflow-y: auto;
   margin-bottom: 6px;
   padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
 }
 
+#yt-smart-translate-history .yt-hg-chips-wrap::-webkit-scrollbar,
 .yt-hg-chips-wrap::-webkit-scrollbar {
   width: 4px;
+  height: 4px;
 }
 
+#yt-smart-translate-history .yt-hg-chips-wrap::-webkit-scrollbar-track,
+.yt-hg-chips-wrap::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#yt-smart-translate-history .yt-hg-chips-wrap::-webkit-scrollbar-thumb,
 .yt-hg-chips-wrap::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
-  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+}
+
+#yt-smart-translate-history .yt-hg-chips-wrap::-webkit-scrollbar-button,
+.yt-hg-chips-wrap::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .yt-hg-chip {
