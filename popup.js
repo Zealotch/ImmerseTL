@@ -855,6 +855,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (uiAccentSelect && uiAccentSelect.value !== validAccent) {
       uiAccentSelect.value = validAccent;
     }
+    const accentActiveLabel = document.getElementById('uiAccentActiveLabel');
+    if (accentActiveLabel && uiAccentSelect && uiAccentSelect.options) {
+      const matchedOpt = Array.from(uiAccentSelect.options).find((o) => o.value === validAccent);
+      if (matchedOpt) accentActiveLabel.textContent = matchedOpt.textContent;
+    }
     if (uiAccentSwatches && typeof uiAccentSwatches.querySelectorAll === 'function') {
       uiAccentSwatches.querySelectorAll('.accent-swatch').forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.accentVal === validAccent);

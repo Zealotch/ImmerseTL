@@ -776,17 +776,21 @@ option {
 }
 
 .itl-cs-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   width: 100%;
-  padding: 7px 26px 7px 10px;
+  height: 32px;
+  padding: 0 10px;
   background: #1F1F23;
   color: #F4F4F5;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 6px;
+  border-radius: 7px;
   font-family: inherit;
   font-size: 11.5px;
   font-weight: 500;
   text-align: left;
-  justify-content: flex-start;
   white-space: nowrap;
   cursor: pointer;
   transition: border-color 0.15s ease, background-color 0.15s ease;
@@ -804,30 +808,78 @@ option {
 
 .itl-cs-label {
   display: block;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.itl-cs-chevron-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: #71717A;
+}
+
+.itl-cs-chevron {
+  width: 12px;
+  height: 12px;
+  transition: transform 0.14s ease-out;
+}
+
+.itl-cs-wrap.open .itl-cs-chevron {
+  transform: rotate(180deg);
+  color: #A1A1AA;
+}
+
+.select-wrapper:has(.itl-cs-wrap)::after {
+  display: none;
+}
+
+@keyframes itlCsMenuIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 .itl-cs-menu {
   position: absolute;
   left: 0;
-  min-width: 100%;
+  min-width: max(100%, 210px);
   width: max-content;
-  max-width: 270px;
+  max-width: 280px;
   top: calc(100% + 4px);
-  max-height: 185px;
+  max-height: 232px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 4px;
-  border-radius: 8px;
-  background: #161619;
+  border-radius: 10px;
+  background: #1C1C21;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65), 0 2px 6px rgba(0, 0, 0, 0.4);
   z-index: 300;
   display: none;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.itl-cs-menu::-webkit-scrollbar {
+  width: 4px;
+}
+
+.itl-cs-menu::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.itl-cs-menu::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
+}
+
+.itl-cs-menu::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
 }
 
 .ifx-row .itl-cs-menu {
@@ -842,6 +894,7 @@ option {
 
 .itl-cs-wrap.open .itl-cs-menu {
   display: flex;
+  animation: itlCsMenuIn 0.1s ease-out;
 }
 
 .itl-cs-wrap.open-up .itl-cs-menu {
@@ -850,40 +903,74 @@ option {
 }
 
 .itl-cs-group-label {
-  padding: 4px 8px 2px;
-  font-size: 9.5px;
+  padding: 8px 10px 4px;
+  font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #71717A;
 }
 
+.itl-cs-group-label.has-divider {
+  margin-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.itl-cs-empty-hint {
+  padding: 6px 10px;
+  font-size: 11px;
+  color: #71717A;
+  font-style: italic;
+  pointer-events: none;
+}
+
 .itl-cs-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   width: 100%;
-  padding: 6px 8px;
-  border-radius: 5px;
+  padding: 7px 10px;
+  border-radius: 6px;
   border: none;
   background: transparent;
-  color: #A1A1AA;
+  color: #E4E4E7;
   font-family: inherit;
-  font-size: 11.5px;
-  font-weight: 500;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.35;
   text-align: left;
-  justify-content: flex-start;
   white-space: nowrap;
   cursor: pointer;
-  transition: background 0.12s ease, color 0.12s ease;
+  transition: background 0.1s ease, color 0.1s ease;
+}
+
+.itl-cs-option-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.itl-cs-check-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.itl-cs-check {
+  width: 13px;
+  height: 13px;
+  color: var(--accent);
 }
 
 .itl-cs-option:hover {
-  background: #27272C;
-  color: #F4F4F5;
+  background: rgba(255, 255, 255, 0.06);
+  color: #FFFFFF;
 }
 
 .itl-cs-option.is-selected {
-  background: rgba(var(--accent-rgb), 0.16);
-  color: #F4F4F5;
-  font-weight: 600;
+  background: rgba(255, 255, 255, 0.08);
+  color: #FFFFFF;
+  font-weight: 500;
 }
 
 /* Preset Action Buttons */
@@ -896,8 +983,9 @@ option {
 }
 
 .btn-preset-action {
-  width: 30px !important;
-  height: 30px !important;
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 7px !important;
   padding: 0 !important;
   flex-shrink: 0 !important;
   flex-grow: 0 !important;
@@ -2236,6 +2324,13 @@ button:active {
   border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
+.accent-active-label {
+  font-size: 11px;
+  color: #A1A1AA;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
 .accent-swatch-row {
   display: flex;
   align-items: center;
@@ -2707,28 +2802,6 @@ button:active {
   from { clip-path: inset(0 100% 0 0); opacity: 0.9; }
   to { clip-path: inset(0 0 0 0); opacity: 1; }
 }
-
-.itl-cs-scroll-step {
-  position: sticky;
-  z-index: 2;
-  display: block;
-  width: 100%;
-  height: 20px;
-  padding: 0;
-  border: none;
-  background: rgba(18, 22, 32, 0.94);
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 9px;
-  line-height: 20px;
-  text-align: center;
-  cursor: pointer;
-}
-.itl-cs-scroll-step:hover {
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-}
-.itl-cs-scroll-up { top: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-.itl-cs-scroll-down { bottom: 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 
 @font-face { font-family: 'ITL Press Start 2P'; src: url('assets/fonts/PressStart2P.woff2') format('woff2'); font-display: swap; }
 @font-face { font-family: 'ITL Orbitron'; src: url('assets/fonts/Orbitron.woff2') format('woff2'); font-weight: 700; font-display: swap; }

@@ -90,11 +90,12 @@ test('typewriter animation level is valid and localized in 5 languages', () => {
   assert.equal(matches.length, 5);
 });
 
-test('popup-core custom select includes wheel damping, keyboard nav, and scroll-step buttons', () => {
+test('popup-core custom select includes wheel damping, keyboard nav, and chevron/check indicators', () => {
   const coreCode = fs.readFileSync(path.join(root, 'popup/popup-core.js'), 'utf8');
   assert.match(coreCode, /addEventListener\('wheel',\s*clampWheel/);
   assert.match(coreCode, /PageDown/);
-  assert.match(coreCode, /itl-cs-scroll-step/);
+  assert.match(coreCode, /itl-cs-chevron/);
+  assert.match(coreCode, /itl-cs-check/);
 });
 
 test('content.js exports ensureCaptionReady and hooks cold-load recovery events', () => {

@@ -238,6 +238,7 @@
       <div class="card-divider" id="sessionTimingCard">
         <div class="timing-offset-header">
           <div class="timing-label-wrap">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
             <span class="timing-label-text" data-i18n="lblTimingOffsetSession">Timing Offset</span>
             <span class="timing-session-tag">Session</span>
           </div>
@@ -305,7 +306,7 @@
       <div class="setting-header">
         <div class="label-info-row">
           <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          <span data-i18n="lblQuickPresets">Quick Presets (1-Click)</span>
+          <span data-i18n="lblQuickPresets">Presets</span>
           <span class="info-badge" tabindex="0" aria-label="Info">i</span>
           <span class="info-tooltip" data-i18n="hintQuickPresets">Apply curated style bundles in 1 click or save your own</span>
         </div>
@@ -313,19 +314,15 @@
       <div class="preset-controls">
         <div class="select-wrapper">
           <select id="presetDropdown">
-            <optgroup label="Default Presets" data-i18n-label="grpDefaultPresets" id="defaultPresetsGroup">
-              <option value="cinema">Cinema</option>
-              <option value="comicHeist">Comic Heist</option>
-              <option value="wuwa">Wuthering Waves</option>
-              <option value="focusLearning">Focus Learn</option>
-              <option value="neonCity">Neon City</option>
-              <option value="minimal">Minimal Glass</option>
-              <option value="accessibility">Accessibility</option>
-            </optgroup>
-            <optgroup label="My Presets" data-i18n-label="grpMyPresets" id="myPresetsGroup">
+            <option value="custom" data-i18n="presetCustomOpt">Custom</option>
+            <optgroup label="MY PRESETS" data-i18n-label="grpMyPresets" id="myPresetsGroup">
               <!-- Custom presets injected here -->
             </optgroup>
-            <option value="custom" data-i18n="presetCustomOpt" hidden disabled>Custom</option>
+            <optgroup label="STARTERS" data-i18n-label="grpDefaultPresets" id="defaultPresetsGroup">
+              <option value="minimal">Minimal Glass</option>
+              <option value="accessibility">Accessibility</option>
+              <option value="cinema">Cinema</option>
+            </optgroup>
           </select>
         </div>
         <button id="savePresetBtn" class="btn-preset-action" data-i18n-title="tipSavePreset" title="Save current style as a new preset"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
@@ -956,9 +953,10 @@
           <span class="info-badge" tabindex="0" aria-label="Info">i</span>
           <span class="info-tooltip" data-i18n="hintUiAccent">Customize the extension popup accent color (Crimson Red is default)</span>
         </div>
+        <span id="uiAccentActiveLabel" class="accent-active-label">Crimson Red (Default)</span>
       </div>
-      <div class="select-wrapper">
-        <select id="ui-accent" class="custom-select">
+      <div class="select-wrapper" style="display: none;">
+        <select id="ui-accent" class="custom-select" hidden>
           <option value="red" data-i18n="accentRed">Crimson Red (Default)</option>
           <option value="blue" data-i18n="accentBlue">Ocean Blue</option>
           <option value="pink" data-i18n="accentPink">Sakura Pink</option>

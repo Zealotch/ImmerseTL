@@ -80,7 +80,7 @@
       const labelMap = getLabelMap();
 
       selects.forEach((select) => {
-        if (!select || select._itlEnhanced || !select.parentElement) return;
+        if (!select || select._itlEnhanced || !select.parentElement || select.hidden) return;
         select._itlEnhanced = true;
         select.classList.add('itl-native-select-hidden');
         select.tabIndex = -1;
@@ -100,6 +100,11 @@
         const labelSpan = document.createElement('span');
         labelSpan.className = 'itl-cs-label';
         trigger.appendChild(labelSpan);
+
+        const chevron = document.createElement('span');
+        chevron.className = 'itl-cs-chevron-wrap';
+        chevron.innerHTML = '<svg class="itl-cs-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+        trigger.appendChild(chevron);
 
         const menu = document.createElement('div');
         menu.className = 'itl-cs-menu';
@@ -151,10 +156,27 @@
 
           const appendOptionBtn = (opt) => {
             if (opt.hidden) return;
+            if (opt.dataset && opt.dataset.emptyHint === 'true') {
+              const hint = document.createElement('div');
+              hint.className = 'itl-cs-empty-hint';
+              hint.textContent = opt.textContent;
+              menu.appendChild(hint);
+              return;
+            }
+            const isSelected = opt.value === select.value;
             const btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = 'itl-cs-option' + (opt.value === select.value ? ' is-selected' : '');
-            btn.textContent = opt.textContent;
+            btn.className = 'itl-cs-option' + (isSelected ? ' is-selected' : '');
+            const textSpan = document.createElement('span');
+            textSpan.className = 'itl-cs-option-text';
+            textSpan.textContent = opt.textContent;
+            btn.appendChild(textSpan);
+            if (isSelected) {
+              const checkWrap = document.createElement('span');
+              checkWrap.className = 'itl-cs-check-wrap';
+              checkWrap.innerHTML = '<svg class="itl-cs-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+              btn.appendChild(checkWrap);
+            }
             btn.disabled = Boolean(opt.disabled);
             btn.addEventListener('click', (e) => {
               e.stopPropagation();
@@ -171,27 +193,12 @@
             menu.appendChild(btn);
           };
 
-          const allOpts = getEnabledOptions();
-          const isLong = allOpts.length > 7;
-          if (isLong) {
-            const upBtn = document.createElement('button');
-            upBtn.type = 'button';
-            upBtn.className = 'itl-cs-scroll-step itl-cs-scroll-up';
-            upBtn.textContent = '▲';
-            upBtn.setAttribute('aria-label', 'Scroll up');
-            upBtn.addEventListener('click', (e) => {
-              e.stopPropagation();
-              menu.scrollTop = Math.max(0, menu.scrollTop - 88);
-            });
-            menu.appendChild(upBtn);
-          }
-
           Array.from(select.children || []).forEach((node) => {
             if (node.tagName === 'OPTGROUP') {
               const visibleOpts = Array.from(node.children || []).filter((opt) => opt.tagName === 'OPTION' && !opt.hidden);
               if (visibleOpts.length === 0) return;
               const grp = document.createElement('div');
-              grp.className = 'itl-cs-group-label';
+              grp.className = 'itl-cs-group-label' + (menu.children && menu.children.length > 0 ? ' has-divider' : '');
               grp.textContent = node.label || '';
               menu.appendChild(grp);
               visibleOpts.forEach((opt) => appendOptionBtn(opt));
@@ -199,24 +206,14 @@
               appendOptionBtn(node);
             }
           });
-
-          if (isLong) {
-            const downBtn = document.createElement('button');
-            downBtn.type = 'button';
-            downBtn.className = 'itl-cs-scroll-step itl-cs-scroll-down';
-            downBtn.textContent = '▼';
-            downBtn.setAttribute('aria-label', 'Scroll down');
-            downBtn.addEventListener('click', (e) => {
-              e.stopPropagation();
-              menu.scrollTop += 88;
-            });
-            menu.appendChild(downBtn);
-          }
         };
 
         trigger.addEventListener('keydown', (e) => {
           if (!e) return;
-          if (e.key === 'ArrowDown') {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            trigger.click();
+          } else if (e.key === 'ArrowDown') {
             e.preventDefault();
             selectByOffset(1);
           } else if (e.key === 'ArrowUp') {
@@ -257,7 +254,8 @@
           if (willOpen) {
             sync(true);
             const rect = trigger.getBoundingClientRect();
-            if (rect && rect.bottom > 360) wrap.classList.add('open-up');
+            const vh = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 600;
+            if (rect && ((vh - rect.bottom) < 240 || rect.bottom > 340)) wrap.classList.add('open-up');
             else wrap.classList.remove('open-up');
             wrap.classList.add('open');
             if (typeof trigger.setAttribute === 'function') trigger.setAttribute('aria-expanded', 'true');

@@ -51,10 +51,10 @@
     "message": "Dual (Romaji + Terjemahan)"
   },
   "lblQuickPresets": {
-    "message": "Quick Presets (1-Klik)"
+    "message": "Preset"
   },
   "grpDefaultPresets": {
-    "message": "Preset Bawaan"
+    "message": "STARTER"
   },
   "grpMyPresets": {
     "message": "Preset Saya"
@@ -1003,5 +1003,8 @@
   },
   "lblShortcutTimingReset": {
     "message": "Reset Offset Timing"
+  },
+  "msgNoSavedPresets": {
+    "message": "Belum ada preset tersimpan — klik + untuk simpan"
   }
 }

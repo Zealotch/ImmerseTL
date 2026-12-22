@@ -51,10 +51,10 @@
     "message": "Dual (Romaji + Translation)"
   },
   "lblQuickPresets": {
-    "message": "Quick Presets (1-Click)"
+    "message": "Presets"
   },
   "grpDefaultPresets": {
-    "message": "Default Presets"
+    "message": "STARTERS"
   },
   "grpMyPresets": {
     "message": "My Presets"
@@ -1003,5 +1003,8 @@
   },
   "lblShortcutTimingReset": {
     "message": "Reset Timing Offset"
+  },
+  "msgNoSavedPresets": {
+    "message": "No saved presets yet — click + to save"
   }
 }

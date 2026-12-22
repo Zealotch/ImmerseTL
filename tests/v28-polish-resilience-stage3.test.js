@@ -149,3 +149,45 @@ test('Micro-polish UX: 2-row timing stepper, shortcut list, clean glossaryEmpty 
     assert.equal(locales.UI_DICT[lang].btnColorGradient.includes('✨'), false, `${lang}.btnColorGradient must not contain sparkles emoji`);
   }
 });
+
+test('Global Dropdown Overhaul & Presets Polish: no scroll arrows, MY PRESETS first, <=3 starters, hidden #ui-accent', () => {
+  const popupHtml = fs.readFileSync(path.join(ROOT, 'popup.html'), 'utf8');
+  const popupCss = fs.readFileSync(path.join(ROOT, 'popup.css'), 'utf8');
+  const popupCore = fs.readFileSync(path.join(ROOT, 'popup', 'popup-core.js'), 'utf8');
+  const popupPresets = fs.readFileSync(path.join(ROOT, 'popup', 'popup-presets.js'), 'utf8');
+
+  // Timing offset monochrome SVG icon
+  const timingBlock = popupHtml.match(/id="sessionTimingCard"[\s\S]*?<\/div>\s*<\/div>\s*<\/div>/);
+  assert.ok(timingBlock && timingBlock[0].includes('class="ui-ico"'), 'Timing Offset should have a monochrome SVG icon');
+
+  // Scroll arrows removed, chevron & checkmark SVG added
+  assert.equal(popupCore.includes('itl-cs-scroll-step'), false);
+  assert.equal(popupCore.includes('▲'), false);
+  assert.equal(popupCore.includes('▼'), false);
+  assert.equal(popupCore.includes('itl-cs-chevron'), true);
+  assert.equal(popupCore.includes('itl-cs-check'), true);
+  assert.equal(popupCss.includes('itl-cs-scroll-step'), false);
+  assert.equal(popupCss.includes('#1C1C21'), true);
+
+  // MY PRESETS before STARTERS, max 3 starters
+  const myIdx = popupHtml.indexOf('id="myPresetsGroup"');
+  const defIdx = popupHtml.indexOf('id="defaultPresetsGroup"');
+  assert.ok(myIdx > 0 && defIdx > myIdx, '#myPresetsGroup must appear before #defaultPresetsGroup');
+  const startersMatch = popupHtml.match(/id="defaultPresetsGroup">([\s\S]*?)<\/optgroup>/);
+  assert.ok(startersMatch);
+  const starterOpts = startersMatch[1].match(/<option\b/g) || [];
+  assert.ok(starterOpts.length <= 3, `Expected <= 3 starter presets, got ${starterOpts.length}`);
+
+  // No auto emoji prepend in popup-presets.js & graceful fallback via STARTER_PRESET_KEYS
+  assert.equal(popupPresets.includes("`${preset.icon || '⭐'}"), false);
+  assert.equal(popupPresets.includes('STARTER_PRESET_KEYS'), true);
+
+  // Redundant #ui-accent dropdown hidden with active label
+  assert.equal(/<select[^>]*id="ui-accent"[^>]*hidden/.test(popupHtml), true);
+  assert.equal(popupHtml.includes('id="uiAccentActiveLabel"'), true);
+
+  // Locale parity for new key
+  for (const lang of ['en', 'id', 'ja', 'ko', 'zh-CN']) {
+    assert.ok(locales.UI_DICT[lang].msgNoSavedPresets, `${lang}.msgNoSavedPresets missing`);
+  }
+});

@@ -32,14 +32,27 @@
 
     let customPresets = {};
 
+    const STARTER_PRESET_KEYS = new Set(['minimal', 'accessibility', 'cinema']);
+
     function populateCustomPresetsUI() {
       if (!myPresetsGroup) return;
       myPresetsGroup.innerHTML = '';
-      for (const [key, preset] of Object.entries(customPresets)) {
-        const option = document.createElement('option');
-        option.value = key;
-        option.textContent = `${preset.icon || '⭐'} ${preset.name}`;
-        myPresetsGroup.appendChild(option);
+      const entries = Object.entries(customPresets);
+      if (entries.length === 0) {
+        const hintOpt = document.createElement('option');
+        hintOpt.value = '';
+        hintOpt.disabled = true;
+        if (hintOpt.dataset) hintOpt.dataset.emptyHint = 'true';
+        else if (typeof hintOpt.setAttribute === 'function') hintOpt.setAttribute('data-empty-hint', 'true');
+        hintOpt.textContent = (typeof tr === 'function' && tr('msgNoSavedPresets')) || 'No saved presets yet — click + to save';
+        myPresetsGroup.appendChild(hintOpt);
+      } else {
+        for (const [key, preset] of entries) {
+          const option = document.createElement('option');
+          option.value = key;
+          option.textContent = preset.name;
+          myPresetsGroup.appendChild(option);
+        }
       }
       if (typeof refreshCustomSelects === 'function') {
         refreshCustomSelects();
@@ -48,7 +61,7 @@
 
     function updatePresetUI(presetKey) {
       const isValidPreset = presetKey && presetKey !== 'custom' && (
-        (PRESETS && Object.prototype.hasOwnProperty.call(PRESETS, presetKey)) ||
+        (PRESETS && Object.prototype.hasOwnProperty.call(PRESETS, presetKey) && STARTER_PRESET_KEYS.has(presetKey)) ||
         (customPresets && Object.prototype.hasOwnProperty.call(customPresets, presetKey))
       );
       const nextKey = isValidPreset ? presetKey : 'custom';
@@ -122,11 +135,9 @@
             return;
           }
           const key = 'custom_' + Date.now();
-          const icons = Array.isArray(PRESET_ICONS) && PRESET_ICONS.length > 0 ? PRESET_ICONS : ['⭐'];
-          const randomIcon = icons[Math.floor(Math.random() * icons.length)];
           const settings = typeof captureCurrentSettings === 'function' ? captureCurrentSettings(true) : {};
           delete settings.disabledChannels;
-          customPresets[key] = { key, name: name.trim(), icon: randomIcon, settings };
+          customPresets[key] = { key, name: name.trim(), icon: '', settings };
           chrome.storage.local.set({ customPresets }, () => {
             populateCustomPresetsUI();
             applyPreset(key);
