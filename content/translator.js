@@ -370,6 +370,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     lastContextTimestamp = 0;
     lastRecordedContextReqId = 0;
     recentSourceLangs = [];
+    if (sessionAsrCache) sessionAsrCache.clear();
     cancelVodPrefetch();
   }
 

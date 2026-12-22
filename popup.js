@@ -2305,6 +2305,32 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('unload', stopTick);
   })();
 
+  (function initSessionTimingStepper() {
+    const valEl = document.getElementById('timingOffsetValue');
+    const minusBtn = document.getElementById('timingOffsetMinusBtn');
+    const plusBtn = document.getElementById('timingOffsetPlusBtn');
+    const resetBtn = document.getElementById('timingOffsetResetBtn');
+    if (!valEl && !minusBtn && !plusBtn && !resetBtn) return;
+
+    const sendToActiveTab = (payload) => {
+      if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.query !== 'function') return;
+      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        if (!tabs || !tabs[0] || tabs[0].id === undefined) return;
+        chrome.tabs.sendMessage(tabs[0].id, payload, (resp) => {
+          if (chrome.runtime && chrome.runtime.lastError) return;
+          if (resp && typeof resp.formatted === 'string' && valEl) {
+            valEl.textContent = resp.formatted;
+          }
+        });
+      });
+    };
+
+    sendToActiveTab({ action: 'getSessionTiming' });
+    if (minusBtn) minusBtn.addEventListener('click', () => sendToActiveTab({ action: 'adjustSessionTiming', deltaMs: -250 }));
+    if (plusBtn) plusBtn.addEventListener('click', () => sendToActiveTab({ action: 'adjustSessionTiming', deltaMs: 250 }));
+    if (resetBtn) resetBtn.addEventListener('click', () => sendToActiveTab({ action: 'adjustSessionTiming', reset: true }));
+  })();
+
   // Release boot animation guard after initial paint settles
   if (typeof document !== 'undefined' && document.body && document.body.classList) {
     if (typeof requestAnimationFrame === 'function') {

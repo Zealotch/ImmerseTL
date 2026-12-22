@@ -994,5 +994,8 @@
   },
   "hintVoiceSyncYt": {
     "message": "Sinkronkan teks YT Instan ke durasi cue (0ms untuk kalimat pendek & tahan halus saat panjang)"
+  },
+  "lblTimingOffsetSession": {
+    "message": "Offset Timing (Sesi)"
   }
 }

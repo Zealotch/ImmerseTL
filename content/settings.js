@@ -897,6 +897,29 @@ window.ImmerseTL = window.ImmerseTL || {};
           if (typeof sendResponse === 'function') {
             sendResponse({ success: true, autoDetectedPacks: remaining });
           }
+        } else if (request.action === 'getSessionTiming') {
+          const ctrl = ITL.sessionTiming;
+          const offsetMs = (ctrl && typeof ctrl.getOffsetMs === 'function') ? ctrl.getOffsetMs() : 0;
+          const formatted = (ctrl && typeof ctrl.formatOffset === 'function') ? ctrl.formatOffset(offsetMs) : '0.00s';
+          if (typeof sendResponse === 'function') {
+            sendResponse({ offsetMs, formatted });
+          }
+        } else if (request.action === 'adjustSessionTiming') {
+          const ctrl = ITL.sessionTiming;
+          let offsetMs = 0;
+          let formatted = '0.00s';
+          if (ctrl) {
+            if (request.reset) {
+              offsetMs = ctrl.reset();
+            } else if (typeof request.deltaMs === 'number') {
+              offsetMs = ctrl.step(request.deltaMs);
+            }
+            formatted = typeof ctrl.formatOffset === 'function' ? ctrl.formatOffset(offsetMs) : '0.00s';
+            showSessionTimingToast(formatted);
+          }
+          if (typeof sendResponse === 'function') {
+            sendResponse({ success: true, offsetMs, formatted });
+          }
         } else if (request.command === 'toggle_subtitle') {
           toggleSubtitle();
         }
@@ -906,6 +929,39 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (!e || !e.message || !e.message.includes('Extension context invalidated')) {
       console.warn("[ImmerseTL] onMessage listener failed:", e);
     }
+  }
+
+  let timingToastTimer = null;
+  function showSessionTimingToast(formatted) {
+    try {
+      if (typeof document === 'undefined' || !document.body || typeof document.createElement !== 'function') return;
+      const host = document.querySelector('#movie_player, #shorts-player') || document.body;
+      let el = document.getElementById('itl-session-timing-toast');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'itl-session-timing-toast';
+        el.style.cssText = 'position:absolute;top:14px;right:14px;z-index:2147483640;padding:3px 8px;border-radius:6px;background:rgba(15,23,42,0.82);color:#f8fafc;font:600 11px/1.3 system-ui,sans-serif;pointer-events:none;border:1px solid rgba(255,255,255,0.16);';
+        host.appendChild(el);
+      }
+      el.textContent = `Timing: ${formatted}`;
+      if (timingToastTimer) clearTimeout(timingToastTimer);
+      timingToastTimer = setTimeout(() => {
+        timingToastTimer = null;
+        if (el && typeof el.remove === 'function') el.remove();
+      }, 1200);
+    } catch (e) {}
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('keydown', (e) => {
+      const ctrl = ITL.sessionTiming;
+      if (!ctrl || typeof ctrl.handleKeydown !== 'function') return;
+      const res = ctrl.handleKeydown(e);
+      if (res && res.handled) {
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        showSessionTimingToast(res.formatted);
+      }
+    }, true);
   }
 
   ITL.applySettings = applySettings;

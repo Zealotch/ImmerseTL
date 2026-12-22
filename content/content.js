@@ -20,6 +20,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (ITL.voiceSync && typeof ITL.voiceSync.cleanup === 'function') {
       ITL.voiceSync.cleanup();
     }
+    if (ITL.sessionTiming && typeof ITL.sessionTiming.reset === 'function') {
+      ITL.sessionTiming.reset();
+    }
 
     // 3. Clear translation debounce, queue & previous-video sliding context
     if (ITL.translationTrigger && typeof ITL.translationTrigger.cancelPendingTranslation === 'function') {

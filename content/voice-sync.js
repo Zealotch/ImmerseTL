@@ -111,6 +111,13 @@ window.ImmerseTL = window.ImmerseTL || {};
     return null;
   }
 
+  const sessionTimingMod = (typeof window !== 'undefined' && window.ImmerseTL_SessionTiming)
+    || (typeof globalThis !== 'undefined' && globalThis.ImmerseTL_SessionTiming)
+    || null;
+  if (!ITL.sessionTiming && sessionTimingMod && typeof sessionTimingMod.createSessionTimingController === 'function') {
+    ITL.sessionTiming = sessionTimingMod.createSessionTimingController();
+  }
+
   function getVideoPlaybackState(videoOverride) {
     const video = getActiveVideoElement(videoOverride);
     if (!video || typeof video.currentTime !== 'number' || !Number.isFinite(video.currentTime)) {
@@ -119,9 +126,13 @@ window.ImmerseTL = window.ImmerseTL || {};
     const rateRaw = (typeof video.playbackRate === 'number' && Number.isFinite(video.playbackRate)) ? video.playbackRate : 1;
     const rate = clamp(rateRaw, 0.5, 2.5);
     const isLive = Boolean(video.readyState >= 1 && video.duration === Infinity);
+    const rawTimeMs = Math.max(0, Math.round(video.currentTime * 1000));
+    const adjustedTimeMs = (!isLive && ITL.sessionTiming && typeof ITL.sessionTiming.applyVodTimeMs === 'function')
+      ? ITL.sessionTiming.applyVodTimeMs(rawTimeMs)
+      : rawTimeMs;
     return {
       video,
-      timeMs: Math.max(0, Math.round(video.currentTime * 1000)),
+      timeMs: adjustedTimeMs,
       paused: Boolean(video.paused),
       ended: Boolean(video.ended),
       rate,
@@ -142,6 +153,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     translatedIsLive = false;
     activeVideoId = nextVid;
     activeStitchWindow = null;
+    if (ITL.sessionTiming && typeof ITL.sessionTiming.reset === 'function') {
+      ITL.sessionTiming.reset();
+    }
     cancelReveal();
   }
 

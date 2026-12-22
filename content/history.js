@@ -1000,6 +1000,47 @@ window.ImmerseTL = window.ImmerseTL || {};
     updateLatestButtonVisibility();
   }
 
+  function saveQuickFixGlossaryEntry({ source, target, pass = 'pre' } = {}) {
+    const cleanSrc = String(source || '').trim();
+    const cleanTgt = String(target || '').trim();
+    if (!cleanSrc || !cleanTgt) {
+      return { ok: false, reason: 'empty' };
+    }
+    const existing = (ITL.settings && Array.isArray(ITL.settings.customGlossary)) ? ITL.settings.customGlossary : [];
+    const srcLower = cleanSrc.toLowerCase();
+    const tgtLower = cleanTgt.toLowerCase();
+    if (existing.some((e) => e && String(e.source || '').trim().toLowerCase() === srcLower && String(e.target || '').trim().toLowerCase() === tgtLower)) {
+      return { ok: false, reason: 'duplicate' };
+    }
+    const entry = { source: cleanSrc, target: cleanTgt, pass: pass === 'post' ? 'post' : 'pre' };
+    const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+    const nextGlossary = (commonApi && typeof commonApi.mergeGlossaryEntries === 'function')
+      ? commonApi.mergeGlossaryEntries(existing, [entry])
+      : [...existing, entry];
+
+    const patch = { glossaryEnabled: true, customGlossary: nextGlossary };
+    if (typeof ITL.applySettingsPatch === 'function') {
+      ITL.applySettingsPatch(patch);
+    } else if (ITL.settings) {
+      ITL.settings.glossaryEnabled = true;
+      ITL.settings.customGlossary = nextGlossary;
+    }
+    if (ITL.translator && typeof ITL.translator.clearCache === 'function') {
+      ITL.translator.clearCache();
+    }
+    if (ITL.translator && typeof ITL.translator.cancelVodPrefetch === 'function') {
+      ITL.translator.cancelVodPrefetch();
+    }
+    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id && chrome.storage && chrome.storage.local) {
+      try { chrome.storage.local.set(patch); } catch (err) {}
+    }
+    return {
+      ok: true,
+      entry,
+      warning: cleanSrc.length > 30 ? 'long_source' : ''
+    };
+  }
+
   function openQuickGlossaryForm(lineEl, fallbackRaw) {
     if (!lineEl || typeof document === 'undefined' || typeof document.createElement !== 'function') return;
 
@@ -1041,7 +1082,35 @@ window.ImmerseTL = window.ImmerseTL || {};
     tgtInput.className = 'yt-hg-input yt-hg-target';
     tgtInput.placeholder = getLocaleText('phGlossaryTarget', 'Replacement...');
 
-    [srcInput, tgtInput].forEach((inp) => {
+    const passSelect = document.createElement('select');
+    passSelect.className = 'yt-hg-pass';
+    const optPre = document.createElement('option');
+    optPre.value = 'pre';
+    optPre.textContent = getLocaleText('lblPassPre', 'Pre-Pass');
+    const optPost = document.createElement('option');
+    optPost.value = 'post';
+    optPost.textContent = getLocaleText('lblPassPost', 'Post-Pass');
+    passSelect.appendChild(optPre);
+    passSelect.appendChild(optPost);
+
+    const hintEl = document.createElement('div');
+    hintEl.className = 'yt-history-fix-hint';
+    const updateHint = () => {
+      const len = (srcInput.value || '').trim().length;
+      if (len > 30) {
+        hintEl.textContent = getLocaleText('hintFixLoreLong', 'Tip: trim to the key phrase (<=30 chars)');
+        hintEl.style.display = 'block';
+      } else {
+        hintEl.textContent = '';
+        hintEl.style.display = 'none';
+      }
+    };
+    if (typeof srcInput.addEventListener === 'function') {
+      srcInput.addEventListener('input', updateHint);
+    }
+    updateHint();
+
+    [srcInput, tgtInput, passSelect].forEach((inp) => {
       if (typeof inp.addEventListener === 'function') {
         inp.addEventListener('keydown', stopPlayerKeys);
         inp.addEventListener('keyup', stopPlayerKeys);
@@ -1055,24 +1124,20 @@ window.ImmerseTL = window.ImmerseTL || {};
     saveBtn.textContent = getLocaleText('btnSaveShort', 'Save');
     saveBtn.onclick = (e) => {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-      const source = (srcInput.value || '').trim();
-      const target = (tgtInput.value || '').trim();
-      if (!source || !target) return;
-
-      const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
-      const existing = (ITL.settings && Array.isArray(ITL.settings.customGlossary)) ? ITL.settings.customGlossary : [];
-      const nextGlossary = (commonApi && typeof commonApi.mergeGlossaryEntries === 'function')
-        ? commonApi.mergeGlossaryEntries(existing, [{ source, target }])
-        : [...existing, { source, target }];
-
-      const patch = { glossaryEnabled: true, customGlossary: nextGlossary };
-      if (typeof ITL.applySettingsPatch === 'function') {
-        ITL.applySettingsPatch(patch);
-      }
-      if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id && chrome.storage && chrome.storage.local) {
-        try { chrome.storage.local.set(patch); } catch (err) {}
-      }
+      const res = saveQuickFixGlossaryEntry({
+        source: srcInput.value,
+        target: tgtInput.value,
+        pass: passSelect.value || 'pre'
+      });
+      if (!res.ok) return;
       if (typeof form.remove === 'function') form.remove();
+      const savedBadge = document.createElement('span');
+      savedBadge.className = 'yt-history-fix-saved';
+      savedBadge.textContent = getLocaleText('lblFixLoreSaved', 'Saved');
+      lineEl.appendChild(savedBadge);
+      setTimeout(() => {
+        if (typeof savedBadge.remove === 'function') savedBadge.remove();
+      }, 1500);
     };
 
     const cancelBtn = document.createElement('button');
@@ -1087,8 +1152,10 @@ window.ImmerseTL = window.ImmerseTL || {};
     form.appendChild(srcInput);
     form.appendChild(arrow);
     form.appendChild(tgtInput);
+    form.appendChild(passSelect);
     form.appendChild(saveBtn);
     form.appendChild(cancelBtn);
+    form.appendChild(hintEl);
     lineEl.appendChild(form);
     if (typeof tgtInput.focus === 'function') tgtInput.focus();
   }
@@ -1147,6 +1214,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     formatTimestamp: formatTimestamp,
     formatHistoryExport: formatHistoryExport,
     formatHistoryRowCopyText: formatHistoryRowCopyText,
+    saveQuickFixGlossaryEntry: saveQuickFixGlossaryEntry,
     get overlay() { return historyOverlay; },
     get content() { return historyContent; },
     get list() { return subtitleHistory; },

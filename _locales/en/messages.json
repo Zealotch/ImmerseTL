@@ -994,5 +994,8 @@
   },
   "hintVoiceSyncYt": {
     "message": "Sync YT Instant bursts to cue-level timing with 0ms short-line delay and smooth hold"
+  },
+  "lblTimingOffsetSession": {
+    "message": "Timing Offset (Session)"
   }
 }
