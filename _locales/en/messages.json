@@ -997,5 +997,20 @@
   },
   "lblTimingOffsetSession": {
     "message": "Timing Offset (Session)"
+  },
+  "lblFunFactsTitle": {
+    "message": "Local Stats"
+  },
+  "lblStatLines": {
+    "message": "Lines"
+  },
+  "lblStatStitched": {
+    "message": "Stitched"
+  },
+  "lblStatLore": {
+    "message": "Lore rescued"
+  },
+  "btnResetStats": {
+    "message": "Reset Stats"
   }
 }

@@ -241,6 +241,21 @@ window.ImmerseTL = window.ImmerseTL || {};
   const sessionAsrCache = (phoneticRescueMod && typeof phoneticRescueMod.createSessionAsrCache === 'function')
     ? phoneticRescueMod.createSessionAsrCache()
     : null;
+  const localStatsMod = (typeof window !== 'undefined' && window.ImmerseTL_LocalStats)
+    || (typeof globalThis !== 'undefined' && globalThis.ImmerseTL_LocalStats)
+    || null;
+  if (!ITL.localStats && localStatsMod && typeof localStatsMod.createLocalStatsTracker === 'function') {
+    ITL.localStats = localStatsMod.createLocalStatsTracker({
+      storageGet: (key) => new Promise((resolve) => {
+        if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) return resolve(null);
+        chrome.storage.local.get(key, (res) => resolve(res || null));
+      }),
+      storageSet: (obj) => {
+        if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) return;
+        chrome.storage.local.set(obj);
+      }
+    });
+  }
 
   function buildVodCacheMeta(segmentText, targetLang, sourceLang, needRomaji) {
     const cacheApi = (typeof globalThis !== 'undefined' && globalThis.ImmerseTL_TranslationCache)
@@ -1074,6 +1089,7 @@ window.ImmerseTL = window.ImmerseTL || {};
                   skipSessionRecord: true
                 }).then((rescued) => {
                   if (rescued && rescued.translation) {
+                    if (ITL.localStats) ITL.localStats.increment('loreRescued');
                     resolve({
                       translation: rescued.translation,
                       romaji: finalRomaji,
@@ -1094,6 +1110,7 @@ window.ImmerseTL = window.ImmerseTL || {};
               }
             }
 
+            if (ITL.localStats && finalTrans) ITL.localStats.increment('linesTranslated');
             resolve({
               translation: finalTrans,
               romaji: finalRomaji,

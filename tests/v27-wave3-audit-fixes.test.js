@@ -113,12 +113,12 @@ test('Wave 3 [S4-1]: history.js maintains O(1) DOM updates after >200 rows & pre
 
     const contentEl = byId.get('yt-history-content');
     assert.ok(contentEl);
-    // 1 "load more" banner + 200 visible rows
-    assert.equal(contentEl.children.length, 201);
+    // 1 "load more" banner + 60 visible rows
+    assert.equal(contentEl.children.length, 61);
     assert.equal(contentEl.children[0].className, 'yt-history-load-more');
 
-    // Attach an open Quick-Glossary form on row #100
-    const targetRow = contentEl.children[100];
+    // Attach an open Quick-Glossary form on row #30
+    const targetRow = contentEl.children[30];
     const openForm = makeNode('div');
     openForm.className = 'yt-history-glossary-form';
     targetRow.appendChild(openForm);

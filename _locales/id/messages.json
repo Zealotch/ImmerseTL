@@ -997,5 +997,20 @@
   },
   "lblTimingOffsetSession": {
     "message": "Offset Timing (Sesi)"
+  },
+  "lblFunFactsTitle": {
+    "message": "Statistik Lokal"
+  },
+  "lblStatLines": {
+    "message": "Baris"
+  },
+  "lblStatStitched": {
+    "message": "Disambung"
+  },
+  "lblStatLore": {
+    "message": "Lore terselamatkan"
+  },
+  "btnResetStats": {
+    "message": "Reset Statistik"
   }
 }

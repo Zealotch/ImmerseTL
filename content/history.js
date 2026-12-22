@@ -7,8 +7,8 @@ window.ImmerseTL = window.ImmerseTL || {};
 
 (function (ITL) {
   let subtitleHistory = [];
-  const MAX_HISTORY = 3000;
-  const DEFAULT_RENDER_WINDOW = 200;
+  const MAX_HISTORY = 5000;
+  const DEFAULT_RENDER_WINDOW = 60;
   let historyRenderWindow = DEFAULT_RENDER_WINDOW;
   let historyOverlay = null;
   let historyContent = null;
@@ -249,6 +249,11 @@ window.ImmerseTL = window.ImmerseTL || {};
       return fsEl;
     }
     if (isFree || isShortsPage()) return document.body;
+    const selectorsApi = (typeof window !== 'undefined') ? window.ImmerseTL_Selectors : null;
+    if (selectorsApi && typeof selectorsApi.queryFirst === 'function') {
+      const selPlayer = selectorsApi.queryFirst('player', document);
+      if (selPlayer && isVisibleContainer(selPlayer)) return selPlayer;
+    }
     const moviePlayer = document.querySelector('#movie_player');
     if (moviePlayer && isVisibleContainer(moviePlayer)) return moviePlayer;
     const anyPlayer = document.querySelector('.html5-video-player');

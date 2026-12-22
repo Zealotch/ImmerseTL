@@ -1064,10 +1064,23 @@
     </div>
   </div>
 
+  <div id="localFunFactsCard" style="margin: 8px 12px 10px; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); font-size: 11px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap;">
+      <span data-i18n="lblFunFactsTitle" style="font-weight: 600; color: #e2e8f0;">Local Stats</span>
+      <button type="button" id="resetFunFactsBtn" class="btn-secondary" data-i18n="btnResetStats" style="padding: 2px 7px; font-size: 10px;">Reset Stats</button>
+    </div>
+    <div style="display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; color: #cbd5e1;">
+      <span style="min-width: 0;"><span data-i18n="lblStatLines">Lines</span>: <strong id="statLinesTranslated">0</strong></span>
+      <span style="min-width: 0;"><span data-i18n="lblStatStitched">Stitched</span>: <strong id="statSentencesStitched">0</strong></span>
+      <span style="min-width: 0;"><span data-i18n="lblStatLore">Lore rescued</span>: <strong id="statLoreRescued">0</strong></span>
+    </div>
+  </div>
+
   <div id="popupToast" class="popup-toast" aria-live="polite"></div>
 
   <script src="common.js"></script>
   <script src="locales.js"></script>
+  <script src="src/storage/debounced-storage.js"></script>
   <script src="popup/popup-core.js"></script>
   <script src="popup/popup-preview.js"></script>
   <script src="popup/popup-glossary.js"></script>

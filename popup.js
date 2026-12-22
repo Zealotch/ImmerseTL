@@ -2350,6 +2350,51 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   })();
 
+  (function initLocalFunFacts() {
+    const linesEl = document.getElementById('statLinesTranslated');
+    const stitchedEl = document.getElementById('statSentencesStitched');
+    const loreEl = document.getElementById('statLoreRescued');
+    const resetBtn = document.getElementById('resetFunFactsBtn');
+    if (!linesEl && !stitchedEl && !loreEl) return;
+
+    const renderStats = (stats) => {
+      const s = (stats && typeof stats === 'object') ? stats : {};
+      if (linesEl) linesEl.textContent = String(Number(s.linesTranslated) || 0);
+      if (stitchedEl) stitchedEl.textContent = String(Number(s.sentencesStitched) || 0);
+      if (loreEl) loreEl.textContent = String(Number(s.loreRescued) || 0);
+    };
+
+    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+      chrome.storage.local.get('itlLocalFunFacts', (res) => {
+        renderStats(res && res.itlLocalFunFacts);
+      });
+    }
+
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        const empty = { linesTranslated: 0, sentencesStitched: 0, loreRescued: 0 };
+        if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+          chrome.storage.local.set({ itlLocalFunFacts: empty });
+        }
+        renderStats(empty);
+      });
+    }
+  })();
+
+  const debouncedStorageWriter = (typeof window !== 'undefined' && window.ImmerseTL_DebouncedStorage && typeof window.ImmerseTL_DebouncedStorage.createDebouncedStorageWriter === 'function')
+    ? window.ImmerseTL_DebouncedStorage.createDebouncedStorageWriter({
+        storageSet: (patch) => {
+          if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+            chrome.storage.local.set(patch);
+          }
+        },
+        delayMs: 600
+      })
+    : null;
+  if (debouncedStorageWriter && typeof window !== 'undefined') {
+    window.ImmerseTL_PopupStorageWriter = debouncedStorageWriter;
+  }
+
   // Release boot animation guard after initial paint settles
   if (typeof document !== 'undefined' && document.body && document.body.classList) {
     if (typeof requestAnimationFrame === 'function') {
