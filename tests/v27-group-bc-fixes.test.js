@@ -24,7 +24,7 @@ test('v2.7 Group B & C Bug Fixes', async (t) => {
     const enMsg = JSON.parse(fs.readFileSync(path.join(ROOT, '_locales', 'en', 'messages.json'), 'utf8'));
     const idMsg = JSON.parse(fs.readFileSync(path.join(ROOT, '_locales', 'id', 'messages.json'), 'utf8'));
     assert.strictEqual(enMsg.btnColorSolid.message, 'Solid');
-    assert.strictEqual(idMsg.btnColorGradient.message, '✨ Gradien');
+    assert.strictEqual(idMsg.btnColorGradient.message, 'Gradien');
     assert.ok(!enMsg.rlStatusExtDegraded.message.includes('1'));
 
     const html = fs.readFileSync(path.join(ROOT, 'popup.html'), 'utf8');

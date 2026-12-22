@@ -128,3 +128,24 @@ test('UI Overhaul (Crisp Dark Utility): removes PRO badge, relocates #subtitleDe
     }
   }
 });
+
+test('Micro-polish UX: 2-row timing stepper, shortcut list, clean glossaryEmpty and emoji-free Gradient', () => {
+  const popupHtml = fs.readFileSync(path.join(ROOT, 'popup.html'), 'utf8');
+  assert.equal(popupHtml.includes('class="timing-offset-header"'), true);
+  assert.equal(popupHtml.includes('class="timing-stepper"'), true);
+  assert.equal(popupHtml.includes('id="timingOffsetResetBtn"'), true);
+  assert.equal(popupHtml.includes('id="timingOffsetMinusBtn"'), true);
+  assert.equal(popupHtml.includes('id="timingOffsetValue"'), true);
+  assert.equal(popupHtml.includes('id="timingOffsetPlusBtn"'), true);
+
+  assert.equal(popupHtml.includes('data-i18n="lblShortcutTimingStep"'), true);
+  assert.equal(popupHtml.includes('data-i18n="lblShortcutTimingReset"'), true);
+  assert.equal(popupHtml.includes('Alt + ['), true);
+  assert.equal(popupHtml.includes('Alt + ]'), true);
+  assert.equal(popupHtml.includes('Alt + \\'), true);
+
+  for (const lang of ['en', 'id', 'ja', 'ko', 'zh-CN']) {
+    assert.equal(locales.UI_DICT[lang].glossaryEmpty.includes('📖'), false, `${lang}.glossaryEmpty must not contain book emoji`);
+    assert.equal(locales.UI_DICT[lang].btnColorGradient.includes('✨'), false, `${lang}.btnColorGradient must not contain sparkles emoji`);
+  }
+});

@@ -339,6 +339,18 @@ body.is-paused .tab-panel.active {
   box-shadow: none;
 }
 
+.shortcut-key-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.shortcut-sep {
+  font-size: 10px;
+  color: #71717A;
+}
+
 .setting-group {
   position: relative;
   z-index: 1;
@@ -410,12 +422,13 @@ body.is-paused .tab-panel.active {
   color: #F4F4F5;
 }
 
-/* Compact 1-Row Session Timing Stepper */
-.timing-offset-row {
+/* 2-Row Unified Session Timing Stepper */
+.timing-offset-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
+  margin-bottom: 6px;
 }
 
 .timing-label-wrap {
@@ -444,55 +457,78 @@ body.is-paused .tab-panel.active {
   flex-shrink: 0;
 }
 
+.timing-reset-btn {
+  width: auto;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 5px;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #A1A1AA;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.timing-reset-btn:hover {
+  background: #1F1F23;
+  color: #F4F4F5;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.timing-reset-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+  pointer-events: none;
+}
+
 .timing-stepper {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  width: 100%;
+  background: #1F1F23;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  overflow: hidden;
 }
 
 .timing-step-btn {
-  width: auto;
-  height: 24px;
-  padding: 0 7px;
-  border-radius: 5px;
-  background: #1F1F23;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
   color: #F4F4F5;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;
+  cursor: pointer;
 }
 
 .timing-step-btn:hover {
   background: #2A2A30;
-  border-color: rgba(255, 255, 255, 0.14);
-  color: #F4F4F5;
-}
-
-.timing-reset-btn {
-  padding: 0 6px;
-  color: #A1A1AA;
-}
-
-.timing-reset-btn .ui-ico {
-  width: 12px;
-  height: 12px;
-  color: currentColor;
-}
-
-.timing-reset-btn:hover {
   color: #F4F4F5;
 }
 
 .timing-step-val {
-  min-width: 38px;
-  text-align: center;
-  font-size: 11px;
+  min-width: 72px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-left: 1px solid rgba(255, 255, 255, 0.06);
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 11.5px;
   font-weight: 600;
   color: #F4F4F5;
   font-variant-numeric: tabular-nums;
+}
+
+.timing-step-val.is-active {
+  color: var(--accent);
 }
 
 .asr-mismatch-banner {
@@ -1775,7 +1811,9 @@ button:active {
 .gd-add-btn {
   grid-column: 1 / -1;
   width: 100%;
-  padding: 6px 10px;
+  height: 32px;
+  padding: 0 10px;
+  line-height: 1;
   font-size: 11.5px;
   font-weight: 600;
   background: var(--accent);

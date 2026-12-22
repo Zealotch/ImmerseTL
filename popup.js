@@ -2316,19 +2316,34 @@ document.addEventListener('DOMContentLoaded', () => {
     const resetBtn = document.getElementById('timingOffsetResetBtn');
     if (!valEl && !minusBtn && !plusBtn && !resetBtn) return;
 
+    const applyTimingState = (formatted, offsetMs) => {
+      const text = formatted || '0.00s';
+      const isNonZero = typeof offsetMs === 'number'
+        ? offsetMs !== 0
+        : (text !== '0.00s' && text !== '+0.00s' && text !== '-0.00s');
+      if (valEl) {
+        valEl.textContent = text;
+        valEl.classList.toggle('is-active', isNonZero);
+      }
+      if (resetBtn) {
+        resetBtn.disabled = !isNonZero;
+      }
+    };
+
     const sendToActiveTab = (payload) => {
       if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.query !== 'function') return;
       chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
         if (!tabs || !tabs[0] || tabs[0].id === undefined) return;
         chrome.tabs.sendMessage(tabs[0].id, payload, (resp) => {
           if (chrome.runtime && chrome.runtime.lastError) return;
-          if (resp && typeof resp.formatted === 'string' && valEl) {
-            valEl.textContent = resp.formatted;
+          if (resp && typeof resp.formatted === 'string') {
+            applyTimingState(resp.formatted, resp.offsetMs);
           }
         });
       });
     };
 
+    applyTimingState('0.00s', 0);
     sendToActiveTab({ action: 'getSessionTiming' });
     if (minusBtn) minusBtn.addEventListener('click', () => sendToActiveTab({ action: 'adjustSessionTiming', deltaMs: -250 }));
     if (plusBtn) plusBtn.addEventListener('click', () => sendToActiveTab({ action: 'adjustSessionTiming', deltaMs: 250 }));

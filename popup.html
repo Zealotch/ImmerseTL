@@ -236,19 +236,17 @@
       </div>
 
       <div class="card-divider" id="sessionTimingCard">
-        <div class="timing-offset-row">
+        <div class="timing-offset-header">
           <div class="timing-label-wrap">
             <span class="timing-label-text" data-i18n="lblTimingOffsetSession">Timing Offset</span>
             <span class="timing-session-tag">Session</span>
           </div>
-          <div class="timing-stepper">
-            <button type="button" id="timingOffsetMinusBtn" class="timing-step-btn">-0.25s</button>
-            <span id="timingOffsetValue" class="timing-step-val">0.00s</span>
-            <button type="button" id="timingOffsetPlusBtn" class="timing-step-btn">+0.25s</button>
-            <button type="button" id="timingOffsetResetBtn" class="timing-step-btn timing-reset-btn" title="Reset" aria-label="Reset">
-              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
-            </button>
-          </div>
+          <button type="button" id="timingOffsetResetBtn" class="timing-reset-btn" title="Reset" aria-label="Reset" disabled>Reset</button>
+        </div>
+        <div class="timing-stepper">
+          <button type="button" id="timingOffsetMinusBtn" class="timing-step-btn">−0.25s</button>
+          <span id="timingOffsetValue" class="timing-step-val">0.00s</span>
+          <button type="button" id="timingOffsetPlusBtn" class="timing-step-btn">+0.25s</button>
         </div>
       </div>
       <div id="asrMismatchBanner" class="asr-mismatch-banner" style="display: none;"></div>
@@ -315,19 +313,19 @@
       <div class="preset-controls">
         <div class="select-wrapper">
           <select id="presetDropdown">
-            <optgroup label="⚡ Default Presets" data-i18n-label="grpDefaultPresets" id="defaultPresetsGroup">
-              <option value="cinema">🎬 Cinema</option>
-              <option value="comicHeist">🎭 Comic Heist</option>
-              <option value="wuwa">🌊 Wuthering Waves</option>
-              <option value="focusLearning">🎓 Focus Learn</option>
-              <option value="neonCity">🌆 Neon City</option>
-              <option value="minimal">🪟 Minimal Glass</option>
-              <option value="accessibility">👁️ Accessibility</option>
+            <optgroup label="Default Presets" data-i18n-label="grpDefaultPresets" id="defaultPresetsGroup">
+              <option value="cinema">Cinema</option>
+              <option value="comicHeist">Comic Heist</option>
+              <option value="wuwa">Wuthering Waves</option>
+              <option value="focusLearning">Focus Learn</option>
+              <option value="neonCity">Neon City</option>
+              <option value="minimal">Minimal Glass</option>
+              <option value="accessibility">Accessibility</option>
             </optgroup>
-            <optgroup label="⭐ My Presets" data-i18n-label="grpMyPresets" id="myPresetsGroup">
+            <optgroup label="My Presets" data-i18n-label="grpMyPresets" id="myPresetsGroup">
               <!-- Custom presets injected here -->
             </optgroup>
-            <option value="custom" data-i18n="presetCustomOpt" hidden disabled>⚙️ Custom</option>
+            <option value="custom" data-i18n="presetCustomOpt" hidden disabled>Custom</option>
           </select>
         </div>
         <button id="savePresetBtn" class="btn-preset-action" data-i18n-title="tipSavePreset" title="Save current style as a new preset"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
@@ -351,24 +349,24 @@
       </div>
       <div class="select-wrapper">
         <select id="animationLevel">
-          <option value="full" data-i18n="animFull">⚡ Full (Theme Signature)</option>
-          <option value="slide-up" data-i18n="animSlideUp">🚀 Cinematic Slide (Visual Novel)</option>
-          <option value="expand" data-i18n="animExpand">🌀 Sci-Fi Expand (Cyberpunk)</option>
-          <option value="slice" data-i18n="animSlice">🎭 Dynamic Slice (Action)</option>
-          <option value="bounce" data-i18n="animBounce">🎈 Playful Bounce (Anime)</option>
-          <option value="burn" data-i18n="animBurn">🔥 Burn-In (Cinematic)</option>
-          <option value="ripple" data-i18n="animRipple">💧 Ripple (Liquid Drop)</option>
-          <option value="flip" data-i18n="animFlip">🌀 3D Flip (Dynamic)</option>
-          <option value="blur-focus" data-i18n="animBlurFocus">🎬 Cinema Blur-Focus</option>
-          <option value="word-pop" data-i18n="animWordPop">💬 Word-by-Word Pop</option>
-          <option value="elastic-wave" data-i18n="animElasticWave">🌊 Elastic Pop</option>
-          <option value="drop-in" data-i18n="animDropIn">⬇️ Soft Drop-In</option>
-          <option value="zoom-fade" data-i18n="animZoomFade">🔍 Cinema Zoom-In</option>
-          <option value="type-snap" data-i18n="animTypeSnap">⚡ Kinetic Snap</option>
-          <option value="typewriter" data-i18n="animTypewriter">⌨️ RPG Typewriter</option>
-          <option value="glow-reveal" data-i18n="animGlowReveal">✨ Soft Glow Reveal</option>
-          <option value="subtle" data-i18n="animSubtle">🍃 Subtle (Soft Fade)</option>
-          <option value="off" data-i18n="animOff">⛔ Off (Instant)</option>
+          <option value="full" data-i18n="animFull">Full (Theme Signature)</option>
+          <option value="slide-up" data-i18n="animSlideUp">Cinematic Slide (Visual Novel)</option>
+          <option value="expand" data-i18n="animExpand">Sci-Fi Expand (Cyberpunk)</option>
+          <option value="slice" data-i18n="animSlice">Dynamic Slice (Action)</option>
+          <option value="bounce" data-i18n="animBounce">Playful Bounce (Anime)</option>
+          <option value="burn" data-i18n="animBurn">Burn-In (Cinematic)</option>
+          <option value="ripple" data-i18n="animRipple">Ripple (Liquid Drop)</option>
+          <option value="flip" data-i18n="animFlip">3D Flip (Dynamic)</option>
+          <option value="blur-focus" data-i18n="animBlurFocus">Cinema Blur-Focus</option>
+          <option value="word-pop" data-i18n="animWordPop">Word-by-Word Pop</option>
+          <option value="elastic-wave" data-i18n="animElasticWave">Elastic Pop</option>
+          <option value="drop-in" data-i18n="animDropIn">Soft Drop-In</option>
+          <option value="zoom-fade" data-i18n="animZoomFade">Cinema Zoom-In</option>
+          <option value="type-snap" data-i18n="animTypeSnap">Kinetic Snap</option>
+          <option value="typewriter" data-i18n="animTypewriter">RPG Typewriter</option>
+          <option value="glow-reveal" data-i18n="animGlowReveal">Soft Glow Reveal</option>
+          <option value="subtle" data-i18n="animSubtle">Subtle (Soft Fade)</option>
+          <option value="off" data-i18n="animOff">Off (Instant)</option>
         </select>
       </div>
       <div id="animPreviewStage" class="anim-preview-stage">
@@ -388,24 +386,24 @@
         <div class="select-wrapper">
           <select id="subtitleTheme">
             <option value="default" data-i18n="themeDefault">Standard (Frosted Dark Box)</option>
-            <option value="comicHeist" data-i18n="themeComicHeist">🎭 Comic Heist (Persona 5)</option>
-            <option value="wuwa" data-i18n="themeWuwa">⚔️ Wuthering Waves (Clean &amp; Sharp)</option>
-            <option value="metaphor" data-i18n="themeMetaphor">👑 Metaphor: ReFantazio (Asymmetric)</option>
-            <option value="medieval" data-i18n="themeMedieval">📜 Fantasy Scroll (Medieval)</option>
-            <option value="cinema" data-i18n="themeCinema">🎬 Cinema</option>
-            <option value="neon" data-i18n="themeNeon">🔥 Neon Glow</option>
-            <option value="retro" data-i18n="themeRetro">📺 Retro VHS</option>
-            <option value="gaming" data-i18n="themeGaming">🎮 Gaming HUD</option>
-            <option value="sakura" data-i18n="themeSakura">🌸 Sakura</option>
-            <option value="nature" data-i18n="themeNature">🍃 Nature</option>
-            <option value="invisible" data-i18n="themeInvisible">👻 Invisible</option>
-            <option value="vnClassic" data-i18n="themeVnClassic">📖 Visual Novel Classic</option>
-            <option value="scifiTerminal" data-i18n="themeScifiTerminal">🛰️ Sci-Fi Terminal</option>
-            <option value="mangaBubble" data-i18n="themeMangaBubble">💬 Manga Speech Bubble</option>
-            <option value="jrpgPixel" data-i18n="themeJrpgPixel">👾 JRPG 16-Bit</option>
-            <option value="vtuberPop" data-i18n="themeVtuberPop">✨ Holo-Pop (VTuber)</option>
-            <option value="editorial" data-i18n="themeEditorial">🎞️ Editorial (A24 Minimal)</option>
-            <option value="lofiChalk" data-i18n="themeLofiChalk">🎓 Lo-Fi Chalkboard</option>
+            <option value="comicHeist" data-i18n="themeComicHeist">Comic Heist (Persona 5)</option>
+            <option value="wuwa" data-i18n="themeWuwa">Wuthering Waves (Clean &amp; Sharp)</option>
+            <option value="metaphor" data-i18n="themeMetaphor">Metaphor: ReFantazio (Asymmetric)</option>
+            <option value="medieval" data-i18n="themeMedieval">Fantasy Scroll (Medieval)</option>
+            <option value="cinema" data-i18n="themeCinema">Cinema</option>
+            <option value="neon" data-i18n="themeNeon">Neon Glow</option>
+            <option value="retro" data-i18n="themeRetro">Retro VHS</option>
+            <option value="gaming" data-i18n="themeGaming">Gaming HUD</option>
+            <option value="sakura" data-i18n="themeSakura">Sakura</option>
+            <option value="nature" data-i18n="themeNature">Nature</option>
+            <option value="invisible" data-i18n="themeInvisible">Invisible</option>
+            <option value="vnClassic" data-i18n="themeVnClassic">Visual Novel Classic</option>
+            <option value="scifiTerminal" data-i18n="themeScifiTerminal">Sci-Fi Terminal</option>
+            <option value="mangaBubble" data-i18n="themeMangaBubble">Manga Speech Bubble</option>
+            <option value="jrpgPixel" data-i18n="themeJrpgPixel">JRPG 16-Bit</option>
+            <option value="vtuberPop" data-i18n="themeVtuberPop">Holo-Pop (VTuber)</option>
+            <option value="editorial" data-i18n="themeEditorial">Editorial (A24 Minimal)</option>
+            <option value="lofiChalk" data-i18n="themeLofiChalk">Lo-Fi Chalkboard</option>
           </select>
         </div>
       </div>
@@ -415,21 +413,21 @@
           <label for="fontColor" data-i18n="lblFontColor">Subtitle Text Color</label>
           <div class="seg-btn-group color-mode-switch" id="colorModeSwitch" role="group" aria-label="Color mode">
             <button type="button" class="seg-btn seg-text-btn active" data-color-mode="solid" data-i18n="btnColorSolid">Solid</button>
-            <button type="button" class="seg-btn seg-text-btn" data-color-mode="gradient" data-i18n="btnColorGradient">✨ Gradient</button>
+            <button type="button" class="seg-btn seg-text-btn" data-color-mode="gradient" data-i18n="btnColorGradient">Gradient</button>
           </div>
         </div>
         <div class="color-select-row" id="solidColorRow">
           <div class="select-wrapper">
             <select id="fontColor">
-              <option value="#ffffff" data-i18n="colorWhite">🤍 Standard White</option>
-              <option value="#ffd700" data-i18n="colorYellow">💛 Anime Yellow</option>
-              <option value="#00ffff" data-i18n="colorCyan">💙 Light Cyan</option>
-              <option value="#00ff00" data-i18n="colorGreen">💚 Bright Green</option>
-              <option value="#ffb6c1" data-i18n="colorPink">🌸 Pastel Pink</option>
-              <option value="#ff8c00" data-i18n="colorOrange">🍊 Bright Orange</option>
-              <option value="#dda0dd" data-i18n="colorPurple">🍇 Light Plum</option>
-              <option value="#cccccc" data-i18n="colorGray">🌫️ Soft Gray</option>
-              <option value="custom" data-i18n="colorCustom">🎨 Custom Color...</option>
+              <option value="#ffffff" data-i18n="colorWhite">Standard White</option>
+              <option value="#ffd700" data-i18n="colorYellow">Anime Yellow</option>
+              <option value="#00ffff" data-i18n="colorCyan">Light Cyan</option>
+              <option value="#00ff00" data-i18n="colorGreen">Bright Green</option>
+              <option value="#ffb6c1" data-i18n="colorPink">Pastel Pink</option>
+              <option value="#ff8c00" data-i18n="colorOrange">Bright Orange</option>
+              <option value="#dda0dd" data-i18n="colorPurple">Light Plum</option>
+              <option value="#cccccc" data-i18n="colorGray">Soft Gray</option>
+              <option value="custom" data-i18n="colorCustom">Custom Color...</option>
             </select>
           </div>
           <div class="color-picker-wrap" data-i18n-title="tipColorPicker" title="Click to pick a custom color">
@@ -441,16 +439,16 @@
           <div class="select-wrapper">
             <select id="textGradient">
               <option value="none" data-i18n="gradNone" hidden>None (Solid Color)</option>
-              <option value="gold" data-i18n="gradGold">🏆 Gold RPG</option>
-              <option value="cyber" data-i18n="gradCyber">⚡ Cyber Cyan-Pink</option>
-              <option value="sakura" data-i18n="gradSakura">🌸 Sakura Sunset</option>
-              <option value="crimson" data-i18n="gradCrimson">❤️‍🔥 Red Crimson</option>
-              <option value="ice" data-i18n="gradIce">❄️ Ice Blue</option>
-              <option value="emerald" data-i18n="gradEmerald">🌿 Emerald Matrix</option>
-              <option value="sunset" data-i18n="gradSunset">🌅 Sunset Amber</option>
-              <option value="amethyst" data-i18n="gradAmethyst">🔮 Royal Violet</option>
-              <option value="aurora" data-i18n="gradAurora">🌌 Aurora Mint</option>
-              <option value="chrome" data-i18n="gradChrome">🪩 Chrome Silver</option>
+              <option value="gold" data-i18n="gradGold">Gold RPG</option>
+              <option value="cyber" data-i18n="gradCyber">Cyber Cyan-Pink</option>
+              <option value="sakura" data-i18n="gradSakura">Sakura Sunset</option>
+              <option value="crimson" data-i18n="gradCrimson">Red Crimson</option>
+              <option value="ice" data-i18n="gradIce">Ice Blue</option>
+              <option value="emerald" data-i18n="gradEmerald">Emerald Matrix</option>
+              <option value="sunset" data-i18n="gradSunset">Sunset Amber</option>
+              <option value="amethyst" data-i18n="gradAmethyst">Royal Violet</option>
+              <option value="aurora" data-i18n="gradAurora">Aurora Mint</option>
+              <option value="chrome" data-i18n="gradChrome">Chrome Silver</option>
             </select>
           </div>
         </div>
@@ -558,18 +556,18 @@
         <label for="fontFamily" data-i18n="lblFontFamily">Font Family</label>
         <div class="select-wrapper" style="flex: 0 0 165px;">
           <select id="fontFamily">
-            <option value="default" data-i18n="fontDefault">📺 Default (YouTube Sans)</option>
-            <option value="modern" data-i18n="fontModern">🔤 Modern Sans (Inter)</option>
-            <option value="anime" data-i18n="fontAnime">🌸 Anime Rounded</option>
-            <option value="serif" data-i18n="fontSerif">📜 Classic Serif</option>
-            <option value="mono" data-i18n="fontMono">💻 Retro Monospace</option>
-            <option value="cjk" data-i18n="fontCjk">🈷️ CJK Clean (JP/KR/ZH)</option>
-            <option value="pixel" data-i18n="fontPixel">👾 Pixel RPG (Press Start 2P)</option>
-            <option value="scifi" data-i18n="fontScifi">🚀 Sci-Fi HUD (Orbitron)</option>
-            <option value="fantasy" data-i18n="fontFantasy">⚔️ Fantasy RPG (Cinzel)</option>
-            <option value="comic" data-i18n="fontComic">💥 Manga / Comic (Bangers)</option>
-            <option value="vtuber" data-i18n="fontVtuber">✨ Pop Rounded (Fredoka)</option>
-            <option value="custom" data-i18n="fontCustom">✏️ Custom Local Font...</option>
+            <option value="default" data-i18n="fontDefault">Default (YouTube Sans)</option>
+            <option value="modern" data-i18n="fontModern">Modern Sans (Inter)</option>
+            <option value="anime" data-i18n="fontAnime">Anime Rounded</option>
+            <option value="serif" data-i18n="fontSerif">Classic Serif</option>
+            <option value="mono" data-i18n="fontMono">Retro Monospace</option>
+            <option value="cjk" data-i18n="fontCjk">CJK Clean (JP/KR/ZH)</option>
+            <option value="pixel" data-i18n="fontPixel">Pixel RPG (Press Start 2P)</option>
+            <option value="scifi" data-i18n="fontScifi">Sci-Fi HUD (Orbitron)</option>
+            <option value="fantasy" data-i18n="fontFantasy">Fantasy RPG (Cinzel)</option>
+            <option value="comic" data-i18n="fontComic">Manga / Comic (Bangers)</option>
+            <option value="vtuber" data-i18n="fontVtuber">Pop Rounded (Fredoka)</option>
+            <option value="custom" data-i18n="fontCustom">Custom Local Font...</option>
           </select>
         </div>
       </div>
@@ -994,6 +992,14 @@
         <div class="shortcut-row">
           <span class="shortcut-label" data-i18n="lblShortcutToggleSub">Custom ↔ Original YouTube CC</span>
           <kbd class="shortcut-key">Alt + C</kbd>
+        </div>
+        <div class="shortcut-row">
+          <span class="shortcut-label" data-i18n="lblShortcutTimingStep">Timing Offset (±0.25s)</span>
+          <span class="shortcut-key-group"><kbd class="shortcut-key">Alt + [</kbd><span class="shortcut-sep">/</span><kbd class="shortcut-key">Alt + ]</kbd></span>
+        </div>
+        <div class="shortcut-row">
+          <span class="shortcut-label" data-i18n="lblShortcutTimingReset">Reset Timing Offset</span>
+          <kbd class="shortcut-key">Alt + \</kbd>
         </div>
       </div>
     </div>

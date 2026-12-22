@@ -54,13 +54,13 @@
     "message": "Quick Presets (1-Click)"
   },
   "grpDefaultPresets": {
-    "message": "⚡ Default Presets"
+    "message": "Default Presets"
   },
   "grpMyPresets": {
-    "message": "⭐ My Presets"
+    "message": "My Presets"
   },
   "presetCustomOpt": {
-    "message": "⚙️ Custom"
+    "message": "Custom"
   },
   "tipSavePreset": {
     "message": "Save current style as a new preset"
@@ -78,67 +78,67 @@
     "message": "Standard (Frosted Dark Box)"
   },
   "themeComicHeist": {
-    "message": "🎭 Comic Heist (Persona 5)"
+    "message": "Comic Heist (Persona 5)"
   },
   "themeWuwa": {
-    "message": "⚔️ Wuthering Waves (Clean & Sharp)"
+    "message": "Wuthering Waves (Clean & Sharp)"
   },
   "themeMetaphor": {
-    "message": "👑 Metaphor: ReFantazio (Asymmetric)"
+    "message": "Metaphor: ReFantazio (Asymmetric)"
   },
   "themeMedieval": {
-    "message": "📜 Fantasy Scroll (Medieval)"
+    "message": "Fantasy Scroll (Medieval)"
   },
   "themeCinema": {
-    "message": "🎬 Cinema"
+    "message": "Cinema"
   },
   "themeNeon": {
-    "message": "🔥 Neon Glow"
+    "message": "Neon Glow"
   },
   "themeRetro": {
-    "message": "📺 Retro VHS"
+    "message": "Retro VHS"
   },
   "themeGaming": {
-    "message": "🎮 Gaming HUD"
+    "message": "Gaming HUD"
   },
   "themeSakura": {
-    "message": "🌸 Sakura"
+    "message": "Sakura"
   },
   "themeNature": {
-    "message": "🍃 Nature"
+    "message": "Nature"
   },
   "themeInvisible": {
-    "message": "👻 Invisible"
+    "message": "Invisible"
   },
   "lblFontColor": {
     "message": "Subtitle Text Color"
   },
   "colorWhite": {
-    "message": "🤍 Standard White"
+    "message": "Standard White"
   },
   "colorYellow": {
-    "message": "💛 Anime Yellow"
+    "message": "Anime Yellow"
   },
   "colorCyan": {
-    "message": "💙 Light Cyan"
+    "message": "Light Cyan"
   },
   "colorGreen": {
-    "message": "💚 Bright Green"
+    "message": "Bright Green"
   },
   "colorPink": {
-    "message": "🌸 Pastel Pink"
+    "message": "Pastel Pink"
   },
   "colorOrange": {
-    "message": "🍊 Bright Orange"
+    "message": "Bright Orange"
   },
   "colorPurple": {
-    "message": "🍇 Light Plum"
+    "message": "Light Plum"
   },
   "colorGray": {
-    "message": "🌫️ Soft Gray"
+    "message": "Soft Gray"
   },
   "colorCustom": {
-    "message": "🎨 Custom Color..."
+    "message": "Custom Color..."
   },
   "tipColorPicker": {
     "message": "Click to pick a custom color"
@@ -147,34 +147,34 @@
     "message": "Subtitle Animation"
   },
   "animFull": {
-    "message": "⚡ Full (Theme Signature)"
+    "message": "Full (Theme Signature)"
   },
   "animSlideUp": {
-    "message": "🚀 Cinematic Slide (Visual Novel)"
+    "message": "Cinematic Slide (Visual Novel)"
   },
   "animExpand": {
-    "message": "🌀 Sci-Fi Expand (Cyberpunk)"
+    "message": "Sci-Fi Expand (Cyberpunk)"
   },
   "animSlice": {
-    "message": "🎭 Dynamic Slice (Action)"
+    "message": "Dynamic Slice (Action)"
   },
   "animBounce": {
-    "message": "🎈 Playful Bounce (Anime)"
+    "message": "Playful Bounce (Anime)"
   },
   "animBurn": {
-    "message": "🔥 Burn-In (Cinematic)"
+    "message": "Burn-In (Cinematic)"
   },
   "animRipple": {
-    "message": "💧 Ripple (Liquid Drop)"
+    "message": "Ripple (Liquid Drop)"
   },
   "animFlip": {
-    "message": "🌀 3D Flip (Dynamic)"
+    "message": "3D Flip (Dynamic)"
   },
   "animSubtle": {
-    "message": "🍃 Subtle (Soft Fade)"
+    "message": "Subtle (Soft Fade)"
   },
   "animOff": {
-    "message": "⛔ Off (Instant)"
+    "message": "Off (Instant)"
   },
   "secModePos": {
     "message": "Mode & Positioning"
@@ -465,7 +465,7 @@
     "message": "Search glossary..."
   },
   "glossaryEmpty": {
-    "message": "No glossary entries yet. Add one above or click +📖 in Subtitle History!"
+    "message": "No custom terms yet. Add one above or click Fix in Subtitle History."
   },
   "tipHistoryGlossary": {
     "message": "Add word to Custom Glossary"
@@ -594,19 +594,19 @@
     "message": "None (Solid Color)"
   },
   "gradGold": {
-    "message": "🏆 Gold RPG"
+    "message": "Gold RPG"
   },
   "gradCyber": {
-    "message": "⚡ Cyber Cyan-Pink"
+    "message": "Cyber Cyan-Pink"
   },
   "gradSakura": {
-    "message": "🌸 Sakura Sunset"
+    "message": "Sakura Sunset"
   },
   "gradCrimson": {
-    "message": "❤️‍🔥 Red Crimson"
+    "message": "Red Crimson"
   },
   "gradIce": {
-    "message": "❄️ Ice Blue"
+    "message": "Ice Blue"
   },
   "lblSpeakerColor": {
     "message": "Dynamic Speaker Color"
@@ -615,13 +615,13 @@
     "message": "Assign consistent high-contrast colors per character/speaker name"
   },
   "themeVnClassic": {
-    "message": "📖 Visual Novel Classic"
+    "message": "Visual Novel Classic"
   },
   "themeScifiTerminal": {
-    "message": "🛰️ Sci-Fi Terminal"
+    "message": "Sci-Fi Terminal"
   },
   "themeMangaBubble": {
-    "message": "💬 Manga Speech Bubble"
+    "message": "Manga Speech Bubble"
   },
   "localBadge": {
     "message": "[Local]"
@@ -663,16 +663,16 @@
     "message": "Monochrome Silver"
   },
   "themeJrpgPixel": {
-    "message": "👾 JRPG 16-Bit"
+    "message": "JRPG 16-Bit"
   },
   "themeVtuberPop": {
-    "message": "✨ Holo-Pop (VTuber)"
+    "message": "Holo-Pop (VTuber)"
   },
   "themeEditorial": {
-    "message": "🎞️ Editorial (A24 Minimal)"
+    "message": "Editorial (A24 Minimal)"
   },
   "themeLofiChalk": {
-    "message": "🎓 Lo-Fi Chalkboard"
+    "message": "Lo-Fi Chalkboard"
   },
   "tipReplayAnim": {
     "message": "Replay subtitle animation"
@@ -681,13 +681,13 @@
     "message": "Play"
   },
   "animBlurFocus": {
-    "message": "🎬 Cinema Blur-Focus"
+    "message": "Cinema Blur-Focus"
   },
   "animWordPop": {
-    "message": "💬 Word-by-Word Pop"
+    "message": "Word-by-Word Pop"
   },
   "animElasticWave": {
-    "message": "🌊 Elastic Pop"
+    "message": "Elastic Pop"
   },
   "lblLayoutShape": {
     "message": "Layout & Shape"
@@ -771,16 +771,16 @@
     "message": "HUD Grid"
   },
   "animDropIn": {
-    "message": "⬇️ Soft Drop-In"
+    "message": "Soft Drop-In"
   },
   "animZoomFade": {
-    "message": "🔍 Cinema Zoom-In"
+    "message": "Cinema Zoom-In"
   },
   "animTypeSnap": {
-    "message": "⚡ Kinetic Snap"
+    "message": "Kinetic Snap"
   },
   "animGlowReveal": {
-    "message": "✨ Soft Glow Reveal"
+    "message": "Soft Glow Reveal"
   },
   "lblMinHoldTime": {
     "message": "Min Display Hold Time"
@@ -798,37 +798,37 @@
     "message": "2.5s"
   },
   "gradEmerald": {
-    "message": "🌿 Emerald Matrix"
+    "message": "Emerald Matrix"
   },
   "gradSunset": {
-    "message": "🌅 Sunset Amber"
+    "message": "Sunset Amber"
   },
   "gradAmethyst": {
-    "message": "🔮 Royal Violet"
+    "message": "Royal Violet"
   },
   "gradAurora": {
-    "message": "🌌 Aurora Mint"
+    "message": "Aurora Mint"
   },
   "gradChrome": {
-    "message": "🪩 Chrome Silver"
+    "message": "Chrome Silver"
   },
   "animTypewriter": {
-    "message": "⌨️ RPG Typewriter"
+    "message": "RPG Typewriter"
   },
   "fontPixel": {
-    "message": "👾 Pixel RPG (Press Start 2P)"
+    "message": "Pixel RPG (Press Start 2P)"
   },
   "fontScifi": {
-    "message": "🚀 Sci-Fi HUD (Orbitron)"
+    "message": "Sci-Fi HUD (Orbitron)"
   },
   "fontFantasy": {
-    "message": "⚔️ Fantasy RPG (Cinzel)"
+    "message": "Fantasy RPG (Cinzel)"
   },
   "fontComic": {
-    "message": "💥 Manga / Comic (Bangers)"
+    "message": "Manga / Comic (Bangers)"
   },
   "fontVtuber": {
-    "message": "✨ Pop Rounded (Fredoka)"
+    "message": "Pop Rounded (Fredoka)"
   },
   "btnCopyDebugInfo": {
     "message": "Copy Debug Info"
@@ -975,7 +975,7 @@
     "message": "Solid"
   },
   "btnColorGradient": {
-    "message": "✨ Gradient"
+    "message": "Gradient"
   },
   "rlStatusYtHint": {
     "message": "YouTube timedtext quota hit — est. cooldown, auto-clears on recovery"
@@ -997,5 +997,11 @@
   },
   "lblTimingOffsetSession": {
     "message": "Timing Offset"
+  },
+  "lblShortcutTimingStep": {
+    "message": "Timing Offset (±0.25s)"
+  },
+  "lblShortcutTimingReset": {
+    "message": "Reset Timing Offset"
   }
 }
