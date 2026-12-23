@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ImmerseTL — Local Showcase Studio Composer</title>
+  <style>
+    :root {
+      --bg-page: #09090b;
+      --bg-card: #121216;
+      --bg-surface: #18181d;
+      --border-subtle: rgba(255, 255, 255, 0.12);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --text-primary: #fafafa;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --accent: #ef4444;
+      --accent-soft: rgba(239, 68, 68, 0.16);
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg-page);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      padding: 40px 32px 96px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 56px;
+    }
+
+    /* Guide Header (outside the 4 capture canvases) */
+    .studio-guide {
+      width: 1280px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 28px 32px;
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 28px;
+    }
+
+    .studio-guide h1 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+
+    .studio-guide p {
+      font-size: 13.5px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+      margin-bottom: 14px;
+    }
+
+    .guide-steps {
+      list-style: decimal;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .guide-steps strong {
+      color: var(--text-primary);
+    }
+
+    .guide-files {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 16px 18px;
+      font-size: 12.5px;
+    }
+
+    .guide-files h2 {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .file-map {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px 16px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #d4d4d8;
+    }
+
+    .file-map span.dim {
+      color: var(--text-muted);
+    }
+
+    code {
+      font-family: var(--font-mono);
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-size: 12px;
+      color: #f4f4f5;
+    }
+
+    /* Canvas Wrapper & Meta Bar (outside capture node) */
+    .canvas-section {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 1280px;
+    }
+
+    .canvas-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--text-secondary);
+      padding: 0 4px;
+    }
+
+    .canvas-meta strong {
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+    }
+
+    /* =====================================================================
+       SHARED STUDIO CANVAS BASE
+       ===================================================================== */
+    .studio-canvas {
+      position: relative;
+      overflow: hidden;
+      border-radius: 0;
+      background-color: #0b0b0f;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+      user-select: none;
+    }
+
+    /* Placeholder wireframe text rendered underneath the PNG background layer */
+    .slot-hint {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-align: center;
+      padding: 20px;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .slot-hint-title {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.62);
+    }
+
+    .slot-hint-sub {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.36);
+    }
+
+    .slot-media {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-size: cover;
+    }
+
+    .slot-media.contain-top {
+      background-position: top center;
+      background-size: contain;
+    }
+
+    /* =====================================================================
+       1. HERO CANVAS (1280 x 640)
+       ===================================================================== */
+    #canvas-hero {
+      width: 1280px;
+      height: 640px;
+      background:
+        url("assets/raw/backdrop-hero.png") center / cover no-repeat,
+        radial-gradient(920px 520px at 18% 12%, rgba(239, 68, 68, 0.16), transparent 62%),
+        radial-gradient(760px 500px at 86% 88%, rgba(59, 130, 246, 0.14), transparent 60%),
+        linear-gradient(145deg, #121218 0%, #09090d 55%, #0e0e14 100%);
+    }
+
+    .hero-vignette {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(9, 9, 13, 0.22) 0%, rgba(9, 9, 13, 0.42) 100%);
+      pointer-events: none;
+    }
+
+    .hero-video-frame {
+      position: absolute;
+      left: 52px;
+      top: 56px;
+      width: 944px;
+      height: 530px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: linear-gradient(150deg, #17171f 0%, #101015 100%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow:
+        0 32px 72px rgba(0, 0, 0, 0.72),
+        0 2px 12px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .hero-video-frame .slot-media {
+      background-image: url("assets/raw/raw-hero-video.png");
+    }
+
+    .hero-popup-wrap {
+      position: absolute;
+      right: 48px;
+      top: 42px;
+      width: 332px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+      z-index: 4;
+    }
+
+    .hero-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(18, 18, 22, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: #f4f4f5;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .hero-pill-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .hero-popup-frame {
+      position: relative;
+      width: 332px;
+      height: 520px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #111114;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow:
+        0 34px 80px rgba(0, 0, 0, 0.82),
+        0 4px 16px rgba(0, 0, 0, 0.55);
+    }
+
+    .hero-popup-frame .slot-media {
+      background-image: url("assets/raw/raw-hero-popup.png");
+    }
+
+    /* =====================================================================
+       2, 3, 4. FEATURE SHOWCASE CANVASES (1280 x 800)
+       ===================================================================== */
+    .feature-canvas {
+      width: 1280px;
+      height: 800px;
+      padding: 40px 48px 44px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+      background:
+        radial-gradient(860px 440px at 14% 0%, rgba(239, 68, 68, 0.10), transparent 62%),
+        radial-gradient(760px 460px at 90% 100%, rgba(113, 113, 122, 0.12), transparent 62%),
+        linear-gradient(160deg, #111116 0%, #09090c 100%);
+    }
+
+    .canvas-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding: 0 4px;
+    }
+
+    .canvas-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    .canvas-title {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+    }
+
+    .canvas-tag {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .feature-stage {
+      position: relative;
+      flex: 1;
+      border-radius: 14px;
+      overflow: hidden;
+      background: linear-gradient(145deg, #16161c 0%, #0e0e13 100%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow:
+        0 28px 68px rgba(0, 0, 0, 0.68),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    #canvas-dual .feature-stage .slot-media {
+      background-image: url("assets/raw/raw-dual.png");
+    }
+
+    #canvas-theme .feature-stage .slot-media {
+      background-image: url("assets/raw/raw-theme.png");
+    }
+
+    #canvas-glossary .feature-stage .slot-media {
+      background-image: url("assets/raw/raw-glossary.png");
+    }
+
+    /* Crisp Callout Annotations */
+    .annotation-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .callout-card {
+      position: absolute;
+      max-width: 290px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      background: rgba(14, 14, 18, 0.90);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62);
+    }
+
+    .callout-label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #fafafa;
+      margin-bottom: 3px;
+    }
+
+    .callout-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .callout-desc {
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: #a1a1aa;
+    }
+
+    .arrow-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Instructions Banner (Outside the 4 Capture Canvases) -->
+  <header class="studio-guide">
+    <div>
+      <h1>ImmerseTL — Local Showcase Studio Composer</h1>
+      <p>
+        Static HTML+CSS frame composer for crisp, pixel-accurate GitHub README and Store showcase visuals.
+        Drop your raw screenshots into <code>docs/assets/raw/</code>, reload this page, and capture each canvas node directly via browser DevTools.
+      </p>
+      <ol class="guide-steps">
+        <li>Place your raw screenshots (and optional backdrop) inside <strong><code>docs/assets/raw/</code></strong> using the exact filenames on the right.</li>
+        <li>Open <strong><code>docs/showcase-studio.html</code></strong> in Chrome, Edge, or Firefox at <code>100%</code> zoom.</li>
+        <li>Right-click a canvas below (<code>#canvas-hero</code>, <code>#canvas-dual</code>, <code>#canvas-theme</code>, or <code>#canvas-glossary</code>) &rarr; <strong>Inspect</strong>.</li>
+        <li>Press <code>Ctrl+Shift+P</code> &rarr; run <strong>Capture node screenshot</strong> &rarr; save into <strong><code>docs/assets/showcase/</code></strong>.</li>
+      </ol>
+    </div>
+
+    <div class="guide-files">
+      <h2>Input &rarr; Output Mapping</h2>
+      <div class="file-map">
+        <span>docs/assets/raw/backdrop-hero.png</span><span class="dim">optional hero backdrop</span>
+        <span>docs/assets/raw/raw-hero-video.png</span><span class="dim">&rarr; hero-banner.png (1280&times;640)</span>
+        <span>docs/assets/raw/raw-hero-popup.png</span><span class="dim">&rarr; hero-banner.png (right card)</span>
+        <span>docs/assets/raw/raw-dual.png</span><span class="dim">&rarr; showcase-dual-pacing.png (1280&times;800)</span>
+        <span>docs/assets/raw/raw-theme.png</span><span class="dim">&rarr; showcase-themes.png (1280&times;800)</span>
+        <span>docs/assets/raw/raw-glossary.png</span><span class="dim">&rarr; showcase-glossary.png (1280&times;800)</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================
+       CANVAS 1: HERO BANNER (1280 x 640)
+       =================================================================== -->
+  <section class="canvas-section">
+    <div class="canvas-meta">
+      <span>Canvas 1 — Capture node: <strong>#canvas-hero</strong></span>
+      <span>Target export: <code>docs/assets/showcase/hero-banner.png</code> (1280 &times; 640)</span>
+    </div>
+
+    <div id="canvas-hero" class="studio-canvas">
+      <div class="hero-vignette"></div>
+
+      <div class="hero-video-frame">
+        <div class="slot-hint">
+          <div class="slot-hint-title">docs/assets/raw/raw-hero-video.png</div>
+          <div class="slot-hint-sub">16:9 YouTube player with ImmerseTL subtitle overlay active</div>
+        </div>
+        <div class="slot-media"></div>
+      </div>
+
+      <div class="hero-popup-wrap">
+        <div class="hero-pill">
+          <span class="hero-pill-dot"></span>
+          <span>ImmerseTL &bull; Real-Time YouTube Overlay</span>
+        </div>
+        <div class="hero-popup-frame">
+          <div class="slot-hint">
+            <div class="slot-hint-title">docs/assets/raw/raw-hero-popup.png</div>
+            <div class="slot-hint-sub">Crisp dark popup UI screenshot</div>
+          </div>
+          <div class="slot-media contain-top"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================
+       CANVAS 2: DUAL SUBTITLES & PACING (1280 x 800)
+       =================================================================== -->
+  <section class="canvas-section">
+    <div class="canvas-meta">
+      <span>Canvas 2 — Capture node: <strong>#canvas-dual</strong></span>
+      <span>Target export: <code>docs/assets/showcase/showcase-dual-pacing.png</code> (1280 &times; 800)</span>
+    </div>
+
+    <div id="canvas-dual" class="studio-canvas feature-canvas">
+      <div class="canvas-header">
+        <div>
+          <div class="canvas-eyebrow">Dual Subtitles &amp; Pacing</div>
+          <div class="canvas-title">Original or Romaji alongside calm, 2-line translations</div>
+        </div>
+        <div class="canvas-tag">Pause-Aware Hold Timers</div>
+      </div>
+
+      <div class="feature-stage">
+        <div class="slot-hint">
+          <div class="slot-hint-title">docs/assets/raw/raw-dual.png</div>
+          <div class="slot-hint-sub">YouTube frame showing Dual Mode (Original/Romaji + clean 2-line translation)</div>
+        </div>
+        <div class="slot-media"></div>
+
+        <div class="annotation-layer">
+          <svg class="arrow-svg" viewBox="0 0 1184 636" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arrow-dual" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+                <path d="M1 1L7 4L1 7" stroke="#EF4444" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </marker>
+            </defs>
+            <!-- Arrow 1: pointing down-right toward upper reference / Romaji line -->
+            <path d="M 314 396 C 365 396, 396 426, 434 456" stroke="#EF4444" stroke-width="2" stroke-linecap="round" marker-end="url(#arrow-dual)"/>
+            <!-- Arrow 2: pointing down-left toward lower 2-line translation -->
+            <path d="M 868 416 C 824 416, 796 456, 756 492" stroke="#EF4444" stroke-width="2" stroke-linecap="round" marker-end="url(#arrow-dual)"/>
+          </svg>
+
+          <div class="callout-card" style="left: 28px; top: 348px;">
+            <div class="callout-label"><span class="callout-num">1</span>Reference / Romaji Line</div>
+            <div class="callout-desc">Read original captions or Japanese Romaji simultaneously without leaving the player.</div>
+          </div>
+
+          <div class="callout-card" style="right: 28px; top: 368px;">
+            <div class="callout-label"><span class="callout-num">2</span>Balanced 2-Line Pacing</div>
+            <div class="callout-desc">Sentences assemble cleanly before display and pause automatically when you pause.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================
+       CANVAS 3: THEME & TYPOGRAPHY STUDIO (1280 x 800)
+       =================================================================== -->
+  <section class="canvas-section">
+    <div class="canvas-meta">
+      <span>Canvas 3 — Capture node: <strong>#canvas-theme</strong></span>
+      <span>Target export: <code>docs/assets/showcase/showcase-themes.png</code> (1280 &times; 800)</span>
+    </div>
+
+    <div id="canvas-theme" class="studio-canvas feature-canvas">
+      <div class="canvas-header">
+        <div>
+          <div class="canvas-eyebrow">Theme &amp; Typography Studio</div>
+          <div class="canvas-title">Curated dark themes, crisp outlines &amp; free-floating layout</div>
+        </div>
+        <div class="canvas-tag">Live Instant Preview</div>
+      </div>
+
+      <div class="feature-stage">
+        <div class="slot-hint">
+          <div class="slot-hint-title">docs/assets/raw/raw-theme.png</div>
+          <div class="slot-hint-sub">Theme tab popup beside a styled YouTube subtitle overlay</div>
+        </div>
+        <div class="slot-media"></div>
+
+        <div class="annotation-layer">
+          <svg class="arrow-svg" viewBox="0 0 1184 636" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arrow-theme" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+                <path d="M1 1L7 4L1 7" stroke="#EF4444" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </marker>
+            </defs>
+            <path d="M 314 134 C 362 134, 392 152, 430 176" stroke="#EF4444" stroke-width="2" stroke-linecap="round" marker-end="url(#arrow-theme)"/>
+            <path d="M 868 486 C 824 486, 792 508, 750 530" stroke="#EF4444" stroke-width="2" stroke-linecap="round" marker-end="url(#arrow-theme)"/>
+          </svg>
+
+          <div class="callout-card" style="left: 28px; top: 88px;">
+            <div class="callout-label"><span class="callout-num">1</span>Curated Themes &amp; Presets</div>
+            <div class="callout-desc">Switch visual styles or save personal presets with custom fonts, stroke, and opacity.</div>
+          </div>
+
+          <div class="callout-card" style="right: 28px; top: 440px;">
+            <div class="callout-label"><span class="callout-num">2</span>Free-Floating Positioning</div>
+            <div class="callout-desc">Drag subtitles anywhere on the video so on-screen HUDs and captions never collide.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================
+       CANVAS 4: CUSTOM GLOSSARY & WORD CHIPS (1280 x 800)
+       =================================================================== -->
+  <section class="canvas-section">
+    <div class="canvas-meta">
+      <span>Canvas 4 — Capture node: <strong>#canvas-glossary</strong></span>
+      <span>Target export: <code>docs/assets/showcase/showcase-glossary.png</code> (1280 &times; 800)</span>
+    </div>
+
+    <div id="canvas-glossary" class="studio-canvas feature-canvas">
+      <div class="canvas-header">
+        <div>
+          <div class="canvas-eyebrow">Custom Glossary &amp; History</div>
+          <div class="canvas-title">Fix misheard names &amp; technical jargon in one click</div>
+        </div>
+        <div class="canvas-tag">1-Click Word Chips</div>
+      </div>
+
+      <div class="feature-stage">
+        <div class="slot-hint">
+          <div class="slot-hint-title">docs/assets/raw/raw-glossary.png</div>
+          <div class="slot-hint-sub">Subtitle History panel with 1-Click Word Chips / Custom Glossary view</div>
+        </div>
+        <div class="slot-media"></div>
+
+        <div class="annotation-layer">
+          <svg class="arrow-svg" viewBox="0 0 1184 636" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arrow-glossary" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+                <path d="M1 1L7 4L1 7" stroke="#EF4444" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </marker>
+            </defs>
+            <path d="M 314 206 C 362 206, 396 226, 438 250" stroke="#EF4444" stroke-width="2" stroke-linecap="round" marker-end="url(#arrow-glossary)"/>
+            <path d="M 868 452 C 824 452, 792 476, 752 500" stroke="#EF4444" stroke-width="2" stroke-linecap="round" marker-end="url(#arrow-glossary)"/>
+          </svg>
+
+          <div class="callout-card" style="left: 28px; top: 158px;">
+            <div class="callout-label"><span class="callout-num">1</span>1-Click Word Chips</div>
+            <div class="callout-desc">Tap any misheard word directly in Subtitle History without typing source scripts.</div>
+          </div>
+
+          <div class="callout-card" style="right: 28px; top: 404px;">
+            <div class="callout-label"><span class="callout-num">2</span>Automatic Pre &amp; Post Rules</div>
+            <div class="callout-desc">Overrides apply immediately to live and future subtitles with safe word-boundary guards.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</body>
+</html>

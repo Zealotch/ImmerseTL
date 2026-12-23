@@ -236,9 +236,9 @@ test('9. Live Adaptive Debounce: translation-trigger.js handles isLive, maxWaitM
   trig.cancelPendingTranslation();
 });
 
-test('10. Runtime integration: manifest registers v2.8 modules (v2.7.0 & perms frozen) and background serves cache hit', async () => {
+test('10. Runtime integration: manifest registers v2.8 modules (v2.8.0 & perms frozen) and background serves cache hit', async () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8'));
-  assert.equal(manifest.version, '2.7.0');
+  assert.equal(manifest.version, '2.8.0');
   assert.deepEqual(manifest.permissions, ['storage']);
   const csJs = manifest.content_scripts[0].js;
   assert.ok(csJs.includes('src/cache/translation-cache.js'));

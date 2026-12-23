@@ -58,9 +58,9 @@ test('Stage 2B: Alt+[ / Alt+] / Alt+\\ shortcuts work on normal targets and are 
   assert.equal(resetRes.offsetMs, 0);
 });
 
-test('Stage 2B: manifest keeps v2.7.0, session-offset wired, Stage 2A reset gap fixed, and history quick-fix wired', () => {
+test('Stage 2B: manifest has v2.8.0, session-offset wired, Stage 2A reset gap fixed, and history quick-fix wired', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
-  assert.equal(manifest.version, '2.7.0');
+  assert.equal(manifest.version, '2.8.0');
   assert.equal(manifest.content_scripts[0].js.includes('src/timing/session-offset.js'), true);
 
   const translatorSrc = fs.readFileSync(path.join(ROOT, 'content/translator.js'), 'utf8');

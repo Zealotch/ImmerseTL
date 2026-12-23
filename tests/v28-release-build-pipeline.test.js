@@ -6,7 +6,7 @@ const cp = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
-const FORBIDDEN_PREFIXES = ['tests/', 'scripts/', 'build/', 'docs/', 'node_modules/', '.git/', '.github/', 'package.json', 'PRIVACY.md', 'README.md'];
+const FORBIDDEN_PREFIXES = ['tests/', 'scripts/', 'build/', 'docs/', 'node_modules/', '.git/', '.github/', 'package.json', 'PRIVACY.md', 'SECURITY.md', 'CHANGELOG.md', 'README.md'];
 
 function readZipEntries(zipPath) {
   const buf = fs.readFileSync(zipPath);
@@ -33,15 +33,17 @@ function readZipEntries(zipPath) {
 
 test('build-release generates valid chromium & firefox dist folders and ZIPs with zero leaks', () => {
   const rootManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
-  assert.equal(rootManifest.version, '2.7.0');
+  assert.equal(rootManifest.version, '2.8.0');
   assert.ok(rootManifest.background && rootManifest.background.service_worker, 'Root manifest must remain Chromium-compatible');
 
   const res = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'build-release.mjs'), 'all'], { encoding: 'utf8' });
   assert.equal(res.status, 0, res.stderr || res.stdout);
 
   const ffManifest = JSON.parse(fs.readFileSync(path.join(DIST, 'firefox', 'manifest.json'), 'utf8'));
-  assert.equal(ffManifest.browser_specific_settings.gecko.id, 'immersetl@immersetl.app');
-  assert.equal(ffManifest.browser_specific_settings.gecko.strict_min_version, '140.0');
+  assert.equal(ffManifest.version, '2.8.0');
+  assert.equal(ffManifest.browser_specific_settings.gecko.id, 'immersetl@zealotch.github.io');
+  assert.equal(ffManifest.browser_specific_settings.gecko.strict_min_version, '142.0');
+  assert.equal(ffManifest.browser_specific_settings.gecko_android, undefined);
   assert.deepEqual(ffManifest.background.scripts, ['background.js']);
   assert.equal(ffManifest.background.service_worker, undefined);
 

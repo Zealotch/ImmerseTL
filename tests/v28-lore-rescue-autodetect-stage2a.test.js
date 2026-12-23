@@ -80,9 +80,9 @@ test('Stage 2A: SilentAutoDetect ignores single signal, activates at >= 2 distin
   assert.equal(afterReset.packId, 'wuwa');
 });
 
-test('Stage 2A: manifest.json keeps v2.7.0 and registers both new modules with active runtime wiring', () => {
+test('Stage 2A: manifest.json has v2.8.0 and registers both new modules with active runtime wiring', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
-  assert.equal(manifest.version, '2.7.0');
+  assert.equal(manifest.version, '2.8.0');
   const scripts = manifest.content_scripts[0].js;
   assert.equal(scripts.includes('src/glossary/phonetic-rescue.js'), true);
   assert.equal(scripts.includes('src/glossary/silent-autodetect.js'), true);

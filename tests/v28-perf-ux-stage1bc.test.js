@@ -7,7 +7,7 @@ const ROOT = path.join(__dirname, '..');
 
 test('Fase 0: no dead live-adaptive-debounce.js in manifest/disk, IndexedDB isolated to background, cacheSetMany wired', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
-  assert.equal(manifest.version, '2.7.0');
+  assert.equal(manifest.version, '2.8.0');
   assert.deepEqual(manifest.permissions, ['storage']);
   assert.ok(!manifest.content_scripts[0].js.includes('src/network/live-adaptive-debounce.js'));
   assert.equal(fs.existsSync(path.join(ROOT, 'src', 'network', 'live-adaptive-debounce.js')), false);

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 46" width="232" height="46" role="img" aria-label="Download .zip for Chrome and Brave">
+  <rect x="0.75" y="0.75" width="230.5" height="44.5" rx="9" fill="#18181B" stroke="#3F3F46" stroke-width="1.2"/>
+  <g transform="translate(13, 11) scale(0.375)">
+    <circle cx="32" cy="32" r="28" fill="#1E293B"/>
+    <path d="M32 4a28 28 0 0 1 24.2 14H32a14 14 0 0 0-12.1 7L8.4 16.5A27.9 27.9 0 0 1 32 4z" fill="#3B82F6"/>
+    <path d="M8.4 16.5 19.9 25A14 14 0 0 0 32 46l-7.2 12.6A28 28 0 0 1 8.4 16.5z" fill="#60A5FA"/>
+    <path d="M56.2 18A28 28 0 0 1 24.8 58.6L32 46a14 14 0 0 0 12.1-21l12.1-7z" fill="#93C5FD"/>
+    <circle cx="32" cy="32" r="12" fill="#FFFFFF"/>
+    <circle cx="32" cy="32" r="9.5" fill="#2563EB"/>
+  </g>
+  <text x="48" y="18" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-size="9" font-weight="600" letter-spacing="0.8" fill="#A1A1AA">DOWNLOAD .ZIP</text>
+  <text x="48" y="34" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#FAFAFA">Chrome / Brave / Vivaldi</text>
+</svg>

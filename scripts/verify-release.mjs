@@ -9,7 +9,7 @@ const ROOT = path.resolve(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
 const strictAmo = process.argv.includes('--strict-amo');
 
-const FORBIDDEN_PREFIXES = ['tests/', 'scripts/', 'build/', 'docs/', 'node_modules/', '.git/', '.github/', 'package.json', 'package-lock.json', 'PRIVACY.md', 'README.md', 'CONTEXT.md', 'PROJECT_CONTEXT.md', 'LICENSE'];
+const FORBIDDEN_PREFIXES = ['tests/', 'scripts/', 'build/', 'docs/', 'node_modules/', '.git/', '.github/', 'package.json', 'package-lock.json', 'PRIVACY.md', 'SECURITY.md', 'CHANGELOG.md', 'README.md', 'CONTEXT.md', 'PROJECT_CONTEXT.md', 'LICENSE'];
 
 function readZipEntryNames(zipPath) {
   const buf = fs.readFileSync(zipPath);

@@ -67,7 +67,7 @@ test('Track Hygiene: detectAsrLanguageMismatch fires only on ASR with clear audi
 
 test('Track Hygiene: yt-track-bridge preserves anti double-translation, native-first, and mismatch reset', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
-  assert.equal(manifest.version, '2.7.0');
+  assert.equal(manifest.version, '2.8.0');
   assert.equal(manifest.content_scripts[1].world, 'MAIN');
   assert.equal(manifest.content_scripts[1].js.includes('src/captions/track-hygiene.js'), true);
   assert.equal(manifest.content_scripts[1].js.includes('content/yt-track-bridge.js'), true);
