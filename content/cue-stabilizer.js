@@ -265,7 +265,10 @@ window.ImmerseTL = window.ImmerseTL || {};
   function resetNaturalPauseTimer() {
     if (naturalPauseTimer) clearTimeout(naturalPauseTimer);
     const { naturalPause, fastPunct } = getTimingProfile();
-    const delay = TERMINAL_PUNCT_RE.test((currentText || '').trim())
+    const trimmed = (currentText || '').trim();
+    const hasCjk = CJK_HANGUL_CHAR_RE.test(trimmed);
+    const reachedIdealLen = hasCjk ? trimmed.length >= 45 : trimmed.length >= 78;
+    const delay = (TERMINAL_PUNCT_RE.test(trimmed) || reachedIdealLen)
       ? fastPunct
       : naturalPause;
     naturalPauseTimer = setTimeout(() => {
@@ -278,7 +281,10 @@ window.ImmerseTL = window.ImmerseTL || {};
   function emit(reason) {
     if (lastEmittedVersion === currentVersion) return;
 
-    const normCurrent = (currentText || '').trim().replace(/\s+/g, ' ');
+    const rawNorm = (currentText || '').trim().replace(/\s+/g, ' ');
+    const normCurrent = (ITL.captionProcessor && typeof ITL.captionProcessor.dedupeRollingPhraseOverlap === 'function')
+      ? ITL.captionProcessor.dedupeRollingPhraseOverlap(rawNorm)
+      : rawNorm;
     if (!normCurrent) return;
 
     if (normCurrent === lastEmittedNormText) {
@@ -311,7 +317,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (ITL.overlay && typeof ITL.overlay.updateCustomSubtitle === 'function') {
       // Force it to not animate again since the cue already animated on entry,
       // but forceRerender = true ensures overlay schedules the translation without being blocked by unchanged check
-      ITL.overlay.updateCustomSubtitle(currentText, true, false, false);
+      ITL.overlay.updateCustomSubtitle(normCurrent, true, false, false, { fromStabilizer: true, reason });
     }
   }
 

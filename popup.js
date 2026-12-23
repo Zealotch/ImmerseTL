@@ -1638,6 +1638,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (typeof refreshRateLimitStatusUI === 'function') refreshRateLimitStatusUI();
             chrome.storage.local.set(payload);
             notifyActiveTab(payload);
+            if (typeof window.ImmerseTL_RefreshAsrBanner === 'function') setTimeout(window.ImmerseTL_RefreshAsrBanner, 350);
           });
           return;
         }
@@ -1647,6 +1648,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (typeof refreshRateLimitStatusUI === 'function') refreshRateLimitStatusUI();
       chrome.storage.local.set(payload);
       notifyActiveTab(payload);
+      if (typeof window.ImmerseTL_RefreshAsrBanner === 'function') setTimeout(window.ImmerseTL_RefreshAsrBanner, 350);
     });
   }
 
@@ -1656,6 +1658,7 @@ document.addEventListener('DOMContentLoaded', () => {
       markAsCustomPreset();
       chrome.storage.local.set({ dualTopTrack: val });
       notifyActiveTab({ dualTopTrack: val });
+      if (typeof window.ImmerseTL_RefreshAsrBanner === 'function') setTimeout(window.ImmerseTL_RefreshAsrBanner, 350);
     });
   }
 
@@ -2371,13 +2374,22 @@ document.addEventListener('DOMContentLoaded', () => {
     if (resetBtn) resetBtn.addEventListener('click', () => sendToActiveTab({ action: 'adjustSessionTiming', reset: true }));
 
     const mismatchBanner = document.getElementById('asrMismatchBanner');
-    if (mismatchBanner && typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.query === 'function') {
+    function refreshAsrMismatchBanner() {
+      if (!mismatchBanner || typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.query !== 'function') return;
       chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
         if (!tabs || !tabs[0] || tabs[0].id === undefined) return;
         chrome.tabs.sendMessage(tabs[0].id, { action: 'getAsrMismatchStatus' }, (resp) => {
           if (chrome.runtime && chrome.runtime.lastError) return;
           const m = resp && resp.asrMismatch;
-          if (m && m.mismatch && m.activeLang) {
+          const activeLangLower = String((m && m.activeLang) || '').toLowerCase();
+          const shouldShow = Boolean(
+            m &&
+            m.mismatch === true &&
+            m.hasJaTrack !== true &&
+            m.activeLang &&
+            (activeLangLower !== 'en' || m.onlyAutoEn === true)
+          );
+          if (shouldShow) {
             const tpl = (typeof tr === 'function' && tr('msgAsrMismatch'))
               || 'YouTube only provides auto-generated {lang} captions for this video — translation may be inaccurate.';
             mismatchBanner.textContent = tpl.replace('{lang}', String(m.activeLang).toUpperCase());
@@ -2388,6 +2400,8 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       });
     }
+    window.ImmerseTL_RefreshAsrBanner = refreshAsrMismatchBanner;
+    refreshAsrMismatchBanner();
   })();
 
   const debouncedStorageWriter = (typeof window !== 'undefined' && window.ImmerseTL_DebouncedStorage && typeof window.ImmerseTL_DebouncedStorage.createDebouncedStorageWriter === 'function')

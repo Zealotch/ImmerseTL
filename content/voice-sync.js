@@ -159,6 +159,14 @@ window.ImmerseTL = window.ImmerseTL || {};
     cancelReveal();
   }
 
+  function resetCuesForTrackSwitch(videoId = '') {
+    originalCues = [];
+    originalIsLive = false;
+    activeStitchWindow = null;
+    if (videoId) activeVideoId = String(videoId);
+    cancelReveal();
+  }
+
   function mergeCues(existing, incoming) {
     const map = new Map();
     for (let i = 0; i < existing.length; i++) {
@@ -202,10 +210,16 @@ window.ImmerseTL = window.ImmerseTL || {};
 
     if (detail.isTranslated) {
       translatedIsLive = Boolean(detail.isLive);
-      translatedCues = mergeCues(translatedCues, detail.cues);
+      translatedCues = detail.replace ? mergeCues([], detail.cues) : mergeCues(translatedCues, detail.cues);
     } else {
       originalIsLive = Boolean(detail.isLive);
-      originalCues = mergeCues(originalCues, detail.cues);
+      if (detail.replace) {
+        activeStitchWindow = null;
+        cancelReveal();
+        originalCues = mergeCues([], detail.cues);
+      } else {
+        originalCues = mergeCues(originalCues, detail.cues);
+      }
     }
     return true;
   }
@@ -899,12 +913,49 @@ window.ImmerseTL = window.ImmerseTL || {};
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('itl-yt-timedtext-cues', (ev) => {
       const detail = parseBridgeDetail(ev && ev.detail);
-      if (detail) ingestTimedtextCues(detail);
+      if (detail) {
+        ingestTimedtextCues(detail);
+        if (detail.replace && !detail.isTranslated && ITL.overlay && typeof ITL.overlay.renderCurrentVodCue === 'function') {
+          ITL.overlay.renderCurrentVodCue();
+        }
+      }
     });
     window.addEventListener('itl-yt-timedtext-reset', (ev) => {
       const detail = parseBridgeDetail(ev && ev.detail);
       resetCues((detail && detail.videoId) || '');
     });
+  }
+
+  function getCueAtCurrentTime(mode = 'extension', video = null) {
+    const list = mode === 'yt-instant' ? translatedCues : originalCues;
+    if (!Array.isArray(list) || list.length === 0) return null;
+    const playback = getVideoPlaybackState(video);
+    if (!playback || typeof playback.timeMs !== 'number' || !Number.isFinite(playback.timeMs)) return null;
+    const nowMs = playback.timeMs;
+    const searchStartMs = nowMs - 32000;
+    let lo = 0;
+    let hi = list.length - 1;
+    let startIdx = 0;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (list[mid].s < searchStartMs) {
+        lo = mid + 1;
+      } else {
+        startIdx = mid;
+        hi = mid - 1;
+      }
+    }
+    let best = null;
+    for (let i = startIdx; i < list.length; i++) {
+      const cue = list[i];
+      if (!cue || !cue.t) continue;
+      if (cue.s > nowMs + 600) break;
+      const times = resolveCueEndTimes(cue, mode);
+      if (nowMs >= cue.s - 300 && nowMs <= times.endMs + 400) {
+        best = cue;
+      }
+    }
+    return best;
   }
 
   function getUpcomingVodCues(maxCount = 15, nowVideoMs = null) {
@@ -932,14 +983,50 @@ window.ImmerseTL = window.ImmerseTL || {};
     return out;
   }
 
+  function hasHealthyVodCues(videoId) {
+    return Boolean(
+      !originalIsLive &&
+      originalCues.length >= 2 &&
+      (!videoId || !activeVideoId || String(videoId) === activeVideoId)
+    );
+  }
+
+  function createPostTranslationPagePlan(displayText, options = {}) {
+    const clean = String(displayText || '').trim();
+    if (!clean) return null;
+    const cjkCount = (clean.match(CJK_GLOBAL_RE) || []).length;
+    const isCjkDominant = cjkCount >= Math.ceil(clean.length * 0.35);
+    const isLongBlock = isCjkDominant
+      ? clean.length > 40
+      : (clean.length > 90 || /[.!?。！？]\s+\S/.test(clean));
+    if (!isLongBlock) return null;
+    const totalDurationMs = clamp(computeReadingTimeHoldMs(clean), 2400, 5600);
+    const pages = splitIntoTimedPages(clean, 0, totalDurationMs, {
+      maxLatinChars: options.maxLatinChars || 88,
+      maxCjkChars: options.maxCjkChars || 38,
+      minPageMs: options.minPageMs || 1100,
+      maxPages: options.maxPages || 3
+    });
+    if (!Array.isArray(pages) || pages.length < 2) return null;
+    return {
+      isPaged: true,
+      isWallClock: true,
+      fullText: clean,
+      steps: pages.map((p) => ({ text: p.text, startMs: p.startMs, endMs: p.endMs }))
+    };
+  }
+
   ITL.voiceSync = {
     isEnabledForMode,
     ingestTimedtextCues,
     resetCues,
+    resetCuesForTrackSwitch,
+    getCueAtCurrentTime,
+    hasHealthyVodCues,
     findActiveCue,
     resolveStitchedVodCue,
     splitIntoTimedPages,
-    clearActiveStitch,
+    createPostTranslationPagePlan,
     clearActiveStitch,
     getUpcomingVodCues,
     splitIntoReadableSegments,

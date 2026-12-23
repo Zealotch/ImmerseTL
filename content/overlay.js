@@ -58,6 +58,205 @@ window.ImmerseTL = window.ImmerseTL || {};
   let cachedContainerWidthPx = 0;
   let lastAppliedStyleKey = '';
   let lastStyledOverlayEl = null;
+  let lastCueRenderAt = 0;
+  let activeHoldUntilTs = 0;
+  let pendingCue = null;
+  let pendingCueTimerId = null;
+  let wallClockPageTimerId = null;
+  let trackModeEpoch = 0;
+
+  function bumpTrackEpoch() {
+    trackModeEpoch++;
+    clearPendingCueAndTimers();
+    cancelVoiceSyncReveal();
+    stopPendingPulse();
+    activeStitchId = '';
+    activeStitchSourceText = '';
+    activeStitchRenderedForThemeKey = '';
+    if (ITL.voiceSync && typeof ITL.voiceSync.clearActiveStitch === 'function') {
+      ITL.voiceSync.clearActiveStitch();
+    }
+    lastTransData = null;
+    lastRenderedSeq = ++cueScheduleSeq;
+    return trackModeEpoch;
+  }
+
+  function renderCurrentVodCue() {
+    if (!ITL.settings || ITL.settings.isSubtitleOverlayEnabled === false || ITL.isChannelMuted) return false;
+    const isNative = ITL.settings.useNativeTranslation === true;
+    const mode = isNative ? 'yt-instant' : 'extension';
+    if (ITL.voiceSync && typeof ITL.voiceSync.getCueAtCurrentTime === 'function') {
+      const cue = ITL.voiceSync.getCueAtCurrentTime(mode);
+      if (cue && cue.t) {
+        updateCustomSubtitle(cue.t, true, false, false);
+        return true;
+      }
+    }
+    if (ITL.captionSource && typeof ITL.captionSource.syncCurrentCaption === 'function') {
+      ITL.captionSource.syncCurrentCaption();
+      return true;
+    }
+    return false;
+  }
+
+  function isVideoPlaybackBlocked() {
+    try {
+      let video = null;
+      const ownerPlayer = ITL.captionSource && ITL.captionSource.activePlayerElement;
+      if (ownerPlayer && typeof ownerPlayer.querySelector === 'function') {
+        video = ownerPlayer.querySelector('video');
+      }
+      if (!video && typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+        const isShorts = typeof location !== 'undefined' && typeof location.pathname === 'string' && location.pathname.startsWith('/shorts/');
+        video = (isShorts && document.querySelector('ytd-reel-video-renderer[is-active] video'))
+          || document.querySelector('ytd-miniplayer[active] video')
+          || document.querySelector('.html5-video-player.playing-mode:not(#inline-preview-player) video')
+          || document.querySelector('#movie_player video')
+          || document.querySelector('video');
+      }
+      if (!video) return false;
+      return Boolean(
+        video.paused === true ||
+        video.ended === true ||
+        video.seeking === true ||
+        (typeof video.readyState === 'number' && video.readyState < 3)
+      );
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function clearPendingCueAndTimers() {
+    pendingCue = null;
+    if (pendingCueTimerId) {
+      clearTimeout(pendingCueTimerId);
+      pendingCueTimerId = null;
+    }
+    if (wallClockPageTimerId) {
+      clearTimeout(wallClockPageTimerId);
+      wallClockPageTimerId = null;
+    }
+    lastCueRenderAt = 0;
+    activeHoldUntilTs = 0;
+  }
+
+  function computeEffectiveHoldMs(renderedText) {
+    const raw = ITL.settings && ITL.settings.minHoldTime;
+    if (raw === 'off' || raw === 0 || raw === '0') return 0;
+    let configuredMs = 1500;
+    if (raw !== undefined && raw !== null && raw !== 'auto') {
+      const n = Number(raw);
+      if (Number.isFinite(n)) {
+        if (n <= 0) return 0;
+        configuredMs = Math.min(n, 4500);
+      }
+    }
+    const clean = String(renderedText || '').trim();
+    if (clean.length <= 12) return Math.min(configuredMs, 1200);
+    const adaptive = (ITL.voiceSync && typeof ITL.voiceSync.computeReadingTimeHoldMs === 'function')
+      ? ITL.voiceSync.computeReadingTimeHoldMs(clean)
+      : 1500;
+    return Math.min(4500, Math.max(configuredMs, adaptive));
+  }
+
+  function schedulePendingCueFlush(initialRemainingMs) {
+    if (pendingCueTimerId) {
+      clearTimeout(pendingCueTimerId);
+      pendingCueTimerId = null;
+    }
+    const tick = (remainingMs) => {
+      const waitMs = Math.max(16, Math.min(250, remainingMs));
+      const startedAt = Date.now();
+      pendingCueTimerId = setTimeout(() => {
+        pendingCueTimerId = null;
+        if (!pendingCue) return;
+        if (isVideoPlaybackBlocked()) {
+          activeHoldUntilTs = Date.now() + remainingMs;
+          tick(remainingMs);
+          return;
+        }
+        const elapsed = Math.max(0, Date.now() - startedAt);
+        const nextRemaining = remainingMs - elapsed;
+        if (nextRemaining > 24) {
+          activeHoldUntilTs = Date.now() + nextRemaining;
+          tick(nextRemaining);
+          return;
+        }
+        const next = pendingCue;
+        pendingCue = null;
+        if (next && typeof next.paintFn === 'function') {
+          next.paintFn();
+          lastCueRenderAt = Date.now();
+          activeHoldUntilTs = lastCueRenderAt + computeEffectiveHoldMs(next.renderedText);
+        }
+      }, waitMs);
+    };
+    tick(Math.max(16, initialRemainingMs));
+  }
+
+  function runWithHoldPacing({ isNewCue, isRollingUpdate, forceRerender, fromStabilizer = false, renderedText, paintFn }) {
+    const isUserForceRerender = Boolean(forceRerender && !fromStabilizer);
+    if (!isUserForceRerender && (isNewCue || fromStabilizer) && !isRollingUpdate && lastCueRenderAt > 0 && currentTextElement && currentTextElement.innerHTML) {
+      const now = Date.now();
+      if (now < activeHoldUntilTs) {
+        const remainingMs = activeHoldUntilTs - now;
+        pendingCue = { paintFn, renderedText };
+        if (!pendingCueTimerId) {
+          schedulePendingCueFlush(remainingMs);
+        }
+        return false;
+      }
+    }
+    pendingCue = null;
+    if (pendingCueTimerId) {
+      clearTimeout(pendingCueTimerId);
+      pendingCueTimerId = null;
+    }
+    paintFn();
+    lastCueRenderAt = Date.now();
+    activeHoldUntilTs = lastCueRenderAt + computeEffectiveHoldMs(renderedText);
+    return true;
+  }
+
+  function startWallClockPaging(pagePlan, activeSeq, renderStepFn) {
+    if (wallClockPageTimerId) {
+      clearTimeout(wallClockPageTimerId);
+      wallClockPageTimerId = null;
+    }
+    if (!pagePlan || !Array.isArray(pagePlan.steps) || pagePlan.steps.length < 2) return;
+    let idx = 1;
+    const scheduleNext = () => {
+      if (idx >= pagePlan.steps.length || activeSeq !== lastRenderedSeq) return;
+      const step = pagePlan.steps[idx];
+      const prevEnd = pagePlan.steps[idx - 1].endMs || 0;
+      const prevStart = pagePlan.steps[idx - 1].startMs || 0;
+      const delay = Math.max(700, Math.round(prevEnd - prevStart));
+      const tickStep = (remainingMs) => {
+        const waitMs = Math.max(16, Math.min(250, remainingMs));
+        const startedAt = Date.now();
+        wallClockPageTimerId = setTimeout(() => {
+          wallClockPageTimerId = null;
+          if (activeSeq !== lastRenderedSeq || !currentTextElement || ITL.isChannelMuted) return;
+          if (ITL.settings && (ITL.settings.isSubtitleOverlayEnabled === false || ITL.settings.useNativeTranslation === true)) return;
+          if (isVideoPlaybackBlocked()) {
+            tickStep(remainingMs);
+            return;
+          }
+          const elapsed = Math.max(0, Date.now() - startedAt);
+          const nextRemaining = remainingMs - elapsed;
+          if (nextRemaining > 24) {
+            tickStep(nextRemaining);
+            return;
+          }
+          renderStepFn(step.text);
+          idx++;
+          scheduleNext();
+        }, waitMs);
+      };
+      tickStep(delay);
+    };
+    scheduleNext();
+  }
 
   const GRAPHEME_SEGMENTER = (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function')
     ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
@@ -1777,7 +1976,10 @@ window.ImmerseTL = window.ImmerseTL || {};
     syncCinemaScrim();
   }
 
-  async function updateCustomSubtitle(text, forceRerender = false, animate = true, bypassSchedule = false) {
+  async function updateCustomSubtitle(text, forceRerender = false, animate = true, bypassSchedule = false, meta = null) {
+    const capturedTrackEpoch = trackModeEpoch;
+    const fromStabilizer = Boolean(meta && meta.fromStabilizer === true);
+    const isUserForceRerender = Boolean(forceRerender && !fromStabilizer);
     if (!overlayElement || isDetached(overlayElement)) createOverlay();
     if (!overlayElement) return;
 
@@ -2336,6 +2538,8 @@ window.ImmerseTL = window.ImmerseTL || {};
       currentTextElement.style.opacity = '1';
       currentTextElement.style.transform = 'translateY(0)';
       markCaptionVisible();
+      lastCueRenderAt = Date.now();
+      activeHoldUntilTs = lastCueRenderAt + computeEffectiveHoldMs(renderedText);
       if (ITL.history) ITL.history.update(displayText, cachedTrans);
       if (cachedVoicePlan && cachedVoicePlan.steps.length >= 2) {
         ITL.voiceSync.startReveal({
@@ -2408,6 +2612,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         maxWaitMs: 1000,
         onResult: (transData) => {
           stopPendingPulse();
+          if (capturedTrackEpoch !== trackModeEpoch) return;
           if (!currentText || !currentTextElement || (ITL.settings && (ITL.settings.isSubtitleOverlayEnabled === false || ITL.settings.useNativeTranslation === true)) || ITL.isChannelMuted) return;
           if (reqSeq <= lastRenderedSeq) return;
           cancelVoiceSyncReveal();
@@ -2431,60 +2636,78 @@ window.ImmerseTL = window.ImmerseTL || {};
                 isLive: isLiveResPlan
               })
             : null;
-          const initialTransData = (resVoicePlan && resVoicePlan.steps.length >= 2)
-            ? { ...transData, translation: resVoicePlan.steps[0].text, fullTranslation: transData.translation }
+          const wallPagePlan = (!resVoicePlan && !isRollingUpdate && !transData.isFallback && transData.translation && ITL.voiceSync && typeof ITL.voiceSync.createPostTranslationPagePlan === 'function')
+            ? ITL.voiceSync.createPostTranslationPagePlan(transData.translation)
+            : null;
+          const activePlan = (resVoicePlan && resVoicePlan.steps.length >= 2)
+            ? resVoicePlan
+            : ((wallPagePlan && wallPagePlan.steps.length >= 2) ? wallPagePlan : null);
+          const initialTransData = activePlan
+            ? { ...transData, translation: activePlan.steps[0].text, fullTranslation: transData.translation }
             : transData;
-          if (isRollingUpdate) stabilizeRollingHeight(true);
-          const resultPayload = buildTransRenderPayload(initialTransData);
-          const prevPlainForTail = lastRenderedPlainText;
-          const htmlChanged = setSubtitleHtmlIfChanged(resultPayload.fullHtml, resultPayload.shellPatch);
-          const renderedText = initialTransData.translation || displayText;
-          const hadPendingCueAnim = pendingNewCueAnimation;
-          const shouldAnimate = isNewCue || hadPendingCueAnim;
-          if (!isRollingUpdate || hadPendingCueAnim) pendingNewCueAnimation = false;
-          if (htmlChanged) {
-            const domPlainForTail = (typeof Element !== 'undefined' && currentTextElement instanceof Element)
-              ? (extractSlotPlainText(currentTextElement) || renderedText)
-              : renderedText;
-            if ((isRollingUpdate || !shouldAnimate) && typeof Element !== 'undefined' && currentTextElement instanceof Element) {
-              applyRollingTailFade(currentTextElement, prevPlainForTail, domPlainForTail);
-            }
-            lastRenderedPlainText = domPlainForTail;
-          }
-          applyEmotionClasses(renderedText, isRollingUpdate);
-          clampInitialFreeFloatingRender();
-          if (shouldAnimate && htmlChanged && (!isRollingUpdate || hadPendingCueAnim)) triggerCueAnimation();
-          if (htmlChanged && (!isRollingUpdate || hadPendingCueAnim)) spawnMangaSFX(renderedText);
-          if (htmlChanged && !isRollingUpdate && ITL.settings && (ITL.settings.typewriterEffect || ITL.settings.animationLevel === 'typewriter')) applyTypewriterEffect(currentTextElement);
-          
-          currentTextElement.style.opacity = '1';
-          currentTextElement.style.transform = 'translateY(0)';
-          markCaptionVisible();
-          
-          if (ITL.history) ITL.history.update(displayText, transData);
-          if (resVoicePlan && resVoicePlan.steps.length >= 2) {
-            ITL.voiceSync.startReveal({
-              plan: resVoicePlan,
-              onStep: (stepText) => {
-                if (activeSeq !== lastRenderedSeq || !currentTextElement || (ITL.settings && (ITL.settings.isSubtitleOverlayEnabled === false || ITL.settings.useNativeTranslation === true)) || ITL.isChannelMuted) return;
-                const prevStepPlain = lastRenderedPlainText;
-                const stepPayload = buildTransRenderPayload({ ...transData, translation: stepText, fullTranslation: transData.translation });
-                const stepChanged = setSubtitleHtmlIfChanged(stepPayload.fullHtml, stepPayload.shellPatch);
-                if (stepChanged) {
-                  const domPlain = (typeof Element !== 'undefined' && currentTextElement instanceof Element)
-                    ? (extractSlotPlainText(currentTextElement) || stepText)
-                    : stepText;
-                  if (typeof Element !== 'undefined' && currentTextElement instanceof Element) {
-                    applyRollingTailFade(currentTextElement, prevStepPlain, domPlain);
-                  }
-                  lastRenderedPlainText = domPlain;
-                }
+          const doPaintResult = () => {
+            if (capturedTrackEpoch !== trackModeEpoch) return;
+            if (isRollingUpdate) stabilizeRollingHeight(true);
+            const resultPayload = buildTransRenderPayload(initialTransData);
+            const prevPlainForTail = lastRenderedPlainText;
+            const htmlChanged = setSubtitleHtmlIfChanged(resultPayload.fullHtml, resultPayload.shellPatch);
+            const renderedText = initialTransData.translation || displayText;
+            const hadPendingCueAnim = pendingNewCueAnimation;
+            const shouldAnimate = isNewCue || hadPendingCueAnim;
+            if (!isRollingUpdate || hadPendingCueAnim) pendingNewCueAnimation = false;
+            if (htmlChanged) {
+              const domPlainForTail = (typeof Element !== 'undefined' && currentTextElement instanceof Element)
+                ? (extractSlotPlainText(currentTextElement) || renderedText)
+                : renderedText;
+              if ((isRollingUpdate || !shouldAnimate) && typeof Element !== 'undefined' && currentTextElement instanceof Element) {
+                applyRollingTailFade(currentTextElement, prevPlainForTail, domPlainForTail);
               }
-            });
-          }
+              lastRenderedPlainText = domPlainForTail;
+            }
+            applyEmotionClasses(renderedText, isRollingUpdate);
+            clampInitialFreeFloatingRender();
+            if (shouldAnimate && htmlChanged && (!isRollingUpdate || hadPendingCueAnim)) triggerCueAnimation();
+            if (htmlChanged && (!isRollingUpdate || hadPendingCueAnim)) spawnMangaSFX(renderedText);
+            if (htmlChanged && !isRollingUpdate && ITL.settings && (ITL.settings.typewriterEffect || ITL.settings.animationLevel === 'typewriter')) applyTypewriterEffect(currentTextElement);
+            
+            currentTextElement.style.opacity = '1';
+            currentTextElement.style.transform = 'translateY(0)';
+            markCaptionVisible();
+            
+            if (ITL.history) ITL.history.update(displayText, transData);
+            const paintStep = (stepText) => {
+              if (capturedTrackEpoch !== trackModeEpoch || activeSeq !== lastRenderedSeq || !currentTextElement || (ITL.settings && (ITL.settings.isSubtitleOverlayEnabled === false || ITL.settings.useNativeTranslation === true)) || ITL.isChannelMuted) return;
+              const prevStepPlain = lastRenderedPlainText;
+              const stepPayload = buildTransRenderPayload({ ...transData, translation: stepText, fullTranslation: transData.translation });
+              const stepChanged = setSubtitleHtmlIfChanged(stepPayload.fullHtml, stepPayload.shellPatch);
+              if (stepChanged) {
+                const domPlain = (typeof Element !== 'undefined' && currentTextElement instanceof Element)
+                  ? (extractSlotPlainText(currentTextElement) || stepText)
+                  : stepText;
+                if (typeof Element !== 'undefined' && currentTextElement instanceof Element) {
+                  applyRollingTailFade(currentTextElement, prevStepPlain, domPlain);
+                }
+                lastRenderedPlainText = domPlain;
+              }
+            };
+            if (resVoicePlan && resVoicePlan.steps.length >= 2) {
+              ITL.voiceSync.startReveal({ plan: resVoicePlan, onStep: paintStep });
+            } else if (wallPagePlan && wallPagePlan.steps.length >= 2) {
+              startWallClockPaging(wallPagePlan, activeSeq, paintStep);
+            }
+          };
+          runWithHoldPacing({
+            isNewCue,
+            isRollingUpdate,
+            forceRerender: isUserForceRerender,
+            fromStabilizer,
+            renderedText: initialTransData.translation || displayText,
+            paintFn: doPaintResult
+          });
         },
         onError: () => {
           stopPendingPulse();
+          if (capturedTrackEpoch !== trackModeEpoch) return;
           if (!currentText || !currentTextElement || (ITL.settings && (ITL.settings.isSubtitleOverlayEnabled === false || ITL.settings.useNativeTranslation === true)) || ITL.isChannelMuted) return;
           if (reqSeq <= lastRenderedSeq) return;
           if (text === currentText || isRollingOverlayMatch(text, currentText) || (Boolean(activeStitchSourceText) && displayText === activeStitchSourceText) || !currentTextElement.innerHTML) {
@@ -2518,6 +2741,7 @@ window.ImmerseTL = window.ImmerseTL || {};
   }
 
   function softHideOverlay() {
+    clearPendingCueAndTimers();
     cancelTypewriter(currentTextElement);
     cancelVoiceSyncReveal();
     stopPendingPulse();
@@ -2563,6 +2787,7 @@ window.ImmerseTL = window.ImmerseTL || {};
   }
 
   function clearOverlay() {
+    clearPendingCueAndTimers();
     if (controlsAvoidanceRaf) {
       if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(controlsAvoidanceRaf);
       controlsAvoidanceRaf = null;
@@ -2655,6 +2880,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     clampDragInBounds: clampOverlayDragInBounds,
     calculateControlsOffset: calculateControlsOffset,
     applyRollingTailFade: applyRollingTailFade,
+    bumpTrackEpoch: bumpTrackEpoch,
+    getTrackEpoch: () => trackModeEpoch,
+    renderCurrentVodCue: renderCurrentVodCue,
     stopPendingPulse: stopPendingPulse,
     cancelNativeCoalesce: cancelNativeCoalesce,
     softHide: softHideOverlay,

@@ -148,6 +148,24 @@ window.ImmerseTL = window.ImmerseTL || {};
   function dedupeRollingPhraseOverlap(text) {
     if (!text || typeof text !== 'string') return text || '';
     const trimmed = text.trim();
+    if (trimmed.length < 10) return trimmed;
+    const cjkCount = (trimmed.match(CJK_GLOBAL_REGEX) || []).length;
+    if (cjkCount >= 8) {
+      const maxLen = Math.min(18, Math.floor(trimmed.length / 2));
+      for (let i = 0; i <= trimmed.length - 8; i++) {
+        for (let len = maxLen; len >= 4; len--) {
+          if (i + len > trimmed.length) continue;
+          const chunk = trimmed.slice(i, i + len);
+          if ((chunk.match(CJK_GLOBAL_REGEX) || []).length < 4) continue;
+          const searchStart = i + len;
+          const searchEnd = Math.min(trimmed.length, searchStart + 8 + len);
+          const idx = trimmed.indexOf(chunk, searchStart);
+          if (idx !== -1 && idx < searchEnd) {
+            return (trimmed.slice(0, idx) + trimmed.slice(idx + len)).replace(/[\s\u3000]{2,}/g, ' ').trim();
+          }
+        }
+      }
+    }
     if (trimmed.length < 18) return trimmed;
     const words = trimmed.split(/\s+/);
     if (words.length < 6) return trimmed;
@@ -175,6 +193,45 @@ window.ImmerseTL = window.ImmerseTL || {};
       }
     }
     return trimmed;
+  }
+
+  function extractRollingDelta(prevText, nextText) {
+    const prev = String(prevText || '').trim();
+    const next = String(nextText || '').trim();
+    if (!prev || !next) return next;
+    if (next.startsWith(prev)) {
+      const tail = next.slice(prev.length).trim();
+      return tail.length >= 2 ? tail : next;
+    }
+    const maxChar = Math.min(prev.length, next.length, 24);
+    for (let c = maxChar; c >= 4; c--) {
+      const slice = next.slice(0, c);
+      if (prev.endsWith(slice) && (CJK_GLOBAL_REGEX.test(slice) || slice.includes(' '))) {
+        CJK_GLOBAL_REGEX.lastIndex = 0;
+        const tail = next.slice(c).trim();
+        return tail.length >= 2 ? tail : next;
+      }
+    }
+    CJK_GLOBAL_REGEX.lastIndex = 0;
+    const pWords = prev.split(/\s+/);
+    const nWords = next.split(/\s+/);
+    if (pWords.length >= 2 && nWords.length >= 2) {
+      const norm = (w) => w.toLowerCase().replace(/[^a-z0-9'\u3040-\u9fff]+/gi, '');
+      const maxW = Math.min(pWords.length, nWords.length, 8);
+      for (let k = maxW; k >= 2; k--) {
+        let ok = true;
+        for (let i = 0; i < k; i++) {
+          const a = norm(pWords[pWords.length - k + i]);
+          const b = norm(nWords[i]);
+          if (!a || a !== b) { ok = false; break; }
+        }
+        if (ok) {
+          const tail = nWords.slice(k).join(' ').trim();
+          return tail.length >= 2 ? tail : next;
+        }
+      }
+    }
+    return next;
   }
 
   function joinCaptionSegments(segments) {
@@ -484,6 +541,7 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   ITL.captionProcessor = {
     dedupeRollingPhraseOverlap,
+    extractRollingDelta,
     isNewDialogueCue: isNewDialogueCue,
     chunkCaptionText: chunkCaptionText,
     estimateWordCount: estimateWordCount,
@@ -502,6 +560,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       filterAudioTags,
       joinCaptionSegments,
       dedupeRollingPhraseOverlap,
+      extractRollingDelta,
       repairUnspacedEnglishTokens,
       cleanCaptionPunctuation
     };

@@ -169,11 +169,42 @@ window.ImmerseTL = window.ImmerseTL || {};
   let settingsPatchEpoch = 0;
   const preHydrationPatchedKeys = new Set();
 
-  function syncYouTubeCaptionTrack(force = false) {
+  function getActiveDisplayModeForBridge() {
+    const s = ITL.settings || {};
+    const isShorts = Boolean(typeof location !== 'undefined' && typeof location.pathname === 'string' && location.pathname.startsWith('/shorts/'));
+    if (isShorts && (s.shortsTranslateMode === 'default' || s.shortsTranslateMode === 'dual')) {
+      return s.shortsTranslateMode;
+    }
+    return s.translateMode || 'default';
+  }
+
+  function writeSmartTrackConfigToDom(cfg) {
+    try {
+      if (typeof document !== 'undefined' && document.documentElement && document.documentElement.dataset) {
+        document.documentElement.dataset.itlSmartTrackConfig = JSON.stringify(cfg);
+      }
+    } catch (e) {}
+  }
+
+  function syncYouTubeCaptionTrack(force = false, opts = {}) {
     if (suppressTrackSyncBroadcast) return;
     if (!ITL.settings || ITL.settings.isSubtitleOverlayEnabled === false || ITL.isChannelMuted) return;
+    const displayMode = getActiveDisplayModeForBridge();
+    const dualRefMode = ITL.settings.dualTopTrack || 'auto';
+    const targetLang = ITL.settings.targetLang || 'en';
+    const userModeChange = Boolean(opts && opts.userModeChange === true);
+    writeSmartTrackConfigToDom({
+      type: 'SET_CAPTION_TRACK',
+      targetLang,
+      displayMode,
+      dualRefMode,
+      userModeChange,
+      ts: Date.now()
+    });
     if (ITL.settings.useNativeTranslation === true) {
-      dispatchYouTubeTrackSync({ mode: 'translate', targetLang: ITL.settings.targetLang || 'id', force: Boolean(force) });
+      const payload = { mode: 'translate', targetLang: ITL.settings.targetLang || 'id' };
+      if (force) payload.force = true;
+      dispatchYouTubeTrackSync(payload);
     } else {
       dispatchYouTubeTrackSync({ mode: 'original' });
     }
@@ -294,6 +325,29 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (!detail) return;
       if (ITL.translator && typeof ITL.translator.setTrackSourceLang === 'function') {
         ITL.translator.setTrackSourceLang(detail.lang || '');
+      }
+    });
+
+    window.addEventListener('itl-yt-track-switched', (ev) => {
+      const detail = parseBridgeDetail(ev && ev.detail);
+      if (!detail) return;
+      if (ITL.voiceSync && typeof ITL.voiceSync.resetCuesForTrackSwitch === 'function') {
+        ITL.voiceSync.resetCuesForTrackSwitch(detail.videoId || '');
+      }
+      if (ITL.translationTrigger && typeof ITL.translationTrigger.invalidateCurrentRequest === 'function') {
+        ITL.translationTrigger.invalidateCurrentRequest();
+      }
+      if (ITL.overlay && typeof ITL.overlay.bumpTrackEpoch === 'function') {
+        ITL.overlay.bumpTrackEpoch();
+      }
+      if (ITL.cueStabilizer && typeof ITL.cueStabilizer.cleanup === 'function') {
+        ITL.cueStabilizer.cleanup();
+      }
+      if (ITL.translator) {
+        if (typeof ITL.translator.cancelVodPrefetch === 'function') ITL.translator.cancelVodPrefetch();
+        if (typeof ITL.translator.resetContext === 'function') ITL.translator.resetContext();
+        if (typeof ITL.translator.clearCache === 'function') ITL.translator.clearCache();
+        if (typeof ITL.translator.setTrackSourceLang === 'function') ITL.translator.setTrackSourceLang(detail.lang || '');
       }
     });
   }
@@ -569,11 +623,17 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
 
     const canSyncTrack = ITL.settings.isSubtitleOverlayEnabled !== false && !ITL.isChannelMuted;
+    const anyDisplayOrModeChanged = Boolean(modeChanged || shortsModeChanged || dualTrackChanged);
+    if (anyDisplayOrModeChanged || targetLangChanged || nativeChanged) {
+      if (ITL.overlay && typeof ITL.overlay.bumpTrackEpoch === 'function') {
+        ITL.overlay.bumpTrackEpoch();
+      }
+    }
     if (!suppressTrackSyncBroadcast && canSyncTrack) {
       if (ITL.settings.useNativeTranslation === true && (nativeChanged || targetLangChanged)) {
-        dispatchYouTubeTrackSync({ mode: 'translate', targetLang: ITL.settings.targetLang || 'id' });
-      } else if (!ITL.settings.useNativeTranslation && (needsDualRetranslate || targetLangChanged)) {
-        dispatchYouTubeTrackSync({ mode: 'original' });
+        syncYouTubeCaptionTrack(false, { userModeChange: true });
+      } else if (!ITL.settings.useNativeTranslation && (needsDualRetranslate || anyDisplayOrModeChanged || targetLangChanged || nativeChanged)) {
+        syncYouTubeCaptionTrack(false, { userModeChange: anyDisplayOrModeChanged || targetLangChanged || nativeChanged });
       }
     }
 
@@ -709,9 +769,11 @@ window.ImmerseTL = window.ImmerseTL || {};
       ITL.overlay.applyThemeAndStyles(true, false);
     }
 
-    if (needsDualRetranslate) {
+    if (needsDualRetranslate || anyDisplayOrModeChanged) {
       if (ITL.cueStabilizer && typeof ITL.cueStabilizer.retranslateCurrentCue === 'function' && ITL.cueStabilizer.currentText) {
         ITL.cueStabilizer.retranslateCurrentCue();
+      } else if (ITL.overlay && typeof ITL.overlay.renderCurrentVodCue === 'function' && ITL.overlay.renderCurrentVodCue()) {
+        // Rendered active VOD cue immediately
       } else if (ITL.captionSource && typeof ITL.captionSource.syncCurrentCaption === 'function') {
         ITL.captionSource.syncCurrentCaption();
       }
@@ -965,18 +1027,34 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
   }
 
-  ITL.asrMismatchState = { mismatch: false, activeLang: '', audioLang: '' };
+  ITL.asrMismatchState = {
+    mismatch: false,
+    activeLang: '',
+    audioLang: '',
+    onlyAutoEn: false,
+    hasJaTrack: false,
+    romajiAvailable: false,
+    activeSourceLang: ''
+  };
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('itl-yt-asr-mismatch', (ev) => {
       const d = parseBridgeDetail(ev && ev.detail);
-      ITL.asrMismatchState = (d && d.mismatch)
-        ? { mismatch: true, activeLang: String(d.activeLang || ''), audioLang: String(d.audioLang || '') }
-        : { mismatch: false, activeLang: '', audioLang: '' };
+      ITL.asrMismatchState = d
+        ? {
+            mismatch: Boolean(d.mismatch && !d.hasJaTrack),
+            activeLang: String(d.activeLang || ''),
+            audioLang: String(d.audioLang || ''),
+            onlyAutoEn: Boolean(d.onlyAutoEn),
+            hasJaTrack: Boolean(d.hasJaTrack),
+            romajiAvailable: Boolean(d.romajiAvailable || d.hasJaTrack),
+            activeSourceLang: String(d.activeSourceLang || '')
+          }
+        : { mismatch: false, activeLang: '', audioLang: '', onlyAutoEn: false, hasJaTrack: false, romajiAvailable: false, activeSourceLang: '' };
     });
   }
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('yt-navigate-finish', () => {
-      ITL.asrMismatchState = { mismatch: false, activeLang: '', audioLang: '' };
+      ITL.asrMismatchState = { mismatch: false, activeLang: '', audioLang: '', onlyAutoEn: false, hasJaTrack: false, romajiAvailable: false, activeSourceLang: '' };
     });
   }
 
