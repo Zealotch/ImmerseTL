@@ -36,7 +36,7 @@
 
     function populateCustomPresetsUI() {
       if (!myPresetsGroup) return;
-      myPresetsGroup.innerHTML = '';
+      myPresetsGroup.textContent = '';
       const entries = Object.entries(customPresets);
       if (entries.length === 0) {
         const hintOpt = document.createElement('option');

@@ -75,7 +75,7 @@
           return;
         }
         isPinnedListDirty = false;
-        channelPinnedList.innerHTML = '';
+        channelPinnedList.textContent = '';
         if (keys.length === 0 && disabledChannelsList.length === 0) {
           const empty = document.createElement('div');
           empty.className = 'gd-empty';

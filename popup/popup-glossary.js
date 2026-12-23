@@ -64,7 +64,7 @@
     function renderGlossaryDrawer() {
       if (glossaryCountBadge) glossaryCountBadge.textContent = String(customGlossaryList.length);
       if (!glossaryListEl) return;
-      glossaryListEl.innerHTML = '';
+      glossaryListEl.textContent = '';
 
       const q = glossarySearchInput ? (glossarySearchInput.value || '').trim().toLowerCase() : '';
       const filtered = q
@@ -231,7 +231,9 @@
         titleSpan.appendChild(builtInCount);
         const chevSpan = document.createElement('span');
         chevSpan.className = 'gd-chev-wrap';
-        chevSpan.innerHTML = isExpanded ? SVG_CHEV_DOWN : SVG_CHEV_RIGHT;
+        if (commonApi && typeof commonApi.renderSafeNodes === 'function') {
+          commonApi.renderSafeNodes(chevSpan, isExpanded ? SVG_CHEV_DOWN : SVG_CHEV_RIGHT);
+        }
         toggleBtn.appendChild(titleSpan);
         toggleBtn.appendChild(chevSpan);
         toggleBtn.addEventListener('click', () => {
@@ -249,7 +251,9 @@
           const autoLabel = document.createElement('span');
           autoLabel.className = 'gd-pack-title-wrap';
           const autoIcoWrap = document.createElement('span');
-          autoIcoWrap.innerHTML = SVG_TARGET;
+          if (commonApi && typeof commonApi.renderSafeNodes === 'function') {
+            commonApi.renderSafeNodes(autoIcoWrap, SVG_TARGET);
+          }
           const autoTextSpan = document.createElement('span');
           autoTextSpan.textContent = tr('lblAutoDetectPack') || 'Auto-Detect Game Pack';
           autoLabel.appendChild(autoIcoWrap.firstChild);
@@ -307,7 +311,9 @@
             const packLabel = document.createElement('span');
             packLabel.className = 'gd-pack-title-wrap';
             const chevWrap = document.createElement('span');
-            chevWrap.innerHTML = isPackOpen ? SVG_CHEV_DOWN : SVG_CHEV_RIGHT;
+            if (commonApi && typeof commonApi.renderSafeNodes === 'function') {
+              commonApi.renderSafeNodes(chevWrap, isPackOpen ? SVG_CHEV_DOWN : SVG_CHEV_RIGHT);
+            }
             const nameSpan = document.createElement('span');
             nameSpan.textContent = p.label;
             const cntSpan = document.createElement('span');

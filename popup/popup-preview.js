@@ -108,66 +108,114 @@
         featurePreviewBadge.textContent = labelMap[activeFeaturePreviewId] || tr('lblFeaturePreview') || 'Hover any feature to preview';
       }
 
+      const makeEl = (tag, cls, txt) => {
+        const el = document.createElement(tag);
+        if (cls) el.className = cls;
+        if (txt !== undefined) el.textContent = txt;
+        return el;
+      };
+      const setPreviewPill = (pill) => {
+        featurePreviewCanvas.textContent = '';
+        featurePreviewCanvas.appendChild(pill);
+      };
+
       switch (activeFeaturePreviewId) {
-        case 'useNativeTranslation':
-          featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill"><span class="fp-instant-tag">0ms</span>Original YouTube CC (Instant)</div>';
+        case 'useNativeTranslation': {
+          const pill = makeEl('div', 'fp-sub-pill');
+          pill.appendChild(makeEl('span', 'fp-instant-tag', '0ms'));
+          pill.appendChild(document.createTextNode('Original YouTube CC (Instant)'));
+          setPreviewPill(pill);
           break;
-        case 'voiceSyncExtension':
-          featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill"><span class="fp-instant-tag">Word Sync</span>Paced with speech &amp; smart hold</div>';
+        }
+        case 'voiceSyncExtension': {
+          const pill = makeEl('div', 'fp-sub-pill');
+          pill.appendChild(makeEl('span', 'fp-instant-tag', 'Word Sync'));
+          pill.appendChild(document.createTextNode('Paced with speech & smart hold'));
+          setPreviewPill(pill);
           break;
-        case 'voiceSyncYtInstant':
-          featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill"><span class="fp-instant-tag">Cue Sync</span>0ms short lines &amp; smooth burst pacing</div>';
+        }
+        case 'voiceSyncYtInstant': {
+          const pill = makeEl('div', 'fp-sub-pill');
+          pill.appendChild(makeEl('span', 'fp-instant-tag', 'Cue Sync'));
+          pill.appendChild(document.createTextNode('0ms short lines & smooth burst pacing'));
+          setPreviewPill(pill);
           break;
+        }
         case 'subtitleDelayMs': {
           const delaySelect = typeof document !== 'undefined' ? document.getElementById('subtitleDelayMs') : null;
           const rawVal = delaySelect ? String(delaySelect.value || '0') : '0';
           const tag = rawVal === '0' ? '0ms' : `+${Number(rawVal) / 1000}s`;
-          featurePreviewCanvas.textContent = '';
-          const pill = document.createElement('div');
-          pill.className = 'fp-sub-pill';
-          const tagEl = document.createElement('span');
-          tagEl.className = 'fp-instant-tag';
-          tagEl.textContent = tag;
-          pill.appendChild(tagEl);
+          const pill = makeEl('div', 'fp-sub-pill');
+          pill.appendChild(makeEl('span', 'fp-instant-tag', tag));
           pill.appendChild(document.createTextNode('Delays early CC to match speech'));
-          featurePreviewCanvas.appendChild(pill);
+          setPreviewPill(pill);
           break;
         }
         case 'isFreeFloating':
-          featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill fp-floating-pill">Drag anywhere on screen</div>';
+          setPreviewPill(makeEl('div', 'fp-sub-pill fp-floating-pill', 'Drag anywhere on screen'));
           break;
-        case 'showHoverToolbar':
-          featurePreviewCanvas.innerHTML = '<div class="fp-mini-toolbar"><span>A-</span><span>A+</span><span>|</span><b>Dual</b><span>|</span><span>Lock</span></div><div class="fp-sub-pill">Hover subtitle for quick controls</div>';
+        case 'showHoverToolbar': {
+          featurePreviewCanvas.textContent = '';
+          const tb = makeEl('div', 'fp-mini-toolbar');
+          [['span', 'A-'], ['span', 'A+'], ['span', '|'], ['b', 'Dual'], ['span', '|'], ['span', 'Lock']].forEach(([t, v]) => tb.appendChild(makeEl(t, '', v)));
+          featurePreviewCanvas.appendChild(tb);
+          featurePreviewCanvas.appendChild(makeEl('div', 'fp-sub-pill', 'Hover subtitle for quick controls'));
           break;
-        case 'pendingPulseEnabled':
-          featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill">Translating next sentence...<span class="fp-pending-pulse"></span></div>';
+        }
+        case 'pendingPulseEnabled': {
+          const pill = makeEl('div', 'fp-sub-pill');
+          pill.appendChild(document.createTextNode('Translating next sentence...'));
+          pill.appendChild(makeEl('span', 'fp-pending-pulse'));
+          setPreviewPill(pill);
           break;
-        case 'showHistory':
-          featurePreviewCanvas.innerHTML = '<div class="fp-history-box"><div class="fp-history-row"><span class="fp-history-ts">01:12</span><span>Hello everyone!</span></div><div class="fp-history-row"><span class="fp-history-ts">01:18</span><span>Click timestamp to jump</span></div></div>';
+        }
+        case 'showHistory': {
+          const box = makeEl('div', 'fp-history-box');
+          [['01:12', 'Hello everyone!'], ['01:18', 'Click timestamp to jump']].forEach(([ts, txt]) => {
+            const row = makeEl('div', 'fp-history-row');
+            row.appendChild(makeEl('span', 'fp-history-ts', ts));
+            row.appendChild(makeEl('span', '', txt));
+            box.appendChild(row);
+          });
+          setPreviewPill(box);
           break;
+        }
         case 'ambientGlowEnabled':
-          featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill fp-ambient-pill">Aura syncs with video colors</div>';
+          setPreviewPill(makeEl('div', 'fp-sub-pill fp-ambient-pill', 'Aura syncs with video colors'));
           break;
-        case 'wordGlowEnabled':
-          featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill">Cleared at <span class="fp-glow-word">"100%"</span> speed!</div>';
+        case 'wordGlowEnabled': {
+          const pill = makeEl('div', 'fp-sub-pill');
+          pill.appendChild(document.createTextNode('Cleared at '));
+          pill.appendChild(makeEl('span', 'fp-glow-word', '"100%"'));
+          pill.appendChild(document.createTextNode(' speed!'));
+          setPreviewPill(pill);
           break;
-        case 'autoEmojiEnabled':
-          featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill">Haha that was amazing!<span class="fp-emoji-pop">😂✨</span></div>';
+        }
+        case 'autoEmojiEnabled': {
+          const pill = makeEl('div', 'fp-sub-pill');
+          pill.appendChild(document.createTextNode('Haha that was amazing!'));
+          pill.appendChild(makeEl('span', 'fp-emoji-pop', '😂✨'));
+          setPreviewPill(pill);
           break;
+        }
         case 'typewriterEffect': {
-          featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill"><span id="fpTypeText"></span><span class="fp-caret">▌</span></div>';
-          const target = featurePreviewCanvas.querySelector('#fpTypeText');
+          const pill = makeEl('div', 'fp-sub-pill');
+          const target = makeEl('span', '');
+          target.id = 'fpTypeText';
+          pill.appendChild(target);
+          pill.appendChild(makeEl('span', 'fp-caret', '▌'));
+          setPreviewPill(pill);
           const fullText = 'Welcome to the RPG world...';
           let idx = 0;
           featureTypewriterTimer = setInterval(() => {
             idx += 1;
-            if (target) target.textContent = fullText.slice(0, idx);
+            target.textContent = fullText.slice(0, idx);
             if (idx >= fullText.length) stopFeaturePreviewTimers();
           }, 42);
           break;
         }
         case 'emotionDetection':
-          featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill fp-emotion-sing">♪ La la la~ Singing tone! ♪</div>';
+          setPreviewPill(makeEl('div', 'fp-sub-pill fp-emotion-sing', '♪ La la la~ Singing tone! ♪'));
           break;
         case 'mangaSfxEnabled': {
           featurePreviewCanvas.textContent = '';

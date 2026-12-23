@@ -133,8 +133,8 @@ window.ImmerseTL = window.ImmerseTL || {};
       }
     }
     const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
-    if (commonApi && typeof commonApi.setSafeMarkup === 'function') {
-      commonApi.setSafeMarkup(currentTextElement, html);
+    if (commonApi && typeof commonApi.renderSafeNodes === 'function') {
+      commonApi.renderSafeNodes(currentTextElement, html);
     } else {
       currentTextElement.textContent = String(html == null ? '' : html);
       if (typeof Reflect === 'object' && 'innerHTML' in currentTextElement) {
@@ -709,7 +709,9 @@ window.ImmerseTL = window.ImmerseTL || {};
       }
     }
     if (tbBtnLock) {
-      tbBtnLock.innerHTML = isLocked ? LOCKED_ICON_SVG : UNLOCKED_ICON_SVG;
+      if (window.ImmerseTL_Common && typeof window.ImmerseTL_Common.renderSafeNodes === 'function') {
+      window.ImmerseTL_Common.renderSafeNodes(tbBtnLock, isLocked ? LOCKED_ICON_SVG : UNLOCKED_ICON_SVG);
+    }
       tbBtnLock.title = isLocked
         ? getUiText('tbTipUnlock', 'Unlock subtitle position')
         : getUiText('tbTipLock', 'Lock subtitle position');
@@ -1042,7 +1044,10 @@ window.ImmerseTL = window.ImmerseTL || {};
         overlayElement.classList.remove('itl-has-caption');
       }
       if (currentTextElement) {
-        currentTextElement.innerHTML = "";
+        currentTextElement.textContent = '';
+      if (typeof Reflect === 'object' && 'innerHTML' in currentTextElement && typeof currentTextElement.childNodes === 'undefined') {
+        Reflect.set(currentTextElement, 'innerHTML', '');
+      }
       }
       syncCinemaScrim();
       document.documentElement.classList.remove('immerselt-custom-subtitles-enabled');
@@ -2369,7 +2374,10 @@ window.ImmerseTL = window.ImmerseTL || {};
         pendingNewCueAnimation = true;
       }
       if (!currentTextElement.innerHTML) {
-         currentTextElement.innerHTML = "";
+         currentTextElement.textContent = '';
+      if (typeof Reflect === 'object' && 'innerHTML' in currentTextElement && typeof currentTextElement.childNodes === 'undefined') {
+        Reflect.set(currentTextElement, 'innerHTML', '');
+      }
          currentTextElement.style.opacity = '0';
          if (overlayElement && overlayElement.classList) {
            overlayElement.classList.remove('itl-has-caption');
@@ -2530,7 +2538,10 @@ window.ImmerseTL = window.ImmerseTL || {};
     isOverlayHovered = false;
     if (currentTextElement) {
       currentTextElement.style.opacity = '0';
-      currentTextElement.innerHTML = '';
+      currentTextElement.textContent = '';
+      if (typeof Reflect === 'object' && 'innerHTML' in currentTextElement && typeof currentTextElement.childNodes === 'undefined') {
+        Reflect.set(currentTextElement, 'innerHTML', '');
+      }
     }
     if (overlayElement && overlayElement.classList) {
       overlayElement.classList.remove('itl-has-caption');
@@ -2540,7 +2551,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       ? document.getElementById('itl-manga-sfx-layer')
       : null;
     if (sfxLayer) {
-      sfxLayer.innerHTML = '';
+      sfxLayer.textContent = '';
     }
   }
 

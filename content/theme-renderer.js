@@ -376,8 +376,8 @@ window.ImmerseTL = window.ImmerseTL || {};
     const strippedHtml = hasSpeaker ? stripLeadingSpeakerHtml(htmlContent) : htmlContent;
     const setMarkup = (el, h) => {
       const c = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
-      if (c && typeof c.setSafeMarkup === 'function') {
-        c.setSafeMarkup(el, h);
+      if (c && typeof c.renderSafeNodes === 'function') {
+        c.renderSafeNodes(el, h);
       } else if (el) {
         const s = String(h == null ? '' : h);
         el.textContent = s;

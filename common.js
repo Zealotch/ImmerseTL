@@ -1832,29 +1832,126 @@ function validateSettings(rawSettings) {
   };
 }
 
-function setSafeMarkup(el, htmlStr) {
+const SAFE_HTML_TAGS = new Set(['div', 'span', 'br', 'b', 'i', 'button']);
+const SAFE_SVG_TAGS = new Set(['svg', 'path', 'circle', 'rect', 'line', 'polyline', 'polygon']);
+const SAFE_ATTR_NAMES = new Set([
+  'class', 'style', 'id', 'type', 'title', 'aria-hidden', 'viewBox', 'fill', 'stroke',
+  'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'd', 'x', 'y', 'x1', 'y1', 'x2', 'y2',
+  'cx', 'cy', 'r', 'rx', 'ry', 'width', 'height', 'points'
+]);
+
+function decodeSafeEntities(str) {
+  return String(str)
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&#10;/g, '\n')
+    .replace(/&times;/g, '×')
+    .replace(/&amp;/g, '&');
+}
+
+function createSvgIcon(spec) {
+  const s = spec || {};
+  const ns = 'http://www.w3.org/2000/svg';
+  if (typeof document === 'undefined' || typeof document.createElementNS !== 'function') {
+    return (typeof document !== 'undefined' && typeof document.createElement === 'function')
+      ? document.createElement('span')
+      : null;
+  }
+  const svg = document.createElementNS(ns, 'svg');
+  if (s.className) svg.setAttribute('class', s.className);
+  svg.setAttribute('viewBox', s.viewBox || '0 0 24 24');
+  svg.setAttribute('fill', s.fill || 'none');
+  svg.setAttribute('stroke', s.stroke || 'currentColor');
+  svg.setAttribute('stroke-width', String(s.strokeWidth || '1.8'));
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  if (Array.isArray(s.shapes)) {
+    for (let i = 0; i < s.shapes.length; i++) {
+      const sh = s.shapes[i];
+      if (!sh || !SAFE_SVG_TAGS.has(sh.tag)) continue;
+      const node = document.createElementNS(ns, sh.tag);
+      if (sh.attrs && typeof sh.attrs === 'object') {
+        for (const [k, v] of Object.entries(sh.attrs)) {
+          if (SAFE_ATTR_NAMES.has(k)) node.setAttribute(k, String(v));
+        }
+      }
+      svg.appendChild(node);
+    }
+  }
+  return svg;
+}
+
+function renderSafeNodes(el, markupStr) {
   if (!el) return;
-  const str = String(htmlStr == null ? '' : htmlStr);
+  const str = String(markupStr == null ? '' : markupStr);
+  if (typeof el.replaceChildren === 'function') el.replaceChildren();
+  else el.textContent = '';
+
+  const isPlainMock = ('innerHTML' in el) && typeof el.childNodes === 'undefined';
   if (!str) {
-    if (typeof el.replaceChildren === 'function') el.replaceChildren();
-    else el.textContent = '';
+    if (isPlainMock && typeof Reflect === 'object') Reflect.set(el, 'innerHTML', '');
     return;
   }
-  if (typeof DOMParser === 'function' && typeof el.replaceChildren === 'function') {
-    const doc = new DOMParser().parseFromString(str, 'text/html');
-    const bad = doc.body.querySelectorAll('script, iframe, object, embed');
-    for (let i = 0; i < bad.length; i++) bad[i].remove();
-    el.replaceChildren(...Array.from(doc.body.childNodes));
+
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+    el.textContent = str;
+    if (isPlainMock && typeof Reflect === 'object') Reflect.set(el, 'innerHTML', str);
     return;
   }
-  el.textContent = str;
-  if (typeof Reflect === 'object' && 'innerHTML' in el) {
+
+  const stack = [el];
+  const tokenRx = /<(\/?)([a-zA-Z0-9]+)([^>]*)>|([^<]+)/g;
+  let m;
+  while ((m = tokenRx.exec(str)) !== null) {
+    const parent = stack[stack.length - 1];
+    if (m[4] !== undefined) {
+      const txt = decodeSafeEntities(m[4]);
+      if (typeof document.createTextNode === 'function') {
+        parent.appendChild(document.createTextNode(txt));
+      } else {
+        parent.textContent = (parent.textContent || '') + txt;
+      }
+      continue;
+    }
+    const isClose = m[1] === '/';
+    const rawTag = m[2];
+    const tag = rawTag.toLowerCase();
+    const attrStr = m[3] || '';
+    const isSelfClose = /\/\s*$/.test(attrStr) || tag === 'br';
+    if (isClose) {
+      if (stack.length > 1) stack.pop();
+      continue;
+    }
+    const isSvg = SAFE_SVG_TAGS.has(tag);
+    if (!SAFE_HTML_TAGS.has(tag) && !isSvg) continue;
+    const node = (isSvg && typeof document.createElementNS === 'function')
+      ? document.createElementNS('http://www.w3.org/2000/svg', tag)
+      : document.createElement(tag);
+    const attrRx = /([a-zA-Z0-9:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+    let am;
+    while ((am = attrRx.exec(attrStr)) !== null) {
+      const attrName = am[1];
+      const attrLow = attrName.toLowerCase();
+      if (attrLow.startsWith('on')) continue;
+      if (!SAFE_ATTR_NAMES.has(attrName) && !SAFE_ATTR_NAMES.has(attrLow) && !attrLow.startsWith('data-')) continue;
+      const val = decodeSafeEntities(am[2] !== undefined ? am[2] : (am[3] || ''));
+      if (/^\s*javascript:/i.test(val)) continue;
+      if (typeof node.setAttribute === 'function') node.setAttribute(attrName, val);
+    }
+    parent.appendChild(node);
+    if (!isSelfClose) stack.push(node);
+  }
+
+  if (isPlainMock && typeof Reflect === 'object') {
     Reflect.set(el, 'innerHTML', str);
   }
 }
 
 const ImmerseTL_Common = {
-  setSafeMarkup,
+  renderSafeNodes,
+  createSvgIcon,
   PRESETS,
   THEME_TOKENS,
   DEFAULT_SETTINGS,

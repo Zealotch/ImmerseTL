@@ -112,22 +112,24 @@ const jsFiles = collectRuntimeJs(path.join(DIST, 'chromium'));
 const hardFails = [];
 let catA = 0;
 let catB = 0;
-const catBList = [];
+const innerHtmlList = [];
 for (const full of jsFiles) {
   const rel = path.relative(path.join(DIST, 'chromium'), full).split(path.sep).join('/');
   const lines = fs.readFileSync(full, 'utf8').split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (/\beval\s*\(|new\s+Function\s*\(|document\.write\s*\(|\.outerHTML\s*=|insertAdjacentHTML\s*\(/.test(line)) {
-      hardFails.push(`${rel}:${i + 1}: ${line.trim()}`);
+    const trimmed = line.trim();
+    if (trimmed.startsWith('//') || trimmed.startsWith('*')) continue;
+    if (/\beval\s*\(|new\s+Function\s*\(|document\.write\s*\(|\.outerHTML\s*=|insertAdjacentHTML\s*\(|\bDOMParser\b|\bparseFromString\s*\(|\bcreateContextualFragment\s*\(|createElement\s*\(\s*['"]svg['"]\s*\)/.test(line)) {
+      hardFails.push(`${rel}:${i + 1}: ${trimmed}`);
     }
     if (/\.innerHTML\s*=/.test(line)) {
       if (/=\s*['"`]\s*['"`]\s*;?|=\s*'&times;'|=\s*SVG_|=\s*isLocked\s*\?|=\s*isExpanded\s*\?|=\s*isPackOpen\s*\?|=\s*isPreviewLightBg\s*\?|=\s*'<div/.test(line)) {
         catA++;
       } else {
         catB++;
-        catBList.push(`${rel}:${i + 1}`);
       }
+      innerHtmlList.push(`${rel}:${i + 1}`);
     }
   }
 }
@@ -135,8 +137,8 @@ if (hardFails.length > 0) {
   console.error('[verify] AMO HARD FAIL:\n' + hardFails.join('\n'));
   process.exit(1);
 }
-console.log(`[verify] AMO scan: 0 eval/Function/document.write/outerHTML/insertAdjacentHTML | innerHTML Cat-A=${catA}, Cat-B=${catB}`);
-if (strictAmo && catB > 0) {
-  console.error('[verify] --strict-amo failed due to dynamic innerHTML:\n' + catBList.join('\n'));
+console.log(`[verify] AMO scan: 0 forbidden DOM/eval/DOMParser patterns | innerHTML Cat-A=${catA}, Cat-B=${catB}`);
+if (strictAmo && (catB > 0 || catA > 0)) {
+  console.error('[verify] --strict-amo failed due to innerHTML assignments:\n' + innerHtmlList.join('\n'));
   process.exit(1);
 }

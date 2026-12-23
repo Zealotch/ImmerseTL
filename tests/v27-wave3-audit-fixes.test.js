@@ -285,9 +285,30 @@ test('Wave 3 [S5-1..S5-5]: popup preset keys, pendingPulse preview, live storage
   const prevWindow = global.window;
   const prevDoc = global.document;
   try {
-    const canvas = { innerHTML: '', querySelector: () => null };
+    const makeNode = (tag) => ({
+      tagName: String(tag || '').toUpperCase(),
+      className: '',
+      textContent: '',
+      children: [],
+      appendChild(c) { this.children.push(c); return c; }
+    });
+    const canvas = {
+      innerHTML: '',
+      textContent: '',
+      children: [],
+      querySelector: () => null,
+      appendChild(c) {
+        this.children.push(c);
+        this.innerHTML += c.className + ' ' + (c.textContent || '') + (Array.isArray(c.children) ? c.children.map((x) => x.className || '').join(' ') : '');
+        return c;
+      }
+    };
     const badge = { textContent: '' };
-    global.document = { getElementById: () => null };
+    global.document = {
+      getElementById: () => null,
+      createElement: makeNode,
+      createTextNode: (t) => ({ nodeType: 3, textContent: String(t), className: '' })
+    };
     global.window = {};
     delete require.cache[require.resolve('../popup/popup-preview.js')];
     require('../popup/popup-preview.js');

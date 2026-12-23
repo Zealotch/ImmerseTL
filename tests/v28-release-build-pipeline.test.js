@@ -82,10 +82,10 @@ test('release workflow and store docs exist and contain required sections', () =
   assert.ok(listing.includes('Reviewer Testing Notes'));
 });
 
-test('strict AMO scan passes with 0 Cat-B innerHTML and 0 raw createElement("svg") in runtime', () => {
+test('strict AMO scan passes with 0 innerHTML, 0 DOMParser/setSafeMarkup, and 0 raw createElement("svg") in runtime', () => {
   const res = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'verify-release.mjs'), '--strict-amo'], { encoding: 'utf8' });
   assert.equal(res.status, 0, res.stderr || res.stdout);
-  assert.ok(res.stdout.includes('Cat-B=0'), res.stdout);
+  assert.ok(res.stdout.includes('Cat-A=0, Cat-B=0'), res.stdout);
 
   const checkDir = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -94,15 +94,19 @@ test('strict AMO scan passes with 0 Cat-B innerHTML and 0 raw createElement("svg
       else if (entry.isFile() && entry.name.endsWith('.js')) {
         const src = fs.readFileSync(full, 'utf8');
         assert.ok(!/createElement\s*\(\s*['"]svg['"]\s*\)/i.test(src), `Raw createElement('svg') found in ${full}`);
+        assert.ok(!/\bDOMParser\b|\bparseFromString\b|\bcreateContextualFragment\b|\bsetSafeMarkup\b/.test(src), `Forbidden parser/wrapper found in ${full}`);
       }
     }
   };
   checkDir(path.join(DIST, 'chromium'));
 
   const common = require('../common.js');
+  assert.equal(typeof common.renderSafeNodes, 'function');
+  assert.equal(typeof common.createSvgIcon, 'function');
+  assert.equal(common.setSafeMarkup, undefined);
   const mockEl = { textContent: '', innerHTML: '' };
-  common.setSafeMarkup(mockEl, '<span>Safe</span>');
+  common.renderSafeNodes(mockEl, '<span>Safe</span>');
   assert.equal(mockEl.innerHTML, '<span>Safe</span>');
-  common.setSafeMarkup(mockEl, '');
+  common.renderSafeNodes(mockEl, '');
   assert.equal(mockEl.textContent, '');
 });

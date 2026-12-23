@@ -480,7 +480,9 @@ window.ImmerseTL = window.ImmerseTL || {};
 
     const headerIcon = document.createElement('span');
     headerIcon.className = 'yt-history-header-ico';
-    headerIcon.innerHTML = SVG_HIST_DOC;
+    if (window.ImmerseTL_Common && typeof window.ImmerseTL_Common.renderSafeNodes === 'function') {
+      window.ImmerseTL_Common.renderSafeNodes(headerIcon, SVG_HIST_DOC);
+    }
 
     const headerTitle = document.createElement('div');
     headerTitle.className = 'yt-history-header-title';
@@ -521,7 +523,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     // Export Button (toggles format chooser)
     const exportBtn = document.createElement('button');
     exportBtn.className = 'yt-history-btn yt-history-export-btn';
-    exportBtn.innerHTML = SVG_HIST_EXPORT;
+    if (window.ImmerseTL_Common && typeof window.ImmerseTL_Common.renderSafeNodes === 'function') {
+      window.ImmerseTL_Common.renderSafeNodes(exportBtn, SVG_HIST_EXPORT);
+    }
     exportBtn.title = getLocaleText('btnHistoryExport', 'Export History');
     exportBtn.onclick = (e) => {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
@@ -538,7 +542,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     // Clear Button
     const clearBtn = document.createElement('button');
     clearBtn.className = 'yt-history-btn yt-history-clear-btn';
-    clearBtn.innerHTML = SVG_HIST_TRASH;
+    if (window.ImmerseTL_Common && typeof window.ImmerseTL_Common.renderSafeNodes === 'function') {
+      window.ImmerseTL_Common.renderSafeNodes(clearBtn, SVG_HIST_TRASH);
+    }
     clearBtn.title = getLocaleText('btnHistoryClear', 'Clear History');
     clearBtn.onclick = (e) => {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
@@ -578,7 +584,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     // Close Button (X)
     const closeBtn = document.createElement('button');
     closeBtn.className = 'yt-history-btn yt-history-close-btn';
-    closeBtn.innerHTML = '&times;';
+    closeBtn.textContent = '×';
     closeBtn.title = getLocaleText('btnHistoryClose', 'Close');
     closeBtn.onclick = (e) => {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
@@ -605,7 +611,9 @@ window.ImmerseTL = window.ImmerseTL || {};
 
     const searchIconEl = document.createElement('span');
     searchIconEl.className = 'yt-history-search-ico-wrap';
-    searchIconEl.innerHTML = SVG_HIST_SEARCH;
+    if (window.ImmerseTL_Common && typeof window.ImmerseTL_Common.renderSafeNodes === 'function') {
+      window.ImmerseTL_Common.renderSafeNodes(searchIconEl, SVG_HIST_SEARCH);
+    }
 
     searchInputEl = document.createElement('input');
     searchInputEl.type = 'text';
@@ -694,7 +702,9 @@ window.ImmerseTL = window.ImmerseTL || {};
           copyBtn.title = getLocaleText('tipHistoryCopied', 'Copied!');
           if (copyBtn.classList) copyBtn.classList.add('copied');
           copyBtn._copyTimer = setTimeout(() => {
-            copyBtn.innerHTML = SVG_HIST_COPY;
+            if (window.ImmerseTL_Common && typeof window.ImmerseTL_Common.renderSafeNodes === 'function') {
+              window.ImmerseTL_Common.renderSafeNodes(copyBtn, SVG_HIST_COPY);
+            }
             copyBtn.title = getLocaleText('tipHistoryCopy', 'Copy line');
             if (copyBtn.classList) copyBtn.classList.remove('copied');
             copyBtn._copyTimer = null;
@@ -910,7 +920,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       while (historyContent.children && historyContent.children.length > 0) {
         removeFirstChildSafe(historyContent);
       }
-      historyContent.innerHTML = '';
+      historyContent.textContent = '';
       const emptyDivNew = document.createElement('div');
       emptyDivNew.className = 'yt-history-empty';
       emptyDivNew.textContent = normalizedQuery
@@ -1036,8 +1046,8 @@ window.ImmerseTL = window.ImmerseTL || {};
           activeForm.remove();
         }
         const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
-        if (commonApi && typeof commonApi.setSafeMarkup === 'function') {
-          commonApi.setSafeMarkup(child, htmlContent);
+        if (commonApi && typeof commonApi.renderSafeNodes === 'function') {
+          commonApi.renderSafeNodes(child, htmlContent);
         } else {
           child.textContent = String(htmlContent == null ? '' : htmlContent);
           if (typeof Reflect === 'object' && 'innerHTML' in child) {
