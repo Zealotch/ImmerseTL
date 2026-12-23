@@ -6,4 +6,6 @@ output.txt
 repomix*.xml
 ZIP/
 dist/
+dist/store-screenshots/
+docs/assets/raw/
 latest-diff.txt
