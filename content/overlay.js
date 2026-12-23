@@ -1125,6 +1125,12 @@ window.ImmerseTL = window.ImmerseTL || {};
   function resolveControlsPlayer() {
     const container = getTargetContainer();
     if (container && container !== document.body) return container;
+    if (isShortsPage() && document.querySelector) {
+      const sp = document.querySelector('ytd-reel-video-renderer[is-active] #shorts-player')
+        || document.querySelector('ytd-reel-video-renderer[is-active] .html5-video-player')
+        || document.querySelector('#shorts-player');
+      if (sp) return sp;
+    }
     return (document.querySelector && (document.querySelector('.html5-video-player') || document.querySelector('#movie_player'))) || null;
   }
 

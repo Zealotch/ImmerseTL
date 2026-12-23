@@ -251,3 +251,103 @@ test('caption-source checkObserver resets state and reparents overlay on Shorts-
     global.location = prevLoc;
   }
 });
+
+test('hidden #movie_player alongside active #shorts-player on /shorts/* always yields to #shorts-player', () => {
+  const bridgeSrc = readText('content/yt-track-bridge.js');
+  const listeners = {};
+  const setOptionCalls = [];
+  const trackList = [{ languageCode: 'en', vssId: 'a.en', kind: 'asr', isTranslatable: true }];
+  const hiddenMoviePlayer = {
+    id: 'movie_player',
+    offsetWidth: 0,
+    offsetHeight: 0,
+    classList: { contains: () => false },
+    querySelector: () => null,
+    getVideoData: () => ({ video_id: 'old-watch' }),
+    getOption: () => null,
+    setOption: () => { throw new Error('Must NOT touch hidden #movie_player'); },
+    addEventListener: () => {}
+  };
+  let activeTrack = {};
+  const activeShortsPlayer = {
+    id: 'shorts-player',
+    offsetWidth: 400,
+    offsetHeight: 711,
+    classList: { contains: () => false },
+    querySelector: (sel) => (sel === '.ytp-subtitles-button' ? { getAttribute: () => 'true' } : null),
+    getVideoData: () => ({ video_id: 'short-999', isLive: false }),
+    getPlayerResponse: () => ({ captions: { playerCaptionsTracklistRenderer: { captionTracks: trackList } } }),
+    getOption: (m, o) => (m === 'captions' && o === 'track' ? activeTrack : (m === 'captions' && o === 'tracklist' ? trackList : null)),
+    setOption: (m, o, v) => { setOptionCalls.push({ m, o, v }); if (m === 'captions' && o === 'track') activeTrack = v; },
+    addEventListener: () => {}
+  };
+
+  const ctx = vm.createContext({
+    window: {
+      addEventListener: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
+      dispatchEvent: () => {},
+      fetch: async () => ({ ok: false })
+    },
+    document: {
+      hidden: false,
+      documentElement: { dataset: {} },
+      querySelector: (sel) => {
+        if (sel === '#movie_player') return hiddenMoviePlayer;
+        if (sel.includes('#shorts-player')) return activeShortsPlayer;
+        return null;
+      },
+      querySelectorAll: () => [],
+      addEventListener: () => {}
+    },
+    location: { pathname: '/shorts/short-999', search: '', href: 'https://www.youtube.com/shorts/short-999' },
+    navigator: { userAgent: 'Chrome/131.0' },
+    CustomEvent: class CustomEvent { constructor(name, init) { this.type = name; this.detail = init && init.detail; } },
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    setInterval: () => ({ unref() {} }),
+    clearInterval: () => {},
+    Date, Math, JSON, String, Array, Boolean, Number, RegExp, Object, decodeURIComponent
+  });
+  vm.runInContext(bridgeSrc, ctx);
+  for (const fn of (listeners['itl-set-yt-track'] || [])) {
+    fn({ detail: { mode: 'original', targetLang: 'id', displayMode: 'default', dualRefMode: 'auto' } });
+  }
+  assert.equal(setOptionCalls.length, 1);
+  assert.equal(setOptionCalls[0].v.languageCode, 'en');
+});
+
+test('Shorts caption-source falls back to voiceSync json3 cue when DOM caption window is empty', () => {
+  const prevWin = global.window;
+  const prevDoc = global.document;
+  const prevLoc = global.location;
+  try {
+    const emitted = [];
+    global.location = { pathname: '/shorts/json3test', href: 'https://www.youtube.com/shorts/json3test' };
+    global.document = {
+      hidden: false,
+      querySelector: (sel) => (sel === 'video' ? { isConnected: true } : null),
+      querySelectorAll: () => []
+    };
+    global.window = {
+      ImmerseTL: {
+        settings: { isSubtitleOverlayEnabled: true, useNativeTranslation: false },
+        voiceSync: {
+          getCueAtCurrentTime: () => ({ s: 1000, d: 2000, t: 'Hello from Shorts json3' })
+        },
+        overlay: {
+          updateCustomSubtitle: (t) => emitted.push(t),
+          element: null,
+          currentTextElement: null
+        }
+      }
+    };
+    loadFresh('content/caption-source.js');
+    global.window.ImmerseTL.captionSource.checkObserver();
+    assert.deepEqual(emitted, ['Hello from Shorts json3']);
+  } finally {
+    global.window = prevWin;
+    global.document = prevDoc;
+    global.location = prevLoc;
+  }
+});
+

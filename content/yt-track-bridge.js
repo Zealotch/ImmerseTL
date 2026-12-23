@@ -689,10 +689,12 @@
   function findActivePlayer() {
     try {
       if (isShortsPath()) {
-        return document.querySelector('ytd-reel-video-renderer[is-active] #shorts-player')
+        var activeShorts = document.querySelector('ytd-reel-video-renderer[is-active] #shorts-player')
           || document.querySelector('ytd-reel-video-renderer[is-active] .html5-video-player')
-          || document.querySelector('#shorts-player')
-          || document.querySelector('#movie_player');
+          || document.querySelector('#shorts-player');
+        if (activeShorts) return activeShorts;
+        var fallbackMovie = document.querySelector('#movie_player');
+        return (fallbackMovie && isElementVisible(fallbackMovie)) ? fallbackMovie : null;
       }
       if (typeof location !== 'undefined' && location.pathname && location.pathname.indexOf('/watch') !== 0) {
         var inlinePreview = document.querySelector('#inline-preview-player');
