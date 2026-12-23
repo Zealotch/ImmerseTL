@@ -8,7 +8,7 @@
     "build:chromium": "node scripts/build-release.mjs chromium",
     "build:firefox": "node scripts/build-release.mjs firefox",
     "build:release": "node scripts/build-release.mjs all",
-    "verify:release": "node scripts/verify-release.mjs"
+    "verify:release": "node scripts/verify-release.mjs --strict-amo"
   },
   "dependencies": {
     "puppeteer": "^25.5.0"

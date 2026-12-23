@@ -101,9 +101,26 @@
         labelSpan.className = 'itl-cs-label';
         trigger.appendChild(labelSpan);
 
+        const makeSvgPoly = (cls, pts, sw) => {
+          const ns = 'http://www.w3.org/2000/svg';
+          if (typeof document.createElementNS !== 'function') return document.createElement('span');
+          const svg = document.createElementNS(ns, 'svg');
+          svg.setAttribute('class', cls);
+          svg.setAttribute('viewBox', '0 0 24 24');
+          svg.setAttribute('fill', 'none');
+          svg.setAttribute('stroke', 'currentColor');
+          svg.setAttribute('stroke-width', sw);
+          svg.setAttribute('stroke-linecap', 'round');
+          svg.setAttribute('stroke-linejoin', 'round');
+          const poly = document.createElementNS(ns, 'polyline');
+          poly.setAttribute('points', pts);
+          svg.appendChild(poly);
+          return svg;
+        };
+
         const chevron = document.createElement('span');
         chevron.className = 'itl-cs-chevron-wrap';
-        chevron.innerHTML = '<svg class="itl-cs-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+        chevron.appendChild(makeSvgPoly('itl-cs-chevron', '6 9 12 15 18 9', '2'));
         trigger.appendChild(chevron);
 
         const menu = document.createElement('div');
@@ -152,7 +169,7 @@
         const sync = (forceMenu = false) => {
           syncLabel();
           if (forceMenu !== true && !wrap.classList.contains('open')) return;
-          menu.innerHTML = '';
+          menu.textContent = '';
 
           const appendOptionBtn = (opt) => {
             if (opt.hidden) return;
@@ -174,7 +191,7 @@
             if (isSelected) {
               const checkWrap = document.createElement('span');
               checkWrap.className = 'itl-cs-check-wrap';
-              checkWrap.innerHTML = '<svg class="itl-cs-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+              checkWrap.appendChild(makeSvgPoly('itl-cs-check', '20 6 9 17 4 12', '2.2'));
               btn.appendChild(checkWrap);
             }
             btn.disabled = Boolean(opt.disabled);

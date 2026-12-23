@@ -20,9 +20,15 @@
     if (anim === 'off') return;
     if (anim === 'word-pop') {
       const words = animPreviewText.textContent.split(/\s+/);
-      animPreviewText.innerHTML = words
-        .map((w, i) => `<span class="anim-preview-word" style="--word-idx:${i}">${w}</span>`)
-        .join(' ');
+      animPreviewText.textContent = '';
+      words.forEach((w, i) => {
+        if (i > 0) animPreviewText.appendChild(document.createTextNode(' '));
+        const sp = document.createElement('span');
+        sp.className = 'anim-preview-word';
+        if (sp.style && typeof sp.style.setProperty === 'function') sp.style.setProperty('--word-idx', String(i));
+        sp.textContent = w;
+        animPreviewText.appendChild(sp);
+      });
       return;
     }
     const classMap = {
@@ -116,7 +122,15 @@
           const delaySelect = typeof document !== 'undefined' ? document.getElementById('subtitleDelayMs') : null;
           const rawVal = delaySelect ? String(delaySelect.value || '0') : '0';
           const tag = rawVal === '0' ? '0ms' : `+${Number(rawVal) / 1000}s`;
-          featurePreviewCanvas.innerHTML = `<div class="fp-sub-pill"><span class="fp-instant-tag">${tag}</span>Delays early CC to match speech</div>`;
+          featurePreviewCanvas.textContent = '';
+          const pill = document.createElement('div');
+          pill.className = 'fp-sub-pill';
+          const tagEl = document.createElement('span');
+          tagEl.className = 'fp-instant-tag';
+          tagEl.textContent = tag;
+          pill.appendChild(tagEl);
+          pill.appendChild(document.createTextNode('Delays early CC to match speech'));
+          featurePreviewCanvas.appendChild(pill);
           break;
         }
         case 'isFreeFloating':
@@ -155,18 +169,39 @@
         case 'emotionDetection':
           featurePreviewCanvas.innerHTML = '<div class="fp-sub-pill fp-emotion-sing">♪ La la la~ Singing tone! ♪</div>';
           break;
-        case 'mangaSfxEnabled':
-          featurePreviewCanvas.innerHTML = '<span class="fp-manga-sfx">ゴゴゴ!</span><div class="fp-sub-pill">[Thunder] Dramatic entrance!</div>';
+        case 'mangaSfxEnabled': {
+          featurePreviewCanvas.textContent = '';
+          const sfx = document.createElement('span');
+          sfx.className = 'fp-manga-sfx';
+          sfx.textContent = 'ゴゴゴ!';
+          const pill = document.createElement('div');
+          pill.className = 'fp-sub-pill';
+          pill.textContent = '[Thunder] Dramatic entrance!';
+          featurePreviewCanvas.appendChild(sfx);
+          featurePreviewCanvas.appendChild(pill);
           break;
+        }
         default: {
-          const glowCls = (ambientGlowEnabledCheckbox && ambientGlowEnabledCheckbox.checked) ? ' fp-ambient-pill' : '';
-          const wordPart = (wordGlowEnabledCheckbox && wordGlowEnabledCheckbox.checked)
-            ? '<span class="fp-glow-word">"ImmerseTL"</span>'
-            : 'ImmerseTL';
-          const emojiPart = (autoEmojiEnabledCheckbox && autoEmojiEnabledCheckbox.checked)
-            ? '<span class="fp-emoji-pop">✨</span>'
-            : '';
-          featurePreviewCanvas.innerHTML = `<div class="fp-sub-pill${glowCls}">Live ${wordPart} preview${emojiPart}</div>`;
+          featurePreviewCanvas.textContent = '';
+          const pill = document.createElement('div');
+          pill.className = 'fp-sub-pill' + ((ambientGlowEnabledCheckbox && ambientGlowEnabledCheckbox.checked) ? ' fp-ambient-pill' : '');
+          pill.appendChild(document.createTextNode('Live '));
+          if (wordGlowEnabledCheckbox && wordGlowEnabledCheckbox.checked) {
+            const wordEl = document.createElement('span');
+            wordEl.className = 'fp-glow-word';
+            wordEl.textContent = '"ImmerseTL"';
+            pill.appendChild(wordEl);
+          } else {
+            pill.appendChild(document.createTextNode('ImmerseTL'));
+          }
+          pill.appendChild(document.createTextNode(' preview'));
+          if (autoEmojiEnabledCheckbox && autoEmojiEnabledCheckbox.checked) {
+            const emo = document.createElement('span');
+            emo.className = 'fp-emoji-pop';
+            emo.textContent = '✨';
+            pill.appendChild(emo);
+          }
+          featurePreviewCanvas.appendChild(pill);
           break;
         }
       }

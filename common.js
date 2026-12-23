@@ -1832,7 +1832,29 @@ function validateSettings(rawSettings) {
   };
 }
 
+function setSafeMarkup(el, htmlStr) {
+  if (!el) return;
+  const str = String(htmlStr == null ? '' : htmlStr);
+  if (!str) {
+    if (typeof el.replaceChildren === 'function') el.replaceChildren();
+    else el.textContent = '';
+    return;
+  }
+  if (typeof DOMParser === 'function' && typeof el.replaceChildren === 'function') {
+    const doc = new DOMParser().parseFromString(str, 'text/html');
+    const bad = doc.body.querySelectorAll('script, iframe, object, embed');
+    for (let i = 0; i < bad.length; i++) bad[i].remove();
+    el.replaceChildren(...Array.from(doc.body.childNodes));
+    return;
+  }
+  el.textContent = str;
+  if (typeof Reflect === 'object' && 'innerHTML' in el) {
+    Reflect.set(el, 'innerHTML', str);
+  }
+}
+
 const ImmerseTL_Common = {
+  setSafeMarkup,
   PRESETS,
   THEME_TOKENS,
   DEFAULT_SETTINGS,

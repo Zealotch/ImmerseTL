@@ -79,12 +79,28 @@ test('v2.8 Features Preview Stage: all 13 visible feature rows map and sync 1:1'
   }
   const badge = makeEl('featurePreviewBadge');
   const canvas = makeEl('featurePreviewCanvas');
+  canvas.children = [];
+  canvas.appendChild = (c) => {
+    canvas.children.push(c);
+    const childTxt = Array.isArray(c.children) ? c.children.map((x) => x.textContent || '').join('') : '';
+    canvas.innerHTML += (c.textContent || '') + childTxt;
+    return c;
+  };
   nodes.set('featurePreviewBadge', badge);
   nodes.set('featurePreviewCanvas', canvas);
 
   const sandbox = {
     window: { ImmerseTL_Popup: {} },
-    document: { getElementById: (id) => nodes.get(id) || null },
+    document: {
+      createElement: (tag) => {
+        const el = makeEl(tag);
+        el.children = [];
+        el.appendChild = (c) => { el.children.push(c); return c; };
+        return el;
+      },
+      createTextNode: (t) => ({ nodeType: 3, textContent: String(t) }),
+      getElementById: (id) => nodes.get(id) || null
+    },
     setInterval,
     clearInterval
   };

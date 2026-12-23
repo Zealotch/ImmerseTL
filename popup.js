@@ -427,13 +427,24 @@ document.addEventListener('DOMContentLoaded', () => {
         const refScale = dualRefScaleSlider ? Number(dualRefScaleSlider.value) : 82;
         const refColorKey = dualRefColorSelect ? dualRefColorSelect.value : 'auto';
         const refColorHex = (commonApi && commonApi.DUAL_REF_COLORS && commonApi.DUAL_REF_COLORS[refColorKey]) || '';
-        const refStyle = `font-size:${Math.round(refScale)}%;-webkit-text-fill-color:currentColor;${refColorHex ? `color:${refColorHex};` : ''}`;
         const swapped = Boolean(dualSwapOrderCheckbox && dualSwapOrderCheckbox.checked);
-        const refSpan = `<span class="preview-dual-romaji" style="${refStyle}">Jimaku sanpuru</span>`;
-        const mainText = 'Sample subtitle text 字幕サンプル';
-        previewText.innerHTML = swapped ? `${mainText}${refSpan}` : `${refSpan}${mainText}`;
+        const refSpan = document.createElement('span');
+        refSpan.className = 'preview-dual-romaji';
+        refSpan.style.fontSize = `${Math.round(refScale)}%`;
+        refSpan.style.webkitTextFillColor = 'currentColor';
+        if (refColorHex) refSpan.style.color = refColorHex;
+        refSpan.textContent = 'Jimaku sanpuru';
+        const mainNode = document.createTextNode('Sample subtitle text 字幕サンプル');
+        previewText.textContent = '';
+        if (swapped) {
+          previewText.appendChild(mainNode);
+          previewText.appendChild(refSpan);
+        } else {
+          previewText.appendChild(refSpan);
+          previewText.appendChild(mainNode);
+        }
       } else {
-        previewText.innerHTML = 'Sample subtitle text 字幕サンプル';
+        previewText.textContent = 'Sample subtitle text 字幕サンプル';
       }
       const activeGradKey = textGradientSelect ? textGradientSelect.value : 'none';
       const activeGradCss = (commonApi && commonApi.TEXT_GRADIENTS && activeGradKey && commonApi.TEXT_GRADIENTS[activeGradKey]) || '';

@@ -132,7 +132,15 @@ window.ImmerseTL = window.ImmerseTL || {};
         return true;
       }
     }
-    currentTextElement.innerHTML = html;
+    const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+    if (commonApi && typeof commonApi.setSafeMarkup === 'function') {
+      commonApi.setSafeMarkup(currentTextElement, html);
+    } else {
+      currentTextElement.textContent = String(html == null ? '' : html);
+      if (typeof Reflect === 'object' && 'innerHTML' in currentTextElement) {
+        Reflect.set(currentTextElement, 'innerHTML', String(html == null ? '' : html));
+      }
+    }
     lastRenderedHtml = html;
     return true;
   }

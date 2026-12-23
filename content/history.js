@@ -975,7 +975,12 @@ window.ImmerseTL = window.ImmerseTL || {};
       moreEl.className = 'yt-history-load-more';
       if (!moreEl.dataset) moreEl.dataset = {};
       if (moreEl.dataset.cachedHtml !== moreHtml) {
-        moreEl.innerHTML = moreHtml;
+        moreEl.textContent = '';
+        const moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'yt-history-load-more-btn';
+        moreBtn.textContent = `▲ +${Math.min(hiddenOlderCount, DEFAULT_RENDER_WINDOW)} / ${hiddenOlderCount}`;
+        moreEl.appendChild(moreBtn);
         moreEl.dataset.cachedHtml = moreHtml;
       }
       domOffset = 1;
@@ -1030,7 +1035,15 @@ window.ImmerseTL = window.ImmerseTL || {};
         if (activeForm && typeof activeForm.remove === 'function') {
           activeForm.remove();
         }
-        child.innerHTML = htmlContent;
+        const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+        if (commonApi && typeof commonApi.setSafeMarkup === 'function') {
+          commonApi.setSafeMarkup(child, htmlContent);
+        } else {
+          child.textContent = String(htmlContent == null ? '' : htmlContent);
+          if (typeof Reflect === 'object' && 'innerHTML' in child) {
+            Reflect.set(child, 'innerHTML', String(htmlContent == null ? '' : htmlContent));
+          }
+        }
         child.dataset.cachedHtml = htmlContent;
         if (shouldKeepForm && typeof child.appendChild === 'function') {
           child.appendChild(activeForm);

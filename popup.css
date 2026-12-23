@@ -131,6 +131,11 @@ body.itl-booting *::after {
 }
 
 /* Modern Auto-hiding Scrollbar */
+html, body {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
 ::-webkit-scrollbar {
   width: 5px;
 }

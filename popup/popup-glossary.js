@@ -202,7 +202,33 @@
         toggleBtn.className = 'gd-builtin-toggle';
         const titleSpan = document.createElement('span');
         titleSpan.className = 'gd-pack-title-wrap';
-        titleSpan.innerHTML = `${SVG_LAYERS}<span>Built-in</span><span class="gd-pack-count">${q ? totalRegistryMatches : filteredBuiltin.length}</span>`;
+        if (typeof document.createElementNS === 'function') {
+          const ns = 'http://www.w3.org/2000/svg';
+          const svg = document.createElementNS(ns, 'svg');
+          svg.setAttribute('class', 'ui-ico');
+          svg.setAttribute('viewBox', '0 0 24 24');
+          svg.setAttribute('fill', 'none');
+          svg.setAttribute('stroke', 'currentColor');
+          svg.setAttribute('stroke-width', '1.8');
+          svg.setAttribute('stroke-linecap', 'round');
+          svg.setAttribute('stroke-linejoin', 'round');
+          const pg = document.createElementNS(ns, 'polygon');
+          pg.setAttribute('points', '12 2 2 7 12 12 22 7 12 2');
+          svg.appendChild(pg);
+          ['2 17 12 22 22 17', '2 12 12 17 22 12'].forEach((pts) => {
+            const pl = document.createElementNS(ns, 'polyline');
+            pl.setAttribute('points', pts);
+            svg.appendChild(pl);
+          });
+          titleSpan.appendChild(svg);
+        }
+        const builtInText = document.createElement('span');
+        builtInText.textContent = 'Built-in';
+        const builtInCount = document.createElement('span');
+        builtInCount.className = 'gd-pack-count';
+        builtInCount.textContent = String(q ? totalRegistryMatches : filteredBuiltin.length);
+        titleSpan.appendChild(builtInText);
+        titleSpan.appendChild(builtInCount);
         const chevSpan = document.createElement('span');
         chevSpan.className = 'gd-chev-wrap';
         chevSpan.innerHTML = isExpanded ? SVG_CHEV_DOWN : SVG_CHEV_RIGHT;

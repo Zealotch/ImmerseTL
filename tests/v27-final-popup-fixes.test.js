@@ -9,8 +9,8 @@ test('Wave B [#18, #19, #20, #22, #24]: popup.js theme preview accuracy, color s
   assert.ok(popupJs.includes("if (resolvedTheme === 'default') {"), 'Only default theme applies inline bgOpacity/bgBlur (#22)');
   assert.ok(popupJs.includes("resolvedTheme === 'medieval' || resolvedTheme === 'mangaBubble'"), 'medieval/mangaBubble mirror overlay effectiveFontColor (#22)');
   assert.ok(popupJs.includes('commonApi.resolveFontFamilyStack'), 'Theme preview applies fontFamily (#24)');
-  assert.ok(popupJs.includes('-webkit-text-fill-color:currentColor;'), 'Dual reference span stays visible under gradient (#24)');
-  assert.ok(popupJs.includes('swapped ? `${mainText}${refSpan}` : `${refSpan}${mainText}`'), 'Swapped dual mode omits extra <br> (#24)');
+  assert.ok(popupJs.includes("refSpan.style.webkitTextFillColor = 'currentColor';"), 'Dual reference span stays visible under gradient (#24)');
+  assert.ok(popupJs.includes('previewText.appendChild(mainNode);'), 'Swapped dual mode appends nodes safely without extra <br> (#24)');
   assert.ok(popupJs.includes("activeEl.type === 'text' || activeEl.type === 'search' || activeEl.type === 'number'"), 'storage.onChanged only blocks text-entry inputs, not range sliders (#20)');
   assert.ok(popupJs.includes("if (storageKey !== 'fontSize') markAsCustomPreset();"), 'fontSize does not mark preset custom (#29)');
 });

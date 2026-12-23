@@ -81,3 +81,28 @@ test('release workflow and store docs exist and contain required sections', () =
   assert.ok(listing.includes('Permission Justifications'));
   assert.ok(listing.includes('Reviewer Testing Notes'));
 });
+
+test('strict AMO scan passes with 0 Cat-B innerHTML and 0 raw createElement("svg") in runtime', () => {
+  const res = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'verify-release.mjs'), '--strict-amo'], { encoding: 'utf8' });
+  assert.equal(res.status, 0, res.stderr || res.stdout);
+  assert.ok(res.stdout.includes('Cat-B=0'), res.stdout);
+
+  const checkDir = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) checkDir(full);
+      else if (entry.isFile() && entry.name.endsWith('.js')) {
+        const src = fs.readFileSync(full, 'utf8');
+        assert.ok(!/createElement\s*\(\s*['"]svg['"]\s*\)/i.test(src), `Raw createElement('svg') found in ${full}`);
+      }
+    }
+  };
+  checkDir(path.join(DIST, 'chromium'));
+
+  const common = require('../common.js');
+  const mockEl = { textContent: '', innerHTML: '' };
+  common.setSafeMarkup(mockEl, '<span>Safe</span>');
+  assert.equal(mockEl.innerHTML, '<span>Safe</span>');
+  common.setSafeMarkup(mockEl, '');
+  assert.equal(mockEl.textContent, '');
+});
