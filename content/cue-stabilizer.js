@@ -174,6 +174,10 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function process(rawText) {
     if (!rawText || !rawText.trim()) return;
+    if (ITL.captionProcessor && typeof ITL.captionProcessor.sanitizeSpeakerMarkers === 'function') {
+      rawText = ITL.captionProcessor.sanitizeSpeakerMarkers(rawText);
+      if (!rawText || !rawText.trim()) return;
+    }
 
     let isNewCue = true;
     const now = Date.now();
@@ -281,7 +285,11 @@ window.ImmerseTL = window.ImmerseTL || {};
   function emit(reason) {
     if (lastEmittedVersion === currentVersion) return;
 
-    const rawNorm = (currentText || '').trim().replace(/\s+/g, ' ');
+    const rawNorm = (currentText || '')
+      .split(/\r?\n/)
+      .map(l => l.replace(/[ \t\u3000]+/g, ' ').trim())
+      .filter(Boolean)
+      .join('\n');
     const normCurrent = (ITL.captionProcessor && typeof ITL.captionProcessor.dedupeRollingPhraseOverlap === 'function')
       ? ITL.captionProcessor.dedupeRollingPhraseOverlap(rawNorm)
       : rawNorm;
@@ -371,7 +379,11 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function seedAndEmit(rawText) {
     if (!rawText || !rawText.trim()) return;
-    const normText = rawText.trim().replace(/\s+/g, ' ');
+    if (ITL.captionProcessor && typeof ITL.captionProcessor.sanitizeSpeakerMarkers === 'function') {
+      rawText = ITL.captionProcessor.sanitizeSpeakerMarkers(rawText);
+      if (!rawText || !rawText.trim()) return;
+    }
+    const normText = rawText.split(/\r?\n/).map(l => l.replace(/[ \t\u3000]+/g, ' ').trim()).filter(Boolean).join('\n');
     clearTimers();
     currentCueId++;
     currentVersion = 1;

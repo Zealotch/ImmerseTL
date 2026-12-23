@@ -106,6 +106,21 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
     
     displayText = displayText.trim();
+    if (displayText.includes('\n')) {
+      const lines = displayText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (estimateWordCount(displayText) > maxWords) {
+        const kept = [];
+        let accWords = 0;
+        for (let i = lines.length - 1; i >= 0; i--) {
+          const wCount = estimateWordCount(lines[i]);
+          if (kept.length > 0 && accWords + wCount > maxWords) break;
+          kept.unshift(lines[i]);
+          accWords += wCount;
+        }
+        displayText = kept.join('\n');
+      }
+      return displayText;
+    }
     let finalWords = displayText.split(/\s+/);
     if (finalWords.length > maxWords) {
       displayText = finalWords.slice(-maxWords).join(' ');
@@ -117,6 +132,63 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
     
     return displayText;
+  }
+
+  const LEADING_SPEAKER_CHEVRON_RE = /^\s*>>(?![>=])(?:\s+|(?=[\p{L}\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af"'“‘「『(（\[【])|\s*$)/u;
+  const MID_SPEAKER_CHEVRON_RE = /(?:(?<=[\s.?!。？！,，、;；:：…\])）】"'”’」』~～—–])|(?<=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]))(?<!>)>>(?![>=])(?=\s|[\p{L}\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af"'“‘「『(（\[【]|$)/gu;
+  const TRAILING_SPEAKER_CHEVRON_RE = /(?:[\s]+|(?<=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af.?!。？！,，、;；:：…\])）】"'”’」』~～—–]))(?<!>)>>(?![>=])\s*$/;
+
+  function normalizeInlineSpaces(str) {
+    return String(str || '').replace(/[ \t\u3000]{2,}/g, ' ').trim();
+  }
+
+  function sanitizeSpeakerMarkers(text) {
+    if (!text || typeof text !== 'string') return '';
+    if (!text.includes('>>')) return text;
+
+    let working = text.replace(/\r\n?/g, '\n').trim();
+    while (LEADING_SPEAKER_CHEVRON_RE.test(working)) {
+      working = working.replace(LEADING_SPEAKER_CHEVRON_RE, '').trimStart();
+    }
+    working = working.replace(TRAILING_SPEAKER_CHEVRON_RE, '').trimEnd();
+
+    if (!working) return '';
+
+    MID_SPEAKER_CHEVRON_RE.lastIndex = 0;
+    const rawParts = working.split(MID_SPEAKER_CHEVRON_RE);
+    if (rawParts.length >= 2) {
+      const segments = [];
+      for (let i = 0; i < rawParts.length; i++) {
+        let seg = rawParts[i];
+        while (LEADING_SPEAKER_CHEVRON_RE.test(seg)) {
+          seg = seg.replace(LEADING_SPEAKER_CHEVRON_RE, '').trimStart();
+        }
+        seg = seg
+          .split('\n')
+          .map(normalizeInlineSpaces)
+          .filter(Boolean)
+          .join(' ')
+          .replace(/^[-–—]\s+/, '')
+          .trim();
+        if (seg) segments.push(seg);
+      }
+      if (segments.length >= 2) {
+        return segments.map(seg => `- ${seg}`).join('\n');
+      }
+      if (segments.length === 1) {
+        return segments[0];
+      }
+      return '';
+    }
+
+    if (working.includes('\n')) {
+      return working
+        .split('\n')
+        .map(normalizeInlineSpaces)
+        .filter(Boolean)
+        .join('\n');
+    }
+    return normalizeInlineSpaces(working);
   }
 
   const AUDIO_TAG_REGEX = /\[\s*(?:music|applause|laughter|cheers|cheering|singing|foreign|foreign\s+language|speaking\s+foreign\s+language|inaudible|indistinct|indistinct\s+chatter|unintelligible|sigh|sighs|sighing|gasp|gasps|gasping|cough|coughs|coughing|groan|groans|groaning|moan|moans|moaning|grunt|grunts|grunting|snicker|snickers|snickering|snort|snorts|snorting|sniffling|silence|scream|screams|screaming|shriek|shrieks|shrieking|crying|weeping|sobbing|sobs|whimpering|whisper|whispers|whispering|pant|pants|panting|heavy\s+breathing|deep\s+breath|breathing(?:\s+heavily)?|inhales?|inhaling|exhales?|exhaling|giggle|giggles|giggling|chuckle|chuckles|chuckling|laugh|laughs|laughing|sneeze|sneezes|sneezing|yawn|yawns|yawning|snore|snores|snoring|hum|hums|humming|whistle|whistles|whistling|clap|claps|clapping|booing|mumble|mumbles|mumbling|mutter|mutters|muttering|footsteps|knocking|ringing|beeping|beep|bleep|static|crosstalk|background\s+noise|clears?\s+throat|applause\s+and\s+cheers|laughter\s+and\s+applause|(?:upbeat|dramatic|instrumental|soft|sad|loud|intense|gentle|eerie|tense|background|epic|calm|suspenseful|ominous|cheerful|melancholic)?\s*music(?:\s+playing)?|musik(?:\s+latar)?|tepuk\s+tangan|tawa|tertawa|terkekeh|sorakan|hening|menangis|terisak|batuk|bersin|menguap|jeritan|berbisik|mendengus|terengah-engah|tersengal(?:-sengal)?|tersentak|helaan\s+napas|menghela\s+napas|napas\s+berat|__+)\s*\]|\(\s*(?:music|applause|laughter|cheers|cheering|singing|sigh|sighs|sighing|gasp|gasps|gasping|cough|coughs|coughing|groan|groans|groaning|snicker|snickers|snickering|silence|weeping|sobbing|crying|sniffling|panting|heavy\s+breathing|deep\s+breath|inhales?|exhales?|chuckles?|giggles?|laughs?|laughing|whispering|clears?\s+throat|footsteps|musik|tepuk\s+tangan|tawa|tertawa|terengah-engah|tersentak|helaan\s+napas)\s*\)|[（［(\[]\s*(?:拍手|笑い声?|笑|音楽|BGM|歓声|ため息|吐息|息をのむ音?|息を呑む音?|足音|咳払い|鼻歌|せき|咳|沈黙|拍手と歓声|歌唱|音楽が流れる|泣き声|叫び声|음악|박수|웃음소리?|환호|한숨|숨소리|발소리|기침|노래|배경음악|침묵|박수와\s*환호|울음|흐느낌|비명|속삭임|音乐|音樂|掌声|掌聲|笑声|笑聲|欢呼声?|歡呼|叹气声?|嘆氣|呼吸声|脚步声|歌声|歌聲|背景音乐|哭泣|咳嗽|尖叫)\s*[）］)\]]|[♪♫♬♩]+/gi;
@@ -147,6 +219,13 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function dedupeRollingPhraseOverlap(text) {
     if (!text || typeof text !== 'string') return text || '';
+    if (text.includes('\n')) {
+      return text
+        .split(/\r?\n/)
+        .map(line => dedupeRollingPhraseOverlap(line))
+        .filter(Boolean)
+        .join('\n');
+    }
     const trimmed = text.trim();
     if (trimmed.length < 10) return trimmed;
     const cjkCount = (trimmed.match(CJK_GLOBAL_REGEX) || []).length;
@@ -533,10 +612,19 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function cleanCaptionPunctuation(text) {
     if (!text) return "";
-    return repairUnspacedEnglishTokens(text)
-      .replace(/\s+([.,!?;:。、！？）」』】])/g, '$1')
-      .replace(/[\s\u3000]{2,}/g, ' ')
+    const sanitized = sanitizeSpeakerMarkers(text);
+    const cleanLine = (line) => repairUnspacedEnglishTokens(line)
+      .replace(/[ \t\u3000]+([.,!?;:。、！？）」』】])/g, '$1')
+      .replace(/[ \t\u3000]{2,}/g, ' ')
       .trim();
+    if (sanitized.includes('\n')) {
+      return sanitized
+        .split(/\r?\n/)
+        .map(cleanLine)
+        .filter(Boolean)
+        .join('\n');
+    }
+    return cleanLine(sanitized);
   }
 
   ITL.captionProcessor = {
@@ -546,6 +634,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     chunkCaptionText: chunkCaptionText,
     estimateWordCount: estimateWordCount,
     filterAudioTags: filterAudioTags,
+    sanitizeSpeakerMarkers: sanitizeSpeakerMarkers,
     joinCaptionSegments: joinCaptionSegments,
     repairUnspacedEnglishTokens: repairUnspacedEnglishTokens,
     cleanCaptionPunctuation: cleanCaptionPunctuation
@@ -558,6 +647,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       chunkCaptionText,
       estimateWordCount,
       filterAudioTags,
+      sanitizeSpeakerMarkers,
       joinCaptionSegments,
       dedupeRollingPhraseOverlap,
       extractRollingDelta,

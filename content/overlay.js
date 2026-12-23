@@ -248,7 +248,7 @@ window.ImmerseTL = window.ImmerseTL || {};
             tickStep(nextRemaining);
             return;
           }
-          renderStepFn(step.text);
+          renderStepFn(step.text, idx);
           idx++;
           scheduleNext();
         }, waitMs);
@@ -1994,6 +1994,10 @@ window.ImmerseTL = window.ImmerseTL || {};
       return;
     }
     if (!text || !text.trim()) return;
+    if (ITL.captionProcessor && typeof ITL.captionProcessor.sanitizeSpeakerMarkers === 'function') {
+      text = ITL.captionProcessor.sanitizeSpeakerMarkers(text);
+      if (!text || !text.trim()) return;
+    }
 
     let isNewCue = animate;
     if (animate && ITL.captionProcessor && typeof ITL.captionProcessor.isNewDialogueCue === 'function') {
@@ -2226,7 +2230,17 @@ window.ImmerseTL = window.ImmerseTL || {};
             );
 
         if (resolved && resolved.text) {
-          const clampedRefText = applyLiveLineClamp(resolved.text);
+          let refToRender = resolved.text;
+          if (Array.isArray(transData.pageLineRange) && refToRender.includes('\n')) {
+            const refLines = refToRender.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            const fullTransLines = String(comparisonTranslation || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            if (refLines.length >= 2 && refLines.length === fullTransLines.length) {
+              const [sIdx, eIdx] = transData.pageLineRange;
+              const slicedRef = refLines.slice(sIdx, eIdx + 1).join('\n');
+              if (slicedRef) refToRender = slicedRef;
+            }
+          }
+          const clampedRefText = applyLiveLineClamp(refToRender);
           const safeRef = highlightFn(clampedRefText, wordGlow, false);
           finalHtml = renderModeInitial('dual', safeRef, safeTransWithBadge);
         } else {
@@ -2273,7 +2287,9 @@ window.ImmerseTL = window.ImmerseTL || {};
         ITL.voiceSync.clearActiveStitch();
       }
       stopPendingPulse();
-      let nativeDisplayText = String(displayText || '').replace(/\s*>>\s*/g, ' ').trim();
+      let nativeDisplayText = (ITL.captionProcessor && typeof ITL.captionProcessor.sanitizeSpeakerMarkers === 'function')
+        ? ITL.captionProcessor.sanitizeSpeakerMarkers(String(displayText || ''))
+        : String(displayText || '').trim();
       if (ITL.translator && typeof ITL.translator.postProcessTranslation === 'function') {
         const cleanedNative = ITL.translator.postProcessTranslation(nativeDisplayText);
         if (cleanedNative) nativeDisplayText = cleanedNative;
@@ -2508,11 +2524,12 @@ window.ImmerseTL = window.ImmerseTL || {};
             mode: 'extension',
             rawText: displayText,
             displayText: cachedTrans.translation,
-            isLive: isLiveCachedPlan
+            isLive: isLiveCachedPlan,
+            isDual: translateMode === 'dual'
           })
         : null;
       const initialCachedData = (cachedVoicePlan && cachedVoicePlan.steps.length >= 2)
-        ? { ...cachedTrans, translation: cachedVoicePlan.steps[0].text, fullTranslation: cachedTrans.translation }
+        ? { ...cachedTrans, translation: cachedVoicePlan.steps[0].text, fullTranslation: cachedTrans.translation, pageLineRange: cachedVoicePlan.steps[0].lineRange }
         : cachedTrans;
       const cachedPayload = buildTransRenderPayload(initialCachedData);
       if (!isNewCue && cachedPayload.fullHtml !== lastRenderedHtml) stabilizeRollingHeight(true);
@@ -2544,10 +2561,11 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (cachedVoicePlan && cachedVoicePlan.steps.length >= 2) {
         ITL.voiceSync.startReveal({
           plan: cachedVoicePlan,
-          onStep: (stepText) => {
+          onStep: (stepText, stepIdx) => {
             if (activeSeq !== lastRenderedSeq || !currentTextElement || (ITL.settings && (ITL.settings.isSubtitleOverlayEnabled === false || ITL.settings.useNativeTranslation === true)) || ITL.isChannelMuted) return;
             const prevStepPlain = lastRenderedPlainText;
-            const stepPayload = buildTransRenderPayload({ ...cachedTrans, translation: stepText, fullTranslation: cachedTrans.translation });
+            const stepRange = (typeof stepIdx === 'number' && cachedVoicePlan.steps[stepIdx]) ? cachedVoicePlan.steps[stepIdx].lineRange : undefined;
+            const stepPayload = buildTransRenderPayload({ ...cachedTrans, translation: stepText, fullTranslation: cachedTrans.translation, pageLineRange: stepRange });
             const stepChanged = setSubtitleHtmlIfChanged(stepPayload.fullHtml, stepPayload.shellPatch);
             if (stepChanged) {
               const domPlain = (typeof Element !== 'undefined' && currentTextElement instanceof Element)
@@ -2633,17 +2651,18 @@ window.ImmerseTL = window.ImmerseTL || {};
                 mode: 'extension',
                 rawText: displayText,
                 displayText: transData.translation,
-                isLive: isLiveResPlan
+                isLive: isLiveResPlan,
+                isDual: translateMode === 'dual'
               })
             : null;
           const wallPagePlan = (!resVoicePlan && !isRollingUpdate && !transData.isFallback && transData.translation && ITL.voiceSync && typeof ITL.voiceSync.createPostTranslationPagePlan === 'function')
-            ? ITL.voiceSync.createPostTranslationPagePlan(transData.translation)
+            ? ITL.voiceSync.createPostTranslationPagePlan(transData.translation, { isDual: translateMode === 'dual' })
             : null;
           const activePlan = (resVoicePlan && resVoicePlan.steps.length >= 2)
             ? resVoicePlan
             : ((wallPagePlan && wallPagePlan.steps.length >= 2) ? wallPagePlan : null);
           const initialTransData = activePlan
-            ? { ...transData, translation: activePlan.steps[0].text, fullTranslation: transData.translation }
+            ? { ...transData, translation: activePlan.steps[0].text, fullTranslation: transData.translation, pageLineRange: activePlan.steps[0].lineRange }
             : transData;
           const doPaintResult = () => {
             if (capturedTrackEpoch !== trackModeEpoch) return;
@@ -2675,10 +2694,11 @@ window.ImmerseTL = window.ImmerseTL || {};
             markCaptionVisible();
             
             if (ITL.history) ITL.history.update(displayText, transData);
-            const paintStep = (stepText) => {
+            const paintStep = (stepText, stepIdx) => {
               if (capturedTrackEpoch !== trackModeEpoch || activeSeq !== lastRenderedSeq || !currentTextElement || (ITL.settings && (ITL.settings.isSubtitleOverlayEnabled === false || ITL.settings.useNativeTranslation === true)) || ITL.isChannelMuted) return;
               const prevStepPlain = lastRenderedPlainText;
-              const stepPayload = buildTransRenderPayload({ ...transData, translation: stepText, fullTranslation: transData.translation });
+              const stepRange = (activePlan && typeof stepIdx === 'number' && activePlan.steps[stepIdx]) ? activePlan.steps[stepIdx].lineRange : undefined;
+              const stepPayload = buildTransRenderPayload({ ...transData, translation: stepText, fullTranslation: transData.translation, pageLineRange: stepRange });
               const stepChanged = setSubtitleHtmlIfChanged(stepPayload.fullHtml, stepPayload.shellPatch);
               if (stepChanged) {
                 const domPlain = (typeof Element !== 'undefined' && currentTextElement instanceof Element)

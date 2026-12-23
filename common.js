@@ -599,9 +599,10 @@ function clampLiveSubtitleLines(text, maxLines, charsPerLine = 46) {
         return keptLines.join('\n');
       }
       return keptLines.map((ln) => {
-        if (/^—\s+/.test(ln) && measureVisualCharWidth(ln) > singleLineBudget) {
-          const body = clampSingleLineToBudget(ln.replace(/^—\s+/, ''), Math.max(10, singleLineBudget - 2));
-          return `— ${body}`;
+        const dashPref = ln.match(/^([-–—]\s+)/);
+        if (dashPref && measureVisualCharWidth(ln) > singleLineBudget) {
+          const body = clampSingleLineToBudget(ln.slice(dashPref[1].length), Math.max(10, singleLineBudget - dashPref[1].length));
+          return `${dashPref[1]}${body}`;
         }
         return clampSingleLineToBudget(ln, singleLineBudget);
       }).join('\n');

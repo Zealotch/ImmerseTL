@@ -374,6 +374,49 @@ window.ImmerseTL = window.ImmerseTL || {};
     cancelVodPrefetch();
   }
 
+  const LEADING_CHEVRON_FALLBACK_RE = /^\s*>>(?![>=])(?:\s+|(?=[\p{L}\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af"'“‘「『(（\[【])|\s*$)/u;
+  const MID_CHEVRON_FALLBACK_RE = /(?:(?<=[\s.?!。？！,，、;；:：…\])）】"'”’」』~～—–])|(?<=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]))(?<!>)>>(?![>=])(?=\s|[\p{L}\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af"'“‘「『(（\[【]|$)/gu;
+  const TRAILING_CHEVRON_FALLBACK_RE = /(?:[\s]+|(?<=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af.?!。？！,，、;；:：…\])）】"'”’」』~～—–]))(?<!>)>>(?![>=])\s*$/;
+
+  function sanitizeSpeakerInput(text) {
+    if (!text || typeof text !== 'string') return '';
+    if (ITL.captionProcessor && typeof ITL.captionProcessor.sanitizeSpeakerMarkers === 'function') {
+      return ITL.captionProcessor.sanitizeSpeakerMarkers(text);
+    }
+    if (!text.includes('>>')) return text;
+    let working = text.replace(/\r\n?/g, '\n').trim();
+    while (LEADING_CHEVRON_FALLBACK_RE.test(working)) {
+      working = working.replace(LEADING_CHEVRON_FALLBACK_RE, '').trimStart();
+    }
+    working = working.replace(TRAILING_CHEVRON_FALLBACK_RE, '').trimEnd();
+    if (!working) return '';
+    MID_CHEVRON_FALLBACK_RE.lastIndex = 0;
+    const parts = working.split(MID_CHEVRON_FALLBACK_RE);
+    if (parts.length >= 2) {
+      const segs = [];
+      for (let i = 0; i < parts.length; i++) {
+        let seg = parts[i];
+        while (LEADING_CHEVRON_FALLBACK_RE.test(seg)) {
+          seg = seg.replace(LEADING_CHEVRON_FALLBACK_RE, '').trimStart();
+        }
+        seg = seg.split('\n').map(l => l.replace(/[ \t\u3000]{2,}/g, ' ').trim()).filter(Boolean).join(' ').replace(/^[-–—]\s+/, '').trim();
+        if (seg) segs.push(seg);
+      }
+      if (segs.length >= 2) return segs.map(s => `- ${s}`).join('\n');
+      return segs[0] || '';
+    }
+    return working.split('\n').map(l => l.replace(/[ \t\u3000]{2,}/g, ' ').trim()).filter(Boolean).join('\n');
+  }
+
+  function splitDialogueSpeakerLines(text) {
+    if (!text || !text.includes('\n')) return null;
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (lines.length < 2) return null;
+    if (!lines.every(l => /^[-–—]\s+\S/.test(l))) return null;
+    const bodies = lines.map(l => l.replace(/^[-–—]\s+/, '').trim()).filter(Boolean);
+    return bodies.length >= 2 ? bodies : null;
+  }
+
   /**
    * Cleans common YouTube ASR noise tags ([Music], [Applause], ♪) and adjacent Latin
    * stutter repetitions when meaningful dialogue remains. Preserves pure-noise cues.
@@ -382,15 +425,20 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (!text || typeof text !== 'string') return "";
     const trimmed = text.trim();
     if (!trimmed) return "";
-    const cleaned = trimmed
+    const cleanLine = (line) => line
       .replace(ASR_NOISE_TAG_REGEX, ' ')
       .replace(ASR_MUSIC_NOTE_REGEX, ' ')
       .replace(ASR_STUTTER_FILLER_REGEX, '$1')
       .replace(ASR_STUTTER_TRIPLE_REGEX, '$1')
       .replace(ASR_KR_FILLER_STUTTER_REGEX, '$1$2')
       .replace(ASR_JP_FILLER_STUTTER_REGEX, '$1$2')
-      .replace(/\s{2,}/g, ' ')
+      .replace(/[ \t\u3000]{2,}/g, ' ')
       .trim();
+    if (trimmed.includes('\n')) {
+      const cleanedLines = trimmed.split(/\r?\n/).map(cleanLine).filter(Boolean);
+      return cleanedLines.length > 0 ? cleanedLines.join('\n') : trimmed;
+    }
+    const cleaned = cleanLine(trimmed);
     return cleaned.length > 0 ? cleaned : trimmed;
   }
 
@@ -642,10 +690,15 @@ window.ImmerseTL = window.ImmerseTL || {};
     const rawStr = String(text).replace(/[\u200B-\u200D\uFEFF]/g, '');
     if (rawStr.includes('\n')) {
       const splitLines = rawStr.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      if (splitLines.length === 2 && /^\s*[-–—]\s+/.test(splitLines[0]) && /^\s*[-–—]\s+/.test(splitLines[1])) {
-        const l1 = cleanSingleLineTranslation(splitLines[0].replace(/^\s*[-–—]\s+/, ''));
-        const l2 = cleanSingleLineTranslation(splitLines[1].replace(/^\s*[-–—]\s+/, ''));
-        if (l1 && l2) return `— ${l1}\n— ${l2}`;
+      if (splitLines.length >= 2 && splitLines.every(l => /^\s*[-–—]\s+/.test(l))) {
+        const useHyphen = splitLines.every(l => /^\s*-\s+/.test(l));
+        const dashChar = useHyphen ? '-' : '—';
+        const cleanedLines = splitLines
+          .map(l => cleanSingleLineTranslation(l.replace(/^\s*[-–—]\s+/, '')))
+          .filter(Boolean);
+        if (cleanedLines.length >= 2) {
+          return cleanedLines.map(l => `${dashChar} ${l}`).join('\n');
+        }
       }
     }
     const flat = rawStr.replace(/\r?\n+/g, ' ').trim();
@@ -714,6 +767,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     // Only keep Japanese Dual-Romaji cues standalone so Romaji stays 100% single-cue;
     // Korean / Chinese / Original-Top Dual mode unlocks full Context Window accuracy!
     if (isDualRomajiNeededForDialogue(dialogue)) return false;
+    if (dialogue && dialogue.includes('\n')) return false;
     const mode = getTranslationQualityMode();
     if (mode === 'fast') return false;
     const anchors = getContextAnchors(now);
@@ -770,6 +824,8 @@ window.ImmerseTL = window.ImmerseTL || {};
   }
 
   function getCachedTranslation(text, targetLang) {
+    if (!text || !text.trim()) return null;
+    text = sanitizeSpeakerInput(text);
     if (!text || !text.trim()) return null;
     const { prefix: rawPrefix, speaker, dialogue: rawDialogue } = separateSpeakerPrefix(text);
     const prefix = applyGlossaryToSpeakerPrefix(rawPrefix, speaker);
@@ -1407,6 +1463,8 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   async function fetchTranslation(text, targetLang, options = {}) {
     if (!text || !text.trim()) return null;
+    text = sanitizeSpeakerInput(text);
+    if (!text || !text.trim()) return null;
 
     const useContext = options && options.useContext === true;
     const { prefix: rawPrefix, speaker, dialogue: rawDialogue } = separateSpeakerPrefix(text);
@@ -1423,6 +1481,89 @@ window.ImmerseTL = window.ImmerseTL || {};
     const startEpoch = cacheEpoch;
     const startContextEpoch = contextEpoch;
     const timestamp = Date.now();
+
+    // Multi-speaker dialogue lines ("- Speaker A\n- Speaker B") translated independently
+    // so speaker contexts never bleed together and dialogue separation is always preserved.
+    const multiSpeakerLines = splitDialogueSpeakerLines(dialogue);
+    if (multiSpeakerLines) {
+      const needRomajiMulti = isDualRomajiNeededForDialogue(dialogue);
+      const isMultiCacheUsable = (entry) => entry !== undefined && (
+        !needRomajiMulti || Boolean(entry && ((entry.romaji && entry.romaji.trim()) || (entry.sourceLang && entry.sourceLang !== 'ja')))
+      );
+      const cachedFullMulti = getCacheEntryLru(fullCacheKey);
+      if (isMultiCacheUsable(cachedFullMulti)) {
+        return cachedFullMulti;
+      }
+      const cachedDlgMulti = dialogue !== text ? getCacheEntryLru(dlgCacheKey) : undefined;
+      if (isMultiCacheUsable(cachedDlgMulti)) {
+        return prefix
+          ? { ...cachedDlgMulti, translation: reattachSpeakerPrefix(prefix, cachedDlgMulti.translation) }
+          : cachedDlgMulti;
+      }
+
+      const segSettled = await Promise.all(multiSpeakerLines.map(async (segLine) => {
+        const { prefix: segRawPref, speaker: segSpk, dialogue: segRawDlg } = separateSpeakerPrefix(segLine);
+        const segPref = applyGlossaryToSpeakerPrefix(segRawPref, segSpk);
+        const segDlg = cleanAsrNoise(segRawDlg);
+        if (!segDlg) return null;
+        const segSl = detectDominantSourceLang(segDlg, targetLang);
+        let segRaw = await sendTranslationRequest(segDlg, targetLang, reqId, timestamp, segSl);
+        if (!segRaw) {
+          segRaw = await tryChromeLocalFallback(segDlg, targetLang);
+        }
+        if (!segRaw || !segRaw.translation) return null;
+        const cleanSegTrans = await rescueMixedScriptTranslation(
+          postProcessTranslation(segRaw.translation),
+          targetLang,
+          reqId,
+          timestamp,
+          (segSl && segSl !== 'auto') ? segSl : segRaw.sourceLang
+        );
+        return {
+          translation: segPref ? reattachSpeakerPrefix(segPref, cleanSegTrans) : cleanSegTrans,
+          romaji: (segRaw.romaji || '').trim(),
+          sourceLang: segRaw.sourceLang || '',
+          sourceText: segDlg
+        };
+      }));
+
+      if (!segSettled.some(r => r && r.translation)) {
+        return null;
+      }
+
+      const combinedTrans = segSettled
+        .map((r, idx) => `- ${(r && r.translation && r.translation.trim()) ? r.translation.trim() : multiSpeakerLines[idx]}`)
+        .join('\n');
+      const hasAnyRomaji = segSettled.some(r => r && r.romaji);
+      const combinedRomaji = hasAnyRomaji
+        ? segSettled.map((r, idx) => `- ${(r && r.romaji) ? r.romaji : multiSpeakerLines[idx]}`).join('\n')
+        : '';
+      const firstLang = (segSettled.find(r => r && r.sourceLang) || {}).sourceLang || '';
+      const allSegsOk = segSettled.every(r => r && r.translation && r.translation.trim());
+      const multiResult = {
+        translation: combinedTrans,
+        romaji: combinedRomaji,
+        sourceLang: firstLang
+      };
+      const baseTgtMulti = String(targetLang || '').toLowerCase().split('-')[0];
+      const isEchoMulti = LATIN_TARGET_LANGS.has(baseTgtMulti) && countForeignChars(dialogue) >= 2 && countForeignChars(combinedTrans) >= countForeignChars(dialogue);
+      if (startEpoch === cacheEpoch && allSegsOk && !isEchoMulti) {
+        setCacheEntry(dlgCacheKey, multiResult);
+        if (fullCacheKey !== dlgCacheKey) {
+          setCacheEntry(fullCacheKey, prefix ? { ...multiResult, translation: reattachSpeakerPrefix(prefix, combinedTrans) } : multiResult);
+        }
+      }
+      if (useContext && startContextEpoch === contextEpoch) {
+        const lastSeg = segSettled[segSettled.length - 1];
+        if (lastSeg && lastSeg.sourceText) {
+          recordContextDialogue(lastSeg.sourceText, lastSeg.romaji, reqId);
+        }
+      }
+      return prefix
+        ? { ...multiResult, translation: reattachSpeakerPrefix(prefix, combinedTrans) }
+        : multiResult;
+    }
+
     const inferredSl = detectDominantSourceLang(dialogue, targetLang);
     const bilingualSegments = splitBilingualCue(dialogue, targetLang);
 

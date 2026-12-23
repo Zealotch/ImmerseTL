@@ -236,7 +236,8 @@
         var last = merged[merged.length - 1];
         var gap = item.s - (last.s + last.d);
         var isMicro = (last.d > 0 && last.d < 800) || (item.d > 0 && item.d < 800);
-        if (isMicro && gap >= -250 && gap <= 250) {
+        var startsNewSpeaker = /^\s*>>(?![>=])/.test(item.t);
+        if (isMicro && !startsNewSpeaker && gap >= -250 && gap <= 250) {
           var joinCjk = CJK_BRIDGE_RE.test(last.t.slice(-1)) || CJK_BRIDGE_RE.test(item.t.charAt(0));
           var joined = joinCjk ? (last.t + item.t) : (last.t + ' ' + item.t);
           var maxLen = (CJK_BRIDGE_RE.test(joined)) ? 48 : 120;
