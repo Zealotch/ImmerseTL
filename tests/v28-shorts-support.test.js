@@ -185,8 +185,9 @@ test('overlay getTargetContainer on /shorts/<id> ignores #movie_player and inact
     assert.equal(overlay.element.parentElement, activeShortsPlayer);
     assert.equal(overlay.element.classList.contains('itl-shorts-mode'), true);
 
-    // Also verify inactive reel captionOwner is ignored
-    global.window.ImmerseTL.captionSource.activePlayerElement = inactiveShortsPlayer;
+    // Also verify inactive non-#shorts-player reel captionOwner is ignored
+    const inactiveGenericPlayer = makeEl('player-container', { width: 400, height: 700, inactive: true });
+    global.window.ImmerseTL.captionSource.activePlayerElement = inactiveGenericPlayer;
     overlay.updatePositioningMode();
     assert.equal(overlay.element.parentElement, activeShortsPlayer);
   } finally {
@@ -431,6 +432,60 @@ test('Shorts ignores hidden .ytp-subtitles-button[aria-pressed="false"] so overl
     assert.equal(scheduledDelays.includes(50), false, 'Must NOT trigger 50ms ccAlreadyOff wipe on Shorts');
   } finally {
     global.setTimeout = prevSetTimeout;
+    global.window = prevWin;
+    global.document = prevDoc;
+    global.location = prevLoc;
+  }
+});
+
+test('Shorts caption window inside #shorts-player is NOT excluded even if reel renderer lacks is-active', () => {
+  const prevWin = global.window;
+  const prevDoc = global.document;
+  const prevLoc = global.location;
+  const prevMO = global.MutationObserver;
+  try {
+    const emitted = [];
+    const capWin = {
+      offsetWidth: 320,
+      offsetHeight: 28,
+      isConnected: true,
+      dataset: {},
+      style: { display: '', visibility: '', opacity: '' },
+      classList: { contains: (c) => c === 'caption-window' },
+      textContent: '>> Oh, I see. >> That thing is loose.',
+      contains: () => false,
+      closest: (sel) => {
+        if (sel.includes('#shorts-player')) return { id: 'shorts-player' };
+        if (sel.includes('ytd-reel-video-renderer:not([is-active])')) return {};
+        return null;
+      },
+      querySelector: () => null,
+      querySelectorAll: () => []
+    };
+    global.MutationObserver = class { observe() {} disconnect() {} };
+    global.location = { pathname: '/shorts/o3dQ2ihCHKM', href: 'https://www.youtube.com/shorts/o3dQ2ihCHKM' };
+    global.document = {
+      hidden: false,
+      querySelector: (sel) => (sel === 'video' ? { isConnected: true } : null),
+      querySelectorAll: (sel) => (sel.includes('caption-window') ? [capWin] : [])
+    };
+    global.window = {
+      ImmerseTL: {
+        settings: { isSubtitleOverlayEnabled: true, useNativeTranslation: false },
+        overlay: {
+          updateCustomSubtitle: (t) => emitted.push(t),
+          updateVisibility: () => {},
+          element: null,
+          currentTextElement: null
+        }
+      }
+    };
+    loadFresh('content/caption-source.js');
+    global.window.ImmerseTL.captionSource.checkObserver();
+    assert.ok(emitted.length >= 1, 'Expected #shorts-player caption window to be observed & emitted');
+    assert.ok(emitted[0].includes('That thing is loose.'));
+  } finally {
+    global.MutationObserver = prevMO;
     global.window = prevWin;
     global.document = prevDoc;
     global.location = prevLoc;

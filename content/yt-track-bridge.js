@@ -613,7 +613,7 @@
     if (typeof el.closest === 'function') {
       if (el.closest('#inline-preview-player, ytd-video-preview')) return false;
       var reel = el.closest('ytd-reel-video-renderer');
-      if (reel && !el.closest('ytd-reel-video-renderer[is-active]')) return false;
+      if (reel && !el.closest('#shorts-player') && !el.closest('ytd-reel-video-renderer[is-active]')) return false;
     }
     return true;
   }

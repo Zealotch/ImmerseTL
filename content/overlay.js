@@ -1690,7 +1690,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     const isStaleShortsOwner = Boolean(
       onShorts && captionOwner && (
         captionOwner.id === 'movie_player' ||
-        (typeof captionOwner.closest === 'function' && captionOwner.closest('ytd-reel-video-renderer:not([is-active])'))
+        (captionOwner.id !== 'shorts-player' && typeof captionOwner.closest === 'function' && captionOwner.closest('ytd-reel-video-renderer:not([is-active])'))
       )
     );
     if (!isStaleShortsOwner && isElementVisible(captionOwner)) return captionOwner;

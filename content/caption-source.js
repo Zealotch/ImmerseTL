@@ -507,7 +507,7 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function isExcludedCaptionNode(node) {
     if (!node || typeof node.closest !== 'function') return false;
-    if (node.closest('ytd-reel-video-renderer:not([is-active])')) return true;
+    if (!node.closest('#shorts-player') && node.closest('ytd-reel-video-renderer:not([is-active])')) return true;
     const curPath = (typeof location !== 'undefined' && typeof location.pathname === 'string') ? location.pathname : '';
     if (curPath.startsWith('/shorts/') && (node.closest('#movie_player') || node.closest('#inline-preview-player'))) return true;
     const hasActiveMiniplayer = Boolean(typeof document !== 'undefined' && typeof document.querySelector === 'function' && document.querySelector('ytd-miniplayer[active], .ytp-miniplayer-active'));
@@ -558,7 +558,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     try {
       const curPath = (typeof location !== 'undefined' && typeof location.pathname === 'string') ? location.pathname : '';
       if (curPath.startsWith('/shorts/')) {
-        if (activePlayerElement && (activePlayerElement.id === 'movie_player' || (typeof activePlayerElement.closest === 'function' && activePlayerElement.closest('ytd-reel-video-renderer:not([is-active])')))) {
+        if (activePlayerElement && (activePlayerElement.id === 'movie_player' || (activePlayerElement.id !== 'shorts-player' && typeof activePlayerElement.closest === 'function' && activePlayerElement.closest('ytd-reel-video-renderer:not([is-active])')))) {
           activePlayerElement = null;
         }
         if (lastShortsPath && lastShortsPath !== curPath) {
@@ -941,7 +941,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       }
     });
 
-    if (curPathShorts && activePlayerElement && (activePlayerElement.id === 'movie_player' || (typeof activePlayerElement.closest === 'function' && activePlayerElement.closest('ytd-reel-video-renderer:not([is-active])')))) {
+    if (curPathShorts && activePlayerElement && (activePlayerElement.id === 'movie_player' || (activePlayerElement.id !== 'shorts-player' && typeof activePlayerElement.closest === 'function' && activePlayerElement.closest('ytd-reel-video-renderer:not([is-active])')))) {
       activePlayerElement = null;
     }
 

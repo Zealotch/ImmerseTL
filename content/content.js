@@ -164,7 +164,7 @@ window.ImmerseTL = window.ImmerseTL || {};
   document.addEventListener('seeking', (e) => {
     if (!e || !e.target || e.target.tagName !== 'VIDEO') return;
     if (typeof e.target.closest === 'function') {
-      if (e.target.closest('ytd-reel-video-renderer:not([is-active])')) return;
+      if (!e.target.closest('#shorts-player') && e.target.closest('ytd-reel-video-renderer:not([is-active])')) return;
       const curPath = (typeof location !== 'undefined' && typeof location.pathname === 'string') ? location.pathname : '';
       const hasActiveMiniplayer = Boolean(typeof document.querySelector === 'function' && document.querySelector('ytd-miniplayer[active], .ytp-miniplayer-active'));
       if ((curPath.startsWith('/watch') || hasActiveMiniplayer) && e.target.closest('#inline-preview-player')) return;
@@ -417,7 +417,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (!e || !e.target || e.target.tagName !== 'VIDEO') return;
     if (typeof e.target.closest === 'function') {
       if (e.target.closest('#inline-preview-player')) return;
-      if (e.target.closest('ytd-reel-video-renderer:not([is-active])')) return;
+      if (!e.target.closest('#shorts-player') && e.target.closest('ytd-reel-video-renderer:not([is-active])')) return;
     }
     if (pendingResumeTarget) {
       scheduleResumeChecks(e.target);
