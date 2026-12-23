@@ -5,4 +5,5 @@ scratch/
 output.txt
 repomix*.xml
 ZIP/
+dist/
 latest-diff.txt
