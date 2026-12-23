@@ -329,3 +329,93 @@ test('cue-stabilizer preserves \\n dialogue line breaks when emitting sanitized 
     global.window = prevWin;
   }
 });
+
+test('Dogfooding regression: invisible chars, full-width ＞＞, &gt;&gt;, - >>, punctuation-adjacent >>, and numeric bitwise shifts', () => {
+  const prevWin = global.window;
+  try {
+    global.window = { ImmerseTL: {} };
+    const cp = loadFresh('content/caption-processor.js');
+
+    // Invisible / zero-width / bidi / NBSP before >>
+    assert.equal(
+      cp.sanitizeSpeakerMarkers('\u200B>> similar experience. Something about Flubber turned me on.'),
+      'similar experience. Something about Flubber turned me on.'
+    );
+    assert.equal(cp.sanitizeSpeakerMarkers('\uFEFF>> Hello'), 'Hello');
+    assert.equal(cp.sanitizeSpeakerMarkers('\u200E>> Test'), 'Test');
+    assert.equal(cp.sanitizeSpeakerMarkers('\u00A0>>\u00A0Hello world'), 'Hello world');
+
+    // Full-width ＞＞, HTML entity &gt;&gt;, - >> Foo, leading ellipsis >>...
+    assert.equal(cp.sanitizeSpeakerMarkers('＞＞ Hello world.'), 'Hello world.');
+    assert.equal(cp.sanitizeSpeakerMarkers('&gt;&gt; Hello world.'), 'Hello world.');
+    assert.equal(cp.sanitizeSpeakerMarkers('A. &gt;&gt; B.'), '- A.\n- B.');
+    assert.equal(cp.sanitizeSpeakerMarkers('- >> Foo'), '- Foo');
+    assert.equal(cp.sanitizeSpeakerMarkers('>>...as a villain.'), '...as a villain.');
+    assert.equal(cp.sanitizeSpeakerMarkers('>>同様の経験があります。'), '同様の経験があります。');
+
+    // Multiline \n>> ...
+    assert.equal(
+      cp.sanitizeSpeakerMarkers('Line one\n>> Line two'),
+      'Line one\nLine two'
+    );
+
+    // Technical bitwise shifts with spaces remain untouched
+    assert.equal(cp.sanitizeSpeakerMarkers('8 >> 2 equals 2'), '8 >> 2 equals 2');
+    assert.equal(cp.sanitizeSpeakerMarkers('Compute x >> 2 in C'), 'Compute x >> 2 in C');
+    assert.equal(cp.sanitizeSpeakerMarkers('>>> print("ok")'), '>>> print("ok")');
+    assert.equal(cp.sanitizeSpeakerMarkers('x>>2 and cin>>x'), 'x>>2 and cin>>x');
+    assert.equal(cp.sanitizeSpeakerMarkers('a >>= 1'), 'a >>= 1');
+  } finally {
+    global.window = prevWin;
+  }
+});
+
+test('Dogfooding regression: Dual Mode & mirror echoing >> are both sanitized cleanly', async () => {
+  const prevWin = global.window;
+  const prevChrome = global.chrome;
+  try {
+    const sentPayloads = [];
+    global.window = {
+      ImmerseTL: {
+        settings: {
+          translateMode: 'dual',
+          dualTopTrack: 'original',
+          translationQuality: 'balanced',
+          glossaryEnabled: false
+        }
+      }
+    };
+    loadFresh('content/caption-processor.js');
+    global.chrome = {
+      runtime: {
+        lastError: null,
+        sendMessage(msg, cb) {
+          if (msg && msg.action === 'fetchTranslation') {
+            sentPayloads.push(msg.text);
+            // Simulate mirror echoing >> back in Japanese translation
+            cb({
+              success: true,
+              translation: '>>同様の経験があります。フラッパーについての何かが私を興奮させました。',
+              romaji: '',
+              sourceLang: 'en'
+            });
+            return;
+          }
+          cb({ success: false });
+        }
+      }
+    };
+    const tr = loadFresh('content/translator.js');
+    tr.clearCache();
+
+    const res = await tr.fetchTranslation('\u200B>> similar experience. Something about Flubber turned me on.', 'ja');
+    assert.equal(sentPayloads.length, 1);
+    assert.equal(sentPayloads[0].includes('>>'), false);
+    assert.equal(res.translation.includes('>>'), false);
+    assert.equal(res.translation, '同様の経験があります。フラッパーについての何かが私を興奮させました。');
+  } finally {
+    global.window = prevWin;
+    global.chrome = prevChrome;
+  }
+});
+

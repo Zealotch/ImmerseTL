@@ -134,35 +134,69 @@ window.ImmerseTL = window.ImmerseTL || {};
     return displayText;
   }
 
-  const LEADING_SPEAKER_CHEVRON_RE = /^\s*>>(?![>=])(?:\s+|(?=[\p{L}\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af"'“‘「『(（\[【])|\s*$)/u;
-  const MID_SPEAKER_CHEVRON_RE = /(?:(?<=[\s.?!。？！,，、;；:：…\])）】"'”’」』~～—–])|(?<=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]))(?<!>)>>(?![>=])(?=\s|[\p{L}\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af"'“‘「『(（\[【]|$)/gu;
+  const INVISIBLE_CHEVRON_CHARS_RE = /[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g;
+  const HTML_DOUBLE_GT_RE = /(?<!&gt;)&gt;\s*&gt;(?!\s*&gt;|=)/gi;
+  const LEADING_SPEAKER_CHEVRON_RE = /^\s*(?:([-–—])\s+)?>>(?![>=])(?:\s+|(?=[\p{L}\p{N}\p{P}\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af"'“‘「『(（\[【])|\s*$)/u;
+  const MID_SPEAKER_CHEVRON_RE = /(?:(?<=[\s.?!。？！,，、;；:：…\])）】"'”’」』~～—–])|(?<=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]))(?<!>)>>(?![>=])(?=\s|[\p{L}\p{N}\p{P}\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af"'“‘「『(（\[【]|$)/gu;
   const TRAILING_SPEAKER_CHEVRON_RE = /(?:[\s]+|(?<=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af.?!。？！,，、;；:：…\])）】"'”’」』~～—–]))(?<!>)>>(?![>=])\s*$/;
+  const BITWISE_SPACE_SHIFT_RE = /\b([A-Za-z0-9_]{1,8})\s+>>\s+(\d+)\b(?![%％])/g;
 
   function normalizeInlineSpaces(str) {
     return String(str || '').replace(/[ \t\u3000]{2,}/g, ' ').trim();
   }
 
+  function stripLeadingChevrons(line) {
+    let out = String(line || '');
+    while (LEADING_SPEAKER_CHEVRON_RE.test(out)) {
+      out = out.replace(LEADING_SPEAKER_CHEVRON_RE, (_, dash) => (dash ? `${dash} ` : '')).trimStart();
+    }
+    return out;
+  }
+
   function sanitizeSpeakerMarkers(text) {
     if (!text || typeof text !== 'string') return '';
-    if (!text.includes('>>')) return text;
+    let working = text.replace(INVISIBLE_CHEVRON_CHARS_RE, '').replace(/\u00A0/g, ' ');
+    if (!working.includes('>>') && !working.includes('＞＞') && !/&gt;\s*&gt;/i.test(working)) {
+      return text;
+    }
 
-    let working = text.replace(/\r\n?/g, '\n').trim();
-    while (LEADING_SPEAKER_CHEVRON_RE.test(working)) {
-      working = working.replace(LEADING_SPEAKER_CHEVRON_RE, '').trimStart();
+    working = working
+      .replace(HTML_DOUBLE_GT_RE, '>>')
+      .replace(/＞＞/g, '>>')
+      .replace(/\r\n?/g, '\n')
+      .trim();
+
+    if (working.includes('\n')) {
+      working = working
+        .split('\n')
+        .map(line => stripLeadingChevrons(line))
+        .filter(Boolean)
+        .join('\n');
+    } else {
+      working = stripLeadingChevrons(working);
     }
     working = working.replace(TRAILING_SPEAKER_CHEVRON_RE, '').trimEnd();
 
     if (!working) return '';
 
+    const maskedShifts = [];
+    const shiftSafe = working.replace(BITWISE_SPACE_SHIFT_RE, (m) => {
+      const idx = maskedShifts.length;
+      maskedShifts.push(m);
+      return `\uE010${idx}\uE011`;
+    });
+
+    const restoreShifts = (str) => {
+      if (maskedShifts.length === 0) return str;
+      return str.replace(/\uE010(\d+)\uE011/g, (_, idx) => maskedShifts[Number(idx)] || '');
+    };
+
     MID_SPEAKER_CHEVRON_RE.lastIndex = 0;
-    const rawParts = working.split(MID_SPEAKER_CHEVRON_RE);
+    const rawParts = shiftSafe.split(MID_SPEAKER_CHEVRON_RE);
     if (rawParts.length >= 2) {
       const segments = [];
       for (let i = 0; i < rawParts.length; i++) {
-        let seg = rawParts[i];
-        while (LEADING_SPEAKER_CHEVRON_RE.test(seg)) {
-          seg = seg.replace(LEADING_SPEAKER_CHEVRON_RE, '').trimStart();
-        }
+        let seg = stripLeadingChevrons(rawParts[i]);
         seg = seg
           .split('\n')
           .map(normalizeInlineSpaces)
@@ -170,6 +204,7 @@ window.ImmerseTL = window.ImmerseTL || {};
           .join(' ')
           .replace(/^[-–—]\s+/, '')
           .trim();
+        seg = restoreShifts(seg);
         if (seg) segments.push(seg);
       }
       if (segments.length >= 2) {
@@ -181,14 +216,15 @@ window.ImmerseTL = window.ImmerseTL || {};
       return '';
     }
 
-    if (working.includes('\n')) {
-      return working
+    const restored = restoreShifts(shiftSafe);
+    if (restored.includes('\n')) {
+      return restored
         .split('\n')
         .map(normalizeInlineSpaces)
         .filter(Boolean)
         .join('\n');
     }
-    return normalizeInlineSpaces(working);
+    return normalizeInlineSpaces(restored);
   }
 
   const AUDIO_TAG_REGEX = /\[\s*(?:music|applause|laughter|cheers|cheering|singing|foreign|foreign\s+language|speaking\s+foreign\s+language|inaudible|indistinct|indistinct\s+chatter|unintelligible|sigh|sighs|sighing|gasp|gasps|gasping|cough|coughs|coughing|groan|groans|groaning|moan|moans|moaning|grunt|grunts|grunting|snicker|snickers|snickering|snort|snorts|snorting|sniffling|silence|scream|screams|screaming|shriek|shrieks|shrieking|crying|weeping|sobbing|sobs|whimpering|whisper|whispers|whispering|pant|pants|panting|heavy\s+breathing|deep\s+breath|breathing(?:\s+heavily)?|inhales?|inhaling|exhales?|exhaling|giggle|giggles|giggling|chuckle|chuckles|chuckling|laugh|laughs|laughing|sneeze|sneezes|sneezing|yawn|yawns|yawning|snore|snores|snoring|hum|hums|humming|whistle|whistles|whistling|clap|claps|clapping|booing|mumble|mumbles|mumbling|mutter|mutters|muttering|footsteps|knocking|ringing|beeping|beep|bleep|static|crosstalk|background\s+noise|clears?\s+throat|applause\s+and\s+cheers|laughter\s+and\s+applause|(?:upbeat|dramatic|instrumental|soft|sad|loud|intense|gentle|eerie|tense|background|epic|calm|suspenseful|ominous|cheerful|melancholic)?\s*music(?:\s+playing)?|musik(?:\s+latar)?|tepuk\s+tangan|tawa|tertawa|terkekeh|sorakan|hening|menangis|terisak|batuk|bersin|menguap|jeritan|berbisik|mendengus|terengah-engah|tersengal(?:-sengal)?|tersentak|helaan\s+napas|menghela\s+napas|napas\s+berat|__+)\s*\]|\(\s*(?:music|applause|laughter|cheers|cheering|singing|sigh|sighs|sighing|gasp|gasps|gasping|cough|coughs|coughing|groan|groans|groaning|snicker|snickers|snickering|silence|weeping|sobbing|crying|sniffling|panting|heavy\s+breathing|deep\s+breath|inhales?|exhales?|chuckles?|giggles?|laughs?|laughing|whispering|clears?\s+throat|footsteps|musik|tepuk\s+tangan|tawa|tertawa|terengah-engah|tersentak|helaan\s+napas)\s*\)|[（［(\[]\s*(?:拍手|笑い声?|笑|音楽|BGM|歓声|ため息|吐息|息をのむ音?|息を呑む音?|足音|咳払い|鼻歌|せき|咳|沈黙|拍手と歓声|歌唱|音楽が流れる|泣き声|叫び声|음악|박수|웃음소리?|환호|한숨|숨소리|발소리|기침|노래|배경음악|침묵|박수와\s*환호|울음|흐느낌|비명|속삭임|音乐|音樂|掌声|掌聲|笑声|笑聲|欢呼声?|歡呼|叹气声?|嘆氣|呼吸声|脚步声|歌声|歌聲|背景音乐|哭泣|咳嗽|尖叫)\s*[）］)\]]|[♪♫♬♩]+/gi;

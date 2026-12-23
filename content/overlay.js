@@ -2205,7 +2205,11 @@ window.ImmerseTL = window.ImmerseTL || {};
       }
 
       let finalHtml = "";
-      const clampedTransText = applyLiveLineClamp(transData.translation);
+      const safeSanitize = (ITL.captionProcessor && typeof ITL.captionProcessor.sanitizeSpeakerMarkers === 'function')
+        ? ITL.captionProcessor.sanitizeSpeakerMarkers
+        : (t => t);
+      const sanitizedTransText = safeSanitize(transData.translation);
+      const clampedTransText = applyLiveLineClamp(sanitizedTransText);
       const safeTrans = highlightFn(clampedTransText, wordGlow, true);
       const localBadgeHtml = (transData && transData.isLocalFallback)
         ? `<span class="itl-fallback-badge" style="display:inline-block; margin-left:6px; font-size:0.7em; opacity:0.65; vertical-align:middle;" title="${(typeof window !== 'undefined' && window.ImmerseTL_Locales && activeUiLang) ? window.ImmerseTL_Locales.t('tipLocalBadge', activeUiLang) : 'Translated locally via Chrome'}">${(typeof window !== 'undefined' && window.ImmerseTL_Locales && activeUiLang) ? window.ImmerseTL_Locales.t('localBadge', activeUiLang) : '[Local]'}</span>`
@@ -2214,23 +2218,23 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (translateMode === 'dual') {
         const comparisonTranslation = (transData && typeof transData.fullTranslation === 'string' && transData.fullTranslation)
           ? transData.fullTranslation
-          : transData.translation;
+          : sanitizedTransText;
         const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
         const resolved = (commonApi && typeof commonApi.resolveDualReferenceTrack === 'function')
           ? commonApi.resolveDualReferenceTrack({
-              rawText: displayText,
+              rawText: safeSanitize(displayText),
               translation: comparisonTranslation,
-              romaji: transData.romaji,
+              romaji: safeSanitize(transData.romaji),
               dualTopTrack
             })
           : (
               dualTopTrack !== 'original' && transData.romaji && transData.romaji.trim()
-                ? { text: transData.romaji.trim(), kind: 'romaji' }
-                : (!isSameSubtitleTrack(displayText, comparisonTranslation) ? { text: displayText, kind: 'original' } : null)
+                ? { text: safeSanitize(transData.romaji.trim()), kind: 'romaji' }
+                : (!isSameSubtitleTrack(safeSanitize(displayText), comparisonTranslation) ? { text: safeSanitize(displayText), kind: 'original' } : null)
             );
 
         if (resolved && resolved.text) {
-          let refToRender = resolved.text;
+          let refToRender = safeSanitize(resolved.text);
           if (Array.isArray(transData.pageLineRange) && refToRender.includes('\n')) {
             const refLines = refToRender.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
             const fullTransLines = String(comparisonTranslation || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);

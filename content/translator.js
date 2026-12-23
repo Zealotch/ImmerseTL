@@ -374,38 +374,56 @@ window.ImmerseTL = window.ImmerseTL || {};
     cancelVodPrefetch();
   }
 
-  const LEADING_CHEVRON_FALLBACK_RE = /^\s*>>(?![>=])(?:\s+|(?=[\p{L}\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af"'“‘「『(（\[【])|\s*$)/u;
-  const MID_CHEVRON_FALLBACK_RE = /(?:(?<=[\s.?!。？！,，、;；:：…\])）】"'”’」』~～—–])|(?<=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]))(?<!>)>>(?![>=])(?=\s|[\p{L}\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af"'“‘「『(（\[【]|$)/gu;
+  const INVISIBLE_CHEVRON_FALLBACK_RE = /[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g;
+  const HTML_DOUBLE_GT_FALLBACK_RE = /(?<!&gt;)&gt;\s*&gt;(?!\s*&gt;|=)/gi;
+  const LEADING_CHEVRON_FALLBACK_RE = /^\s*(?:([-–—])\s+)?>>(?![>=])(?:\s+|(?=[\p{L}\p{N}\p{P}\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af"'“‘「『(（\[【])|\s*$)/u;
+  const MID_CHEVRON_FALLBACK_RE = /(?:(?<=[\s.?!。？！,，、;；:：…\])）】"'”’」』~～—–])|(?<=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]))(?<!>)>>(?![>=])(?=\s|[\p{L}\p{N}\p{P}\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af"'“‘「『(（\[【]|$)/gu;
   const TRAILING_CHEVRON_FALLBACK_RE = /(?:[\s]+|(?<=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af.?!。？！,，、;；:：…\])）】"'”’」』~～—–]))(?<!>)>>(?![>=])\s*$/;
+  const BITWISE_SPACE_SHIFT_FALLBACK_RE = /\b([A-Za-z0-9_]{1,8})\s+>>\s+(\d+)\b(?![%％])/g;
+
+  function stripFallbackLeadingChevrons(line) {
+    let out = String(line || '');
+    while (LEADING_CHEVRON_FALLBACK_RE.test(out)) {
+      out = out.replace(LEADING_CHEVRON_FALLBACK_RE, (_, dash) => (dash ? `${dash} ` : '')).trimStart();
+    }
+    return out;
+  }
 
   function sanitizeSpeakerInput(text) {
     if (!text || typeof text !== 'string') return '';
     if (ITL.captionProcessor && typeof ITL.captionProcessor.sanitizeSpeakerMarkers === 'function') {
       return ITL.captionProcessor.sanitizeSpeakerMarkers(text);
     }
-    if (!text.includes('>>')) return text;
-    let working = text.replace(/\r\n?/g, '\n').trim();
-    while (LEADING_CHEVRON_FALLBACK_RE.test(working)) {
-      working = working.replace(LEADING_CHEVRON_FALLBACK_RE, '').trimStart();
+    let working = text.replace(INVISIBLE_CHEVRON_FALLBACK_RE, '').replace(/\u00A0/g, ' ');
+    if (!working.includes('>>') && !working.includes('＞＞') && !/&gt;\s*&gt;/i.test(working)) return text;
+    working = working.replace(HTML_DOUBLE_GT_FALLBACK_RE, '>>').replace(/＞＞/g, '>>').replace(/\r\n?/g, '\n').trim();
+    if (working.includes('\n')) {
+      working = working.split('\n').map(stripFallbackLeadingChevrons).filter(Boolean).join('\n');
+    } else {
+      working = stripFallbackLeadingChevrons(working);
     }
     working = working.replace(TRAILING_CHEVRON_FALLBACK_RE, '').trimEnd();
     if (!working) return '';
+    const maskedShifts = [];
+    const shiftSafe = working.replace(BITWISE_SPACE_SHIFT_FALLBACK_RE, (m) => {
+      const idx = maskedShifts.length;
+      maskedShifts.push(m);
+      return `\uE010${idx}\uE011`;
+    });
+    const restoreShifts = (str) => (maskedShifts.length === 0 ? str : str.replace(/\uE010(\d+)\uE011/g, (_, idx) => maskedShifts[Number(idx)] || ''));
     MID_CHEVRON_FALLBACK_RE.lastIndex = 0;
-    const parts = working.split(MID_CHEVRON_FALLBACK_RE);
+    const parts = shiftSafe.split(MID_CHEVRON_FALLBACK_RE);
     if (parts.length >= 2) {
       const segs = [];
       for (let i = 0; i < parts.length; i++) {
-        let seg = parts[i];
-        while (LEADING_CHEVRON_FALLBACK_RE.test(seg)) {
-          seg = seg.replace(LEADING_CHEVRON_FALLBACK_RE, '').trimStart();
-        }
-        seg = seg.split('\n').map(l => l.replace(/[ \t\u3000]{2,}/g, ' ').trim()).filter(Boolean).join(' ').replace(/^[-–—]\s+/, '').trim();
+        let seg = stripFallbackLeadingChevrons(parts[i]);
+        seg = restoreShifts(seg.split('\n').map(l => l.replace(/[ \t\u3000]{2,}/g, ' ').trim()).filter(Boolean).join(' ').replace(/^[-–—]\s+/, '').trim());
         if (seg) segs.push(seg);
       }
       if (segs.length >= 2) return segs.map(s => `- ${s}`).join('\n');
       return segs[0] || '';
     }
-    return working.split('\n').map(l => l.replace(/[ \t\u3000]{2,}/g, ' ').trim()).filter(Boolean).join('\n');
+    return restoreShifts(shiftSafe).split('\n').map(l => l.replace(/[ \t\u3000]{2,}/g, ' ').trim()).filter(Boolean).join('\n');
   }
 
   function splitDialogueSpeakerLines(text) {
@@ -687,7 +705,7 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function postProcessTranslation(text) {
     if (!text) return "";
-    const rawStr = String(text).replace(/[\u200B-\u200D\uFEFF]/g, '');
+    const rawStr = sanitizeSpeakerInput(String(text).replace(/[\u200B-\u200D\uFEFF]/g, ''));
     if (rawStr.includes('\n')) {
       const splitLines = rawStr.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       if (splitLines.length >= 2 && splitLines.every(l => /^\s*[-–—]\s+/.test(l))) {
