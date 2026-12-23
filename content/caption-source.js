@@ -46,6 +46,8 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function isYouTubeCaptionsOff() {
     try {
+      const curPath = (typeof location !== 'undefined' && typeof location.pathname === 'string') ? location.pathname : '';
+      if (curPath.startsWith('/shorts/')) return false;
       const scope = (activePlayerElement && activePlayerElement.isConnected !== false && typeof activePlayerElement.querySelector === 'function')
         ? activePlayerElement
         : (typeof document !== 'undefined' ? document : null);
@@ -950,12 +952,13 @@ window.ImmerseTL = window.ImmerseTL || {};
         if (shortsCue && shortsCue.t && shortsCue.t.trim()) {
           anyVisible = true;
           const cueText = shortsCue.t.trim();
-          if (cueText !== lastHeartbeatSyncedText) {
+          const shortsOverlayEmpty = Boolean(ITL.overlay && ITL.overlay.currentTextElement && (!ITL.overlay.currentTextElement.innerHTML || ITL.overlay.currentTextElement.style.opacity === '0'));
+          if (cueText !== lastHeartbeatSyncedText || shortsOverlayEmpty) {
             lastHeartbeatSyncedText = cueText;
             if (ITL.cueStabilizer && typeof ITL.cueStabilizer.process === 'function') {
               ITL.cueStabilizer.process(cueText);
             } else if (ITL.overlay && typeof ITL.overlay.updateCustomSubtitle === 'function') {
-              ITL.overlay.updateCustomSubtitle(cueText, false, true, false);
+              ITL.overlay.updateCustomSubtitle(cueText, shortsOverlayEmpty, true, false);
             }
           }
         }

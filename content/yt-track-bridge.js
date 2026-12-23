@@ -1048,7 +1048,7 @@
       var track = player.getOption('captions', 'track');
       var tracklist = player.getOption('captions', 'tracklist');
       var ccBtn = (typeof player.querySelector === 'function') ? player.querySelector('.ytp-subtitles-button') : null;
-      var isCcExplicitlyOff = Boolean(ccBtn && typeof ccBtn.getAttribute === 'function' && ccBtn.getAttribute('aria-pressed') === 'false');
+      var isCcExplicitlyOff = Boolean(!isShortsPath() && ccBtn && typeof ccBtn.getAttribute === 'function' && ccBtn.getAttribute('aria-pressed') === 'false');
       if ((!track || !track.languageCode) && (!Array.isArray(tracklist) || tracklist.length === 0)) {
         if (!isCcExplicitlyOff && typeof player.loadModule === 'function') {
           try { player.loadModule('captions'); } catch (e) {}

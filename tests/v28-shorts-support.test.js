@@ -351,3 +351,89 @@ test('Shorts caption-source falls back to voiceSync json3 cue when DOM caption w
   }
 });
 
+test('Shorts ignores hidden .ytp-subtitles-button[aria-pressed="false"] so overlay is never wiped after 50ms', () => {
+  const bridgeSrc = readText('content/yt-track-bridge.js');
+  const listeners = {};
+  const setOptionCalls = [];
+  const trackList = [{ languageCode: 'en', vssId: 'a.en', kind: 'asr', isTranslatable: true }];
+  let activeTrack = {};
+  const mockPlayer = {
+    id: 'shorts-player',
+    offsetWidth: 400,
+    offsetHeight: 711,
+    classList: { contains: () => false },
+    querySelector: (sel) => (sel === '.ytp-subtitles-button' ? { getAttribute: () => 'false' } : null),
+    getVideoData: () => ({ video_id: 'short-btn-false', isLive: false }),
+    getPlayerResponse: () => ({ captions: { playerCaptionsTracklistRenderer: { captionTracks: trackList } } }),
+    getOption: (m, o) => (m === 'captions' && o === 'track' ? activeTrack : (m === 'captions' && o === 'tracklist' ? trackList : null)),
+    setOption: (m, o, v) => { setOptionCalls.push({ m, o, v }); if (m === 'captions' && o === 'track') activeTrack = v; },
+    addEventListener: () => {}
+  };
+  const ctx = vm.createContext({
+    window: {
+      addEventListener: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
+      dispatchEvent: () => {},
+      fetch: async () => ({ ok: false })
+    },
+    document: {
+      hidden: false,
+      documentElement: { dataset: {} },
+      querySelector: (sel) => (sel.includes('#shorts-player') ? mockPlayer : null),
+      querySelectorAll: () => [],
+      addEventListener: () => {}
+    },
+    location: { pathname: '/shorts/short-btn-false', search: '', href: 'https://www.youtube.com/shorts/short-btn-false' },
+    navigator: { userAgent: 'Chrome/131.0' },
+    CustomEvent: class CustomEvent { constructor(name, init) { this.type = name; this.detail = init && init.detail; } },
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    setInterval: () => ({ unref() {} }),
+    clearInterval: () => {},
+    Date, Math, JSON, String, Array, Boolean, Number, RegExp, Object, decodeURIComponent
+  });
+  vm.runInContext(bridgeSrc, ctx);
+  for (const fn of (listeners['itl-set-yt-track'] || [])) {
+    fn({ detail: { mode: 'original', targetLang: 'id', displayMode: 'default', dualRefMode: 'auto' } });
+  }
+  assert.equal(setOptionCalls.length, 1, 'Shorts bridge must ignore hidden aria-pressed=false subtitles button');
+
+  const prevWin = global.window;
+  const prevDoc = global.document;
+  const prevLoc = global.location;
+  const prevSetTimeout = global.setTimeout;
+  try {
+    const scheduledDelays = [];
+    global.setTimeout = (_fn, ms) => { scheduledDelays.push(ms); return 1; };
+    global.location = { pathname: '/shorts/short-btn-false', href: 'https://www.youtube.com/shorts/short-btn-false' };
+    global.document = {
+      hidden: false,
+      querySelector: (sel) => {
+        if (sel === 'video') return { isConnected: true };
+        if (sel === '.ytp-subtitles-button') return { getAttribute: () => 'false' };
+        return null;
+      },
+      querySelectorAll: () => []
+    };
+    global.window = {
+      ImmerseTL: {
+        settings: { isSubtitleOverlayEnabled: true, useNativeTranslation: false },
+        overlay: {
+          element: { classList: { contains: () => true, add() {}, remove() {} } },
+          currentTextElement: { innerHTML: '<span>Active</span>', style: { opacity: '1' } },
+          clearTimeoutId: null,
+          hideGraceTimeoutId: null,
+          ghostTimeoutId: null
+        }
+      }
+    };
+    loadFresh('content/caption-source.js');
+    global.window.ImmerseTL.captionSource.checkObserver();
+    assert.equal(scheduledDelays.includes(50), false, 'Must NOT trigger 50ms ccAlreadyOff wipe on Shorts');
+  } finally {
+    global.setTimeout = prevSetTimeout;
+    global.window = prevWin;
+    global.document = prevDoc;
+    global.location = prevLoc;
+  }
+});
+
