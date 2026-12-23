@@ -11,7 +11,7 @@
   contain: layout style;
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   width: var(--itl-sub-max-width, 80%);
-  max-width: min(95%, 980px);
+  max-width: min(82%, 980px);
   text-align: center;
   z-index: 999999;
   pointer-events: none; /* Let clicks pass through */
@@ -36,6 +36,8 @@
   color: var(--font-color, #ffffff) !important;
   padding: 12px 24px;
   border-radius: 12px;
+  max-width: min(100%, 46ch);
+  overflow-wrap: break-word;
   white-space: pre-line;
   text-wrap: balance;
   

@@ -41,7 +41,7 @@ test('build-release generates valid chromium & firefox dist folders and ZIPs wit
 
   const ffManifest = JSON.parse(fs.readFileSync(path.join(DIST, 'firefox', 'manifest.json'), 'utf8'));
   assert.equal(ffManifest.browser_specific_settings.gecko.id, 'immersetl@immersetl.app');
-  assert.equal(ffManifest.browser_specific_settings.gecko.strict_min_version, '128.0');
+  assert.equal(ffManifest.browser_specific_settings.gecko.strict_min_version, '140.0');
   assert.deepEqual(ffManifest.background.scripts, ['background.js']);
   assert.equal(ffManifest.background.service_worker, undefined);
 

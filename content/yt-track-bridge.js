@@ -70,6 +70,24 @@
   var lastTrackLangKey = '';
   var lastTrackLangDetail = null;
 
+  var isGeckoBridge = typeof navigator !== 'undefined' && /Firefox\//i.test(navigator.userAgent || '');
+
+  function dispatchBridgeEvent(name, detail) {
+    try {
+      var payload = detail === undefined
+        ? undefined
+        : ((isGeckoBridge && typeof detail !== 'string') ? JSON.stringify(detail) : detail);
+      window.dispatchEvent(new CustomEvent(name, payload === undefined ? undefined : { detail: payload }));
+    } catch (e) {}
+  }
+
+  function parseBridgeDetail(raw) {
+    if (typeof raw === 'string') {
+      try { return JSON.parse(raw); } catch (e) { return null; }
+    }
+    return (raw && typeof raw === 'object') ? raw : null;
+  }
+
   function emitTrackLang(rawLang, player, forceReset) {
     var vid = getCurrentVideoId(player) || lastObservedVideoId || '';
     var mapped = forceReset ? '' : mapFromYouTubeLangCode(rawLang);
@@ -79,24 +97,18 @@
     lastTrackLangKey = key;
     lastTrackLangDetail = { lang: mapped, rawLang: raw, videoId: vid };
     if (!bridgeReadyReceived) return;
-    try {
-      window.dispatchEvent(new CustomEvent('itl-yt-track-lang', { detail: lastTrackLangDetail }));
-    } catch (e) {}
+    dispatchBridgeEvent('itl-yt-track-lang', lastTrackLangDetail);
   }
 
   function emitTrackUntranslatable(untranslatable, player, lang) {
     var nextVal = Boolean(untranslatable);
     if (!nextVal && !lastTrackUntranslatable) return;
     lastTrackUntranslatable = nextVal;
-    try {
-      window.dispatchEvent(new CustomEvent('itl-yt-track-untranslatable', {
-        detail: {
-          untranslatable: nextVal,
-          videoId: getCurrentVideoId(player) || lastObservedVideoId || '',
-          lang: lang || ''
-        }
-      }));
-    } catch (e) {}
+    dispatchBridgeEvent('itl-yt-track-untranslatable', {
+      untranslatable: nextVal,
+      videoId: getCurrentVideoId(player) || lastObservedVideoId || '',
+      lang: lang || ''
+    });
   }
 
   function isTimedtextUrl(rawUrl) {
@@ -234,21 +246,17 @@
       } else {
         lastBufferedOriginalCues = detail;
       }
-      window.dispatchEvent(new CustomEvent('itl-yt-timedtext-cues', { detail: detail }));
+      dispatchBridgeEvent('itl-yt-timedtext-cues', detail);
     } catch (e) {}
   }
 
   function replayEarlyCuesIfActive() {
     var activeVid = getCurrentVideoId(findActivePlayer()) || lastObservedVideoId || '';
     if (lastBufferedOriginalCues && (!lastBufferedOriginalCues.videoId || !activeVid || lastBufferedOriginalCues.videoId === activeVid)) {
-      try {
-        window.dispatchEvent(new CustomEvent('itl-yt-timedtext-cues', { detail: lastBufferedOriginalCues }));
-      } catch (e) {}
+      dispatchBridgeEvent('itl-yt-timedtext-cues', lastBufferedOriginalCues);
     }
     if (lastBufferedTranslatedCues && (!lastBufferedTranslatedCues.videoId || !activeVid || lastBufferedTranslatedCues.videoId === activeVid)) {
-      try {
-        window.dispatchEvent(new CustomEvent('itl-yt-timedtext-cues', { detail: lastBufferedTranslatedCues }));
-      } catch (e) {}
+      dispatchBridgeEvent('itl-yt-timedtext-cues', lastBufferedTranslatedCues);
     }
   }
 
@@ -256,9 +264,7 @@
     if (!lastEmittedLimitDetail || !lastEmittedLimitDetail.limited) return;
     if (lastEmittedLimitDetail.cooldownUntil <= Date.now()) return;
     replayedEarlyLimit = true;
-    try {
-      window.dispatchEvent(new CustomEvent('itl-yt-instant-limit', { detail: lastEmittedLimitDetail }));
-    } catch (e) {}
+    dispatchBridgeEvent('itl-yt-instant-limit', lastEmittedLimitDetail);
   }
 
   function handleTimedtextEmptyResponse(status, isLiveSeg) {
@@ -281,7 +287,7 @@
         reason: 'empty',
         timestamp: nowTs
       };
-      window.dispatchEvent(new CustomEvent('itl-yt-instant-limit', { detail: lastEmittedLimitDetail }));
+      dispatchBridgeEvent('itl-yt-instant-limit', lastEmittedLimitDetail);
     } catch (e) {}
   }
 
@@ -320,9 +326,7 @@
           estimated: retryMs <= 0,
           timestamp: nowTs
         };
-        window.dispatchEvent(new CustomEvent('itl-yt-instant-limit', {
-          detail: lastEmittedLimitDetail
-        }));
+        dispatchBridgeEvent('itl-yt-instant-limit', lastEmittedLimitDetail);
       } else if (code >= 200 && code < 300) {
         emptyTimedtextStreak = 0;
         if (ytInstantCurrentlyLimited) {
@@ -335,9 +339,7 @@
             estimated: false,
             timestamp: Date.now()
           };
-          window.dispatchEvent(new CustomEvent('itl-yt-instant-limit', {
-            detail: lastEmittedLimitDetail
-          }));
+          dispatchBridgeEvent('itl-yt-instant-limit', lastEmittedLimitDetail);
         }
       }
     } catch (e) {}
@@ -706,7 +708,7 @@
       if (key === lastEmittedMismatchKey) return;
       lastEmittedMismatchKey = key;
       lastEmittedWasMismatch = detail.mismatch;
-      window.dispatchEvent(new CustomEvent('itl-yt-asr-mismatch', { detail: detail }));
+      dispatchBridgeEvent('itl-yt-asr-mismatch', detail);
     } catch (e) {}
   }
 
@@ -969,7 +971,7 @@
         lastBufferedOriginalCues = null;
         lastBufferedTranslatedCues = null;
         try {
-          window.dispatchEvent(new CustomEvent('itl-yt-timedtext-reset', { detail: { videoId: curVid } }));
+          dispatchBridgeEvent('itl-yt-timedtext-reset', { videoId: curVid });
         } catch (e) {}
       } else if (curVid && !lastObservedVideoId) {
         lastObservedVideoId = curVid;
@@ -1021,13 +1023,11 @@
             lastObservedTrackKey = key;
             desiredSyncMode = 'translate';
             desiredTargetLang = mappedInitTarget;
-            window.dispatchEvent(new CustomEvent('itl-yt-track-changed', {
-              detail: {
-                isAutoTranslated: true,
-                targetLang: mappedInitTarget,
-                sourceLang: String(track.languageCode)
-              }
-            }));
+            dispatchBridgeEvent('itl-yt-track-changed', {
+              isAutoTranslated: true,
+              targetLang: mappedInitTarget,
+              sourceLang: String(track.languageCode)
+            });
             return;
           }
         }
@@ -1066,13 +1066,11 @@
         desiredSyncMode = 'translate';
         desiredTargetLang = mappedManualTarget;
         clearManualOffConfirm();
-        window.dispatchEvent(new CustomEvent('itl-yt-track-changed', {
-          detail: {
-            isAutoTranslated: true,
-            targetLang: mappedManualTarget,
-            sourceLang: String(track.languageCode)
-          }
-        }));
+        dispatchBridgeEvent('itl-yt-track-changed', {
+          isAutoTranslated: true,
+          targetLang: mappedManualTarget,
+          sourceLang: String(track.languageCode)
+        });
       } else if (prevHadTrans && prevBaseLang === String(track.languageCode)) {
         if (isSeekGuardActive(player, nowTs)) {
           clearManualOffConfirm();
@@ -1100,26 +1098,22 @@
             if (curTlang) return;
             desiredSyncMode = 'original';
             desiredTargetLang = '';
-            window.dispatchEvent(new CustomEvent('itl-yt-track-changed', {
-              detail: {
-                isAutoTranslated: false,
-                fromAutoTranslated: true,
-                targetLang: '',
-                sourceLang: expectedBaseLang
-              }
-            }));
+            dispatchBridgeEvent('itl-yt-track-changed', {
+              isAutoTranslated: false,
+              fromAutoTranslated: true,
+              targetLang: '',
+              sourceLang: expectedBaseLang
+            });
           } catch (e) {}
         }, 1200);
       } else {
         clearManualOffConfirm();
-        window.dispatchEvent(new CustomEvent('itl-yt-track-changed', {
-          detail: {
-            isAutoTranslated: false,
-            fromAutoTranslated: false,
-            targetLang: '',
-            sourceLang: String(track.languageCode)
-          }
-        }));
+        dispatchBridgeEvent('itl-yt-track-changed', {
+          isAutoTranslated: false,
+          fromAutoTranslated: false,
+          targetLang: '',
+          sourceLang: String(track.languageCode)
+        });
       }
     } catch (e) {}
   }
@@ -1210,7 +1204,7 @@
       emitTrackUntranslatable(false, null, '');
       emitTrackLang('', null, true);
       try {
-        window.dispatchEvent(new CustomEvent('itl-yt-timedtext-reset', { detail: { videoId: lastObservedVideoId || '' } }));
+        dispatchBridgeEvent('itl-yt-timedtext-reset', { videoId: lastObservedVideoId || '' });
       } catch (e) {}
     }
   };
@@ -1226,14 +1220,12 @@
     replayEarlyLimitIfActive();
     replayEarlyCuesIfActive();
     if (lastTrackLangDetail) {
-      try {
-        window.dispatchEvent(new CustomEvent('itl-yt-track-lang', { detail: lastTrackLangDetail }));
-      } catch (e) {}
+      dispatchBridgeEvent('itl-yt-track-lang', lastTrackLangDetail);
     }
   });
   window.addEventListener('itl-set-yt-track', function (ev) {
     bridgeReadyReceived = true;
-    applyTrackSync((ev && ev.detail) || { mode: 'original' });
+    applyTrackSync(parseBridgeDetail(ev && ev.detail) || { mode: 'original' });
   });
   window.addEventListener('itl-reset-yt-track', function () {
     bridgeReadyReceived = true;

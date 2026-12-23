@@ -889,12 +889,21 @@ window.ImmerseTL = window.ImmerseTL || {};
     resetCues('');
   }
 
+  function parseBridgeDetail(raw) {
+    if (typeof raw === 'string') {
+      try { return JSON.parse(raw); } catch (e) { return null; }
+    }
+    return (raw && typeof raw === 'object') ? raw : null;
+  }
+
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('itl-yt-timedtext-cues', (ev) => {
-      if (ev && ev.detail) ingestTimedtextCues(ev.detail);
+      const detail = parseBridgeDetail(ev && ev.detail);
+      if (detail) ingestTimedtextCues(detail);
     });
     window.addEventListener('itl-yt-timedtext-reset', (ev) => {
-      resetCues((ev && ev.detail && ev.detail.videoId) || '');
+      const detail = parseBridgeDetail(ev && ev.detail);
+      resetCues((detail && detail.videoId) || '');
     });
   }
 

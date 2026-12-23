@@ -1797,6 +1797,13 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (animate && ITL.captionProcessor && typeof ITL.captionProcessor.isNewDialogueCue === 'function') {
       isNewCue = ITL.captionProcessor.isNewDialogueCue(lastCueText, text, lastCueTime, Date.now());
     }
+    if (isNewCue && lastCueText) {
+      const prevNorm = String(lastCueText).trim().toLowerCase().replace(/\s+/g, ' ');
+      const nextNorm = String(text).trim().toLowerCase().replace(/\s+/g, ' ');
+      if (prevNorm && nextNorm && (nextNorm.startsWith(prevNorm) || (prevNorm.length >= 8 && nextNorm.includes(prevNorm)))) {
+        isNewCue = false;
+      }
+    }
 
     // If text is unchanged and not forcing rerender, ensure visibility and return
     if (!forceRerender && currentTextElement && currentText === text) {

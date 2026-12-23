@@ -135,7 +135,7 @@ window.ImmerseTL = window.ImmerseTL || {};
           }
           const nextDetail = pendingTrackSyncDetail || detail;
           pendingTrackSyncDetail = null;
-          window.dispatchEvent(new CustomEvent('itl-set-yt-track', { detail: nextDetail }));
+          window.dispatchEvent(new CustomEvent('itl-set-yt-track', { detail: serializeBridgeDetail(nextDetail) }));
         };
         s.onerror = () => {
           trackBridgeLoading = false;
@@ -145,12 +145,26 @@ window.ImmerseTL = window.ImmerseTL || {};
         };
         document.documentElement.appendChild(s);
       } else {
-        window.dispatchEvent(new CustomEvent('itl-set-yt-track', { detail }));
+        window.dispatchEvent(new CustomEvent('itl-set-yt-track', { detail: serializeBridgeDetail(detail) }));
       }
     } catch (e) {}
   }
 
   let suppressTrackSyncBroadcast = false;
+
+  function parseBridgeDetail(raw) {
+    if (typeof raw === 'string') {
+      try { return JSON.parse(raw); } catch (e) { return null; }
+    }
+    return (raw && typeof raw === 'object') ? raw : null;
+  }
+
+  const isGeckoBridge = typeof navigator !== 'undefined' && /Firefox\//i.test(navigator.userAgent || '');
+
+  function serializeBridgeDetail(detail) {
+    if (!isGeckoBridge) return detail;
+    return typeof detail === 'string' ? detail : JSON.stringify(detail);
+  }
   let hasHydratedSettings = false;
   let settingsPatchEpoch = 0;
   const preHydrationPatchedKeys = new Set();
@@ -189,7 +203,7 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('itl-yt-track-changed', (ev) => {
-      const detail = ev && ev.detail;
+      const detail = parseBridgeDetail(ev && ev.detail);
       if (!detail || !ITL.settings || ITL.settings.isSubtitleOverlayEnabled === false || ITL.isChannelMuted) return;
 
       if (detail.isAutoTranslated === false && detail.fromAutoTranslated === true) {
@@ -242,7 +256,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     });
 
     window.addEventListener('itl-yt-instant-limit', (ev) => {
-      const detail = ev && ev.detail;
+      const detail = parseBridgeDetail(ev && ev.detail);
       if (!detail) return;
       try {
         if (isExtensionValid() && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
@@ -268,7 +282,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     });
 
     window.addEventListener('itl-yt-track-untranslatable', (ev) => {
-      const detail = ev && ev.detail;
+      const detail = parseBridgeDetail(ev && ev.detail);
       if (!detail) return;
       if (ITL.overlay && typeof ITL.overlay.setTrackUntranslatable === 'function') {
         ITL.overlay.setTrackUntranslatable(detail.untranslatable === true, detail);
@@ -276,7 +290,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     });
 
     window.addEventListener('itl-yt-track-lang', (ev) => {
-      const detail = ev && ev.detail;
+      const detail = parseBridgeDetail(ev && ev.detail);
       if (!detail) return;
       if (ITL.translator && typeof ITL.translator.setTrackSourceLang === 'function') {
         ITL.translator.setTrackSourceLang(detail.lang || '');
@@ -954,7 +968,7 @@ window.ImmerseTL = window.ImmerseTL || {};
   ITL.asrMismatchState = { mismatch: false, activeLang: '', audioLang: '' };
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('itl-yt-asr-mismatch', (ev) => {
-      const d = ev && ev.detail;
+      const d = parseBridgeDetail(ev && ev.detail);
       ITL.asrMismatchState = (d && d.mismatch)
         ? { mismatch: true, activeLang: String(d.activeLang || ''), audioLang: String(d.audioLang || '') }
         : { mismatch: false, activeLang: '', audioLang: '' };

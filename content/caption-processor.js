@@ -145,6 +145,38 @@ window.ImmerseTL = window.ImmerseTL || {};
   const CLOSING_QUOTE_ONLY_REGEX = /^["'’]+$/;
   const CONTRACTION_SUFFIX_REGEX = /^['’][a-z]{1,3}\b/i;
 
+  function dedupeRollingPhraseOverlap(text) {
+    if (!text || typeof text !== 'string') return text || '';
+    const trimmed = text.trim();
+    if (trimmed.length < 18) return trimmed;
+    const words = trimmed.split(/\s+/);
+    if (words.length < 6) return trimmed;
+    const normWord = (w) => w.toLowerCase().replace(/^[^a-z0-9'\u3040-\u9fff]+|[^a-z0-9'\u3040-\u9fff]+$/gi, '');
+    const normWords = words.map(normWord);
+    for (let i = 0; i < words.length - 3; i++) {
+      for (let len = Math.min(8, Math.floor((words.length - i) / 2)); len >= 3; len--) {
+        const jMax = Math.min(words.length - len, i + len + 4);
+        for (let j = i + len; j <= jMax; j++) {
+          let match = true;
+          for (let k = 0; k < len; k++) {
+            if (!normWords[i + k] || normWords[i + k] !== normWords[j + k]) {
+              match = false;
+              break;
+            }
+          }
+          if (match) {
+            const phraseLen = words.slice(i, i + len).join(' ').length;
+            if (phraseLen >= 12) {
+              const out = words.slice(0, j).concat(words.slice(j + len));
+              return out.join(' ').replace(/\s+([,.;!?])/g, '$1').trim();
+            }
+          }
+        }
+      }
+    }
+    return trimmed;
+  }
+
   function joinCaptionSegments(segments) {
     if (!Array.isArray(segments) || segments.length === 0) return "";
     const parts = segments.map(s => (s || "").trim()).filter(Boolean);
@@ -451,6 +483,7 @@ window.ImmerseTL = window.ImmerseTL || {};
   }
 
   ITL.captionProcessor = {
+    dedupeRollingPhraseOverlap,
     isNewDialogueCue: isNewDialogueCue,
     chunkCaptionText: chunkCaptionText,
     estimateWordCount: estimateWordCount,
@@ -468,6 +501,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       estimateWordCount,
       filterAudioTags,
       joinCaptionSegments,
+      dedupeRollingPhraseOverlap,
       repairUnspacedEnglishTokens,
       cleanCaptionPunctuation
     };
