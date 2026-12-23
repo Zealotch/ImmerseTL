@@ -678,9 +678,17 @@
     ));
   }
 
+  function isShortsPath() {
+    try {
+      return typeof location !== 'undefined' && typeof location.pathname === 'string' && location.pathname.indexOf('/shorts/') === 0;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function findActivePlayer() {
     try {
-      if (typeof location !== 'undefined' && location.pathname && location.pathname.indexOf('/shorts/') === 0) {
+      if (isShortsPath()) {
         return document.querySelector('ytd-reel-video-renderer[is-active] #shorts-player')
           || document.querySelector('ytd-reel-video-renderer[is-active] .html5-video-player')
           || document.querySelector('#shorts-player')
@@ -1049,10 +1057,38 @@
         return;
       }
       if (!track || !track.languageCode) {
-        if (!isCcExplicitlyOff && tries < 6) {
-          retryTimerId = setTimeout(function () { applyTrackSync(detail, tries + 1); }, 800);
+        if (!isCcExplicitlyOff && isShortsPath()) {
+          var shortsDefaultAudio = getDefaultAudioLanguage(player);
+          var shortsAllTracks = getAllCaptionTracks(player, tracklist);
+          if (Array.isArray(shortsAllTracks) && shortsAllTracks.length > 0) {
+            var shortsSmart = resolveSmartTrackInBridge({
+              captionTracks: shortsAllTracks,
+              activeTrack: null,
+              targetLang: desiredTargetLang || 'en',
+              displayMode: desiredDisplayMode || 'default',
+              dualRefMode: desiredDualRefMode || 'auto',
+              defaultAudioLanguage: shortsDefaultAudio,
+              autoSwitchedFromTrack: autoSwitchedFromTrack,
+              userManualOverride: userManualTrackOverride
+            });
+            var pickedShortsTrack = (shortsSmart && shortsSmart.desiredTrack && shortsSmart.desiredTrack.languageCode)
+              ? shortsSmart.desiredTrack
+              : (typeof rankSourceTrack === 'function' ? rankSourceTrack(shortsAllTracks, shortsDefaultAudio, false) : null)
+                || shortsAllTracks[0];
+            if (pickedShortsTrack && pickedShortsTrack.languageCode) {
+              var shortsTrackObj = findPlayerTrackObject(tracklist, pickedShortsTrack);
+              lastProgrammaticSyncTs = Date.now();
+              try { player.setOption('captions', 'track', shortsTrackObj); } catch (e) {}
+              track = shortsTrackObj;
+            }
+          }
         }
-        return;
+        if (!track || !track.languageCode) {
+          if (!isCcExplicitlyOff && tries < 6) {
+            retryTimerId = setTimeout(function () { applyTrackSync(detail, tries + 1); }, 800);
+          }
+          return;
+        }
       }
       if (boundPlayerRef !== player) {
         boundPlayerRef = player;

@@ -132,6 +132,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
     const isShortsToShorts = prevUrl.includes('/shorts/') && curUrl.includes('/shorts/');
     if (isShortsToShorts) {
+      if (ITL.overlay && typeof ITL.overlay.updatePositioningMode === 'function') {
+        ITL.overlay.updatePositioningMode();
+      }
       if (ITL.captionSource && typeof ITL.captionSource.checkObserver === 'function') {
         ITL.captionSource.checkObserver();
       }
@@ -141,6 +144,9 @@ window.ImmerseTL = window.ImmerseTL || {};
       initPageTimerId = setTimeout(() => {
         initPageTimerId = null;
         ensureCaptionReady();
+        if (typeof ITL.syncYouTubeCaptionTrack === 'function') {
+          ITL.syncYouTubeCaptionTrack();
+        }
       }, 200);
       return;
     }

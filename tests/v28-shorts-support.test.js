@@ -1,0 +1,253 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+function readText(relPath) {
+  return fs.readFileSync(path.join(__dirname, '..', relPath), 'utf8');
+}
+
+function loadFresh(relPath) {
+  const full = require.resolve(path.join(__dirname, '..', relPath));
+  delete require.cache[full];
+  return require(full);
+}
+
+test('yt-track-bridge auto-activates a caption track on /shorts/<id> when active track is empty, but leaves /watch alone', () => {
+  const bridgeSrc = readText('content/yt-track-bridge.js');
+
+  function runBridgeScenario(pathname) {
+    const listeners = {};
+    const setOptionCalls = [];
+    const mockTrackList = [
+      { languageCode: 'en', vssId: 'a.en', kind: 'asr', isTranslatable: true },
+      { languageCode: 'ja', vssId: 'a.ja', kind: 'asr', isTranslatable: true }
+    ];
+    let currentTrack = {};
+    const mockPlayer = {
+      id: pathname.startsWith('/shorts/') ? 'shorts-player' : 'movie_player',
+      offsetWidth: 400,
+      offsetHeight: 700,
+      classList: { contains: () => false },
+      querySelector: (sel) => {
+        if (sel === '.ytp-subtitles-button') return { getAttribute: () => 'true' };
+        return null;
+      },
+      getVideoData: () => ({ video_id: 'short123', isLive: false }),
+      getPlayerResponse: () => ({
+        captions: {
+          playerCaptionsTracklistRenderer: {
+            captionTracks: mockTrackList
+          }
+        }
+      }),
+      getOption: (mod, opt) => {
+        if (mod === 'captions' && opt === 'track') return currentTrack;
+        if (mod === 'captions' && opt === 'tracklist') return mockTrackList;
+        return null;
+      },
+      setOption: (mod, opt, val) => {
+        setOptionCalls.push({ mod, opt, val });
+        if (mod === 'captions' && opt === 'track') currentTrack = val;
+      },
+      addEventListener: () => {}
+    };
+
+    const windowObj = {
+      addEventListener: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
+      dispatchEvent: () => {},
+      fetch: async () => ({ ok: false })
+    };
+    const docObj = {
+      hidden: false,
+      documentElement: { dataset: {} },
+      querySelector: (sel) => {
+        if (pathname.startsWith('/shorts/') && sel.includes('shorts-player')) return mockPlayer;
+        if (sel === '#movie_player') return mockPlayer;
+        return null;
+      },
+      querySelectorAll: () => [],
+      addEventListener: () => {}
+    };
+    const ctx = vm.createContext({
+      window: windowObj,
+      document: docObj,
+      location: { pathname, search: '', href: `https://www.youtube.com${pathname}` },
+      navigator: { userAgent: 'Chrome/131.0' },
+      CustomEvent: class CustomEvent { constructor(name, init) { this.type = name; this.detail = init && init.detail; } },
+      setTimeout: () => 0,
+      clearTimeout: () => {},
+      setInterval: () => ({ unref() {} }),
+      clearInterval: () => {},
+      Date, Math, JSON, String, Array, Boolean, Number, RegExp, Object, decodeURIComponent
+    });
+    vm.runInContext(bridgeSrc, ctx);
+    const syncFns = listeners['itl-set-yt-track'] || [];
+    for (const fn of syncFns) {
+      fn({ detail: { mode: 'original', targetLang: 'id', displayMode: 'default', dualRefMode: 'auto' } });
+    }
+    return setOptionCalls;
+  }
+
+  const shortsCalls = runBridgeScenario('/shorts/abc123');
+  assert.ok(shortsCalls.length >= 1, 'Expected Shorts bridge to auto-activate a caption track when track is empty');
+  assert.equal(shortsCalls[0].mod, 'captions');
+  assert.equal(shortsCalls[0].opt, 'track');
+  assert.ok(shortsCalls[0].val && shortsCalls[0].val.languageCode);
+
+  const watchCalls = runBridgeScenario('/watch');
+  assert.equal(watchCalls.length, 0, 'Expected Watch bridge NOT to force-activate an empty caption track');
+});
+
+test('overlay getTargetContainer on /shorts/<id> ignores #movie_player and inactive reels, mounting to active #shorts-player', () => {
+  const prevWin = global.window;
+  const prevDoc = global.document;
+  const prevLoc = global.location;
+  try {
+    function makeEl(id, { width = 400, height = 700, inactive = false } = {}) {
+      const classes = new Set();
+      return {
+        id,
+        offsetWidth: width,
+        offsetHeight: height,
+        isConnected: true,
+        parentElement: null,
+        children: [],
+        style: {
+          position: '',
+          display: '',
+          opacity: '',
+          setProperty(k, v) { this[k] = v; },
+          getPropertyValue(k) { return this[k] || ''; },
+          removeProperty(k) { delete this[k]; }
+        },
+        classList: {
+          add: (...cs) => cs.forEach(c => classes.add(c)),
+          remove: (...cs) => cs.forEach(c => classes.delete(c)),
+          contains: (c) => classes.has(c),
+          [Symbol.iterator]: () => classes.values()
+        },
+        closest: (sel) => (inactive && sel.includes(':not([is-active])') ? {} : null),
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        appendChild(child) {
+          this.children.push(child);
+          child.parentElement = this;
+          return child;
+        },
+        getBoundingClientRect: () => ({ top: 0, left: 0, width, height })
+      };
+    }
+
+    const staleMoviePlayer = makeEl('movie_player', { width: 1280, height: 720 });
+    const inactiveShortsPlayer = makeEl('shorts-player', { width: 400, height: 700, inactive: true });
+    const activeShortsPlayer = makeEl('shorts-player', { width: 400, height: 700, inactive: false });
+    const bodyEl = makeEl('body', { width: 1280, height: 800 });
+    let overlayDom = null;
+
+    global.location = { pathname: '/shorts/xyz789', href: 'https://www.youtube.com/shorts/xyz789' };
+    global.document = {
+      fullscreenElement: null,
+      body: bodyEl,
+      documentElement: { classList: { add() {}, remove() {} } },
+      getElementById: (id) => (id === 'yt-smart-translate-overlay' ? overlayDom : null),
+      createElement: (tag) => {
+        const el = makeEl(tag, { width: 320, height: 48 });
+        el.addEventListener = () => {};
+        el.setAttribute = () => {};
+        if (!overlayDom) overlayDom = el;
+        return el;
+      },
+      querySelector: (sel) => {
+        if (sel === '#movie_player') return staleMoviePlayer;
+        return null;
+      },
+      querySelectorAll: (sel) => {
+        if (sel.includes('ytd-reel-video-renderer[is-active] #shorts-player')) {
+          return [activeShortsPlayer];
+        }
+        return [];
+      }
+    };
+    global.window = {
+      innerWidth: 1280,
+      innerHeight: 800,
+      ImmerseTL: {
+        settings: { isSubtitleOverlayEnabled: true, isFreeFloating: false, fontSize: 22, shortsFontSize: 18 },
+        captionSource: { activePlayerElement: staleMoviePlayer }
+      }
+    };
+
+    const overlay = loadFresh('content/overlay.js');
+    overlay.create();
+
+    assert.equal(overlay.element.parentElement, activeShortsPlayer);
+    assert.equal(overlay.element.classList.contains('itl-shorts-mode'), true);
+
+    // Also verify inactive reel captionOwner is ignored
+    global.window.ImmerseTL.captionSource.activePlayerElement = inactiveShortsPlayer;
+    overlay.updatePositioningMode();
+    assert.equal(overlay.element.parentElement, activeShortsPlayer);
+  } finally {
+    global.window = prevWin;
+    global.document = prevDoc;
+    global.location = prevLoc;
+  }
+});
+
+test('caption-source checkObserver resets state and reparents overlay on Shorts-to-Shorts swipe', () => {
+  const prevWin = global.window;
+  const prevDoc = global.document;
+  const prevLoc = global.location;
+  try {
+    let repositionCalls = 0;
+    let softHideCalls = 0;
+    let voiceCleanupCalls = 0;
+    let stabilizerCleanupCalls = 0;
+    let resetContextCalls = 0;
+    let historyResetCalls = 0;
+
+    global.location = { pathname: '/shorts/aaa111', href: 'https://www.youtube.com/shorts/aaa111' };
+    global.document = {
+      hidden: false,
+      querySelector: (sel) => (sel === 'video' ? { isConnected: true } : null),
+      querySelectorAll: () => []
+    };
+    global.window = {
+      ImmerseTL: {
+        settings: { isSubtitleOverlayEnabled: true, isFreeFloating: false },
+        overlay: {
+          softHide: () => { softHideCalls++; },
+          updatePositioningMode: () => { repositionCalls++; },
+          element: null,
+          currentTextElement: null
+        },
+        voiceSync: { cleanup: () => { voiceCleanupCalls++; } },
+        cueStabilizer: { cleanup: () => { stabilizerCleanupCalls++; } },
+        translator: { resetContext: () => { resetContextCalls++; } },
+        history: { resetEntries: () => { historyResetCalls++; } }
+      }
+    };
+
+    loadFresh('content/caption-source.js');
+    const cs = global.window.ImmerseTL.captionSource;
+    cs.checkObserver();
+    assert.equal(repositionCalls, 0);
+
+    // Simulate swiping to next Short
+    global.location = { pathname: '/shorts/bbb222', href: 'https://www.youtube.com/shorts/bbb222' };
+    cs.checkObserver();
+
+    assert.equal(softHideCalls, 1);
+    assert.equal(repositionCalls, 1);
+    assert.equal(voiceCleanupCalls, 1);
+    assert.equal(stabilizerCleanupCalls, 1);
+    assert.equal(resetContextCalls, 1);
+    assert.equal(historyResetCalls, 1);
+  } finally {
+    global.window = prevWin;
+    global.document = prevDoc;
+    global.location = prevLoc;
+  }
+});

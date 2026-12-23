@@ -1678,13 +1678,20 @@ window.ImmerseTL = window.ImmerseTL || {};
 
     if (isFree) return document.body;
 
+    const onShorts = isShortsPage();
     // 1. Exact player element that owns the currently active caption stream (Watch, Shorts, Inline Preview, or Miniplayer)
     const captionOwner = ITL.captionSource && ITL.captionSource.activePlayerElement;
-    if (isElementVisible(captionOwner)) return captionOwner;
+    const isStaleShortsOwner = Boolean(
+      onShorts && captionOwner && (
+        captionOwner.id === 'movie_player' ||
+        (typeof captionOwner.closest === 'function' && captionOwner.closest('ytd-reel-video-renderer:not([is-active])'))
+      )
+    );
+    if (!isStaleShortsOwner && isElementVisible(captionOwner)) return captionOwner;
 
     // 2. YouTube Shorts active reel player (iterate all matches to skip hidden inactive reels)
-    if (isShortsPage() && document.querySelectorAll) {
-      const shortsCandidates = document.querySelectorAll('ytd-reel-video-renderer[is-active] #shorts-player, ytd-reel-video-renderer[is-active] .html5-video-player, #shorts-player');
+    if (onShorts && document.querySelectorAll) {
+      const shortsCandidates = document.querySelectorAll('ytd-reel-video-renderer[is-active] #shorts-player, ytd-reel-video-renderer[is-active] .html5-video-player, ytd-reel-video-renderer[is-active] #player-container, #shorts-player');
       for (const el of shortsCandidates) {
         if (isElementVisible(el)) return el;
       }

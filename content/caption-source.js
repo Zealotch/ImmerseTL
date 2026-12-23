@@ -556,6 +556,7 @@ window.ImmerseTL = window.ImmerseTL || {};
           if (ITL.translationTrigger && typeof ITL.translationTrigger.cancelPendingTranslation === 'function') ITL.translationTrigger.cancelPendingTranslation();
           if (ITL.translator && typeof ITL.translator.resetContext === 'function') ITL.translator.resetContext();
           if (ITL.overlay && typeof ITL.overlay.softHide === 'function') ITL.overlay.softHide();
+          if (ITL.overlay && typeof ITL.overlay.updatePositioningMode === 'function') ITL.overlay.updatePositioningMode();
           if (ITL.history && typeof ITL.history.resetEntries === 'function') ITL.history.resetEntries();
           if (ITL.channelProfile && typeof ITL.channelProfile.cleanup === 'function') ITL.channelProfile.cleanup({ preserveMuteState: true });
           if (ITL.channelProfile && typeof ITL.channelProfile.syncForCurrentChannel === 'function') ITL.channelProfile.syncForCurrentChannel();
