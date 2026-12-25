@@ -59,7 +59,7 @@ Built to stay calm, readable, and effortless — **100% free, no API key, no log
 
 ## Showcase
 
-<!-- Showcase Frames: export 1280x800 each from docs/showcase-studio.html (#canvas-dual, #canvas-theme, #canvas-glossary) into docs/assets/showcase/ -->
+<!-- Showcase Frames: export 1280x800 each from docs/showcase-studio.html (#canvas-dual, #canvas-theme, #canvas-features, #canvas-features-fx, #canvas-glossary) into docs/assets/showcase/ -->
 
 <p align="center">
   <img src="docs/assets/showcase/showcase-dual-pacing.png" width="100%" alt="Dual Subtitles and Balanced Pacing" />
@@ -74,6 +74,43 @@ Built to stay calm, readable, and effortless — **100% free, no API key, no log
   <br />
   <sub><strong>Theme &amp; Typography Studio</strong> — Curated subtitle themes, clean outlines, shadows, and free-floating drag positioning.</sub>
 </p>
+
+<br />
+
+<p align="center">
+  <img src="docs/assets/showcase/showcase-features.png" width="100%" alt="Smart Sync and Overlay Controls" />
+  <br />
+  <sub><strong>Smart Sync &amp; Overlay Controls</strong> — Instant YouTube CC bypass, Voice Sync, timing delay, free-floating drag, and quick hover controls.</sub>
+</p>
+
+<br />
+
+<p align="center">
+  <img src="docs/assets/showcase/showcase-features-fx.png" width="100%" alt="Visual Effects and Transcript Log" />
+  <br />
+  <sub><strong>Visual Effects &amp; Transcript Log</strong> — Scene-matched ambient glow, word highlights, expressive styling, manga SFX, and clickable subtitle history.</sub>
+</p>
+
+<details>
+<summary><strong>Explore all Smart Features &amp; Visual Effects</strong></summary>
+<br>
+
+| Category | Feature | What It Does |
+| :--- | :--- | :--- |
+| **Performance & Sync** | **Bypass Google (Instant)** | Uses YouTube's native caption track directly for `0ms` latency when no external translation is needed. |
+| **Performance & Sync** | **Voice Sync (Extension / YT Instant)** | Aligns subtitle timing closely with spoken dialogue across both translated and instant tracks. |
+| **Performance & Sync** | **Subtitle Display Delay** | Fine-tunes subtitle timing offset if a video's audio or caption track runs slightly ahead or behind. |
+| **Controls & Feedback** | **Free-Floating Mode** | Lets you drag and reposition the subtitle overlay anywhere on the video player. |
+| **Controls & Feedback** | **Mini Hover Toolbar** | Reveals quick `A-`, `A+`, `Dual`, and `Lock` controls on subtitle hover without opening the Popup. |
+| **Controls & Feedback** | **Pending-Translation Pulse** | Shows a subtle pulse indicator while a line is translating so you know captions are actively updating. |
+| **Visual Effects** | **Dynamic Video Ambient Glow** | Casts a soft, color-matched glow behind subtitles based on the current video scene. |
+| **Visual Effects** | **Auto Word Glow & Highlight** | Highlights key emphasis words so your eyes catch important terms faster. |
+| **Visual Effects** | **Auto Emoji (CapCut Style)** | Adds contextual emojis automatically for a livelier, casual viewing experience. |
+| **Visual Effects** | **Auto Expressive Tone** | Adapts subtle text styling to match dialogue tone and punctuation. |
+| **Visual Effects** | **Manga-style SFX** | Renders sound effects and onomatopoeia with stylized comic/manga typography. |
+| **Transcript Log** | **Show Subtitle History** | Opens a scrollable transcript panel to review missed lines or fix terms via clickable Word Chips. |
+
+</details>
 
 <br />
 

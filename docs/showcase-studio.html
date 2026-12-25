@@ -66,6 +66,8 @@
     html[data-export="hero-store"] #canvas-hero-store,
     html[data-export="dual"] #canvas-dual,
     html[data-export="theme"] #canvas-theme,
+    html[data-export="features"] #canvas-features,
+    html[data-export="features-fx"] #canvas-features-fx,
     html[data-export="glossary"] #canvas-glossary {
       display: block;
     }
@@ -572,6 +574,504 @@
       flex-shrink: 0;
     }
 
+    /* CANVAS 3B & 3C: SMART FEATURES (SYNC & CONTROLS + VISUAL FX & LOG, 1280x800) */
+    #canvas-features,
+    #canvas-features-fx {
+      width: 1280px;
+      height: 800px;
+    }
+
+    #canvas-features .vignette,
+    #canvas-features-fx .vignette {
+      background:
+        radial-gradient(ellipse at 50% 45%, rgba(9, 9, 11, 0.14) 0%, rgba(9, 9, 11, 0.72) 100%),
+        linear-gradient(180deg, rgba(9, 9, 11, 0.34) 0%, rgba(9, 9, 11, 0.14) 48%, rgba(9, 9, 11, 0.64) 100%);
+    }
+
+    .feat-studio-shell {
+      position: relative;
+      z-index: 3;
+      width: 100%;
+      height: 100%;
+      padding: 24px 36px 18px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .feat-studio-header {
+      height: 44px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .feat-studio-title {
+      font-size: 22px;
+      font-weight: 650;
+      letter-spacing: -0.022em;
+      color: #f4f4f5;
+    }
+
+    .feat-studio-sub {
+      font-size: 13px;
+      font-weight: 450;
+      color: #a1a1aa;
+      letter-spacing: 0.005em;
+    }
+
+    .feat-studio-body {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 388px;
+      gap: 22px;
+      align-items: stretch;
+    }
+
+    #canvas-features-fx .feat-studio-body {
+      grid-template-columns: 1fr 395px;
+    }
+
+    .feat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: repeat(3, 1fr);
+      gap: 14px;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .feat-card {
+      background: rgba(17, 20, 27, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 12px;
+      padding: 11px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+      min-height: 0;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36);
+    }
+
+    .feat-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .feat-card-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #f4f4f5;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .feat-card-tag {
+      font-size: 10.5px;
+      font-weight: 500;
+      color: #c7cdd9;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 999px;
+      padding: 2px 8px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .feat-stage {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 14px 16px;
+    }
+
+    .feat-stage::after {
+      content: "";
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 7px;
+      height: 2px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, rgba(244, 63, 142, 0.72) 0%, rgba(244, 63, 142, 0.72) 38%, rgba(255, 255, 255, 0.12) 38%);
+      pointer-events: none;
+    }
+
+    .stage-instant {
+      background:
+        radial-gradient(ellipse at 28% 26%, rgba(244, 63, 142, 0.16) 0%, transparent 56%),
+        linear-gradient(155deg, #171923 0%, #101219 58%, #0b0c11 100%);
+    }
+
+    .stage-sync {
+      background:
+        radial-gradient(ellipse at 72% 28%, rgba(56, 189, 248, 0.18) 0%, transparent 56%),
+        linear-gradient(155deg, #141c29 0%, #0f131d 58%, #0a0c13 100%);
+    }
+
+    .stage-delay {
+      background:
+        radial-gradient(ellipse at 30% 30%, rgba(167, 139, 250, 0.18) 0%, transparent 56%),
+        linear-gradient(155deg, #181726 0%, #11111b 58%, #0b0b12 100%);
+    }
+
+    .stage-floating {
+      background:
+        radial-gradient(ellipse at 50% 45%, rgba(244, 63, 142, 0.14) 0%, transparent 60%),
+        repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 18px),
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 18px),
+        linear-gradient(155deg, #151722 0%, #0f1119 58%, #0a0b10 100%);
+    }
+
+    .stage-toolbar {
+      background:
+        radial-gradient(ellipse at 70% 24%, rgba(148, 163, 184, 0.18) 0%, transparent 56%),
+        linear-gradient(155deg, #181c26 0%, #11131b 58%, #0b0c12 100%);
+    }
+
+    .stage-pulse {
+      background:
+        radial-gradient(ellipse at 28% 32%, rgba(52, 211, 153, 0.16) 0%, transparent 56%),
+        linear-gradient(155deg, #131c1d 0%, #0e1316 58%, #090c0f 100%);
+    }
+
+    .stage-ambient {
+      background:
+        radial-gradient(ellipse at 50% 50%, rgba(56, 189, 248, 0.24) 0%, rgba(99, 102, 241, 0.12) 42%, transparent 72%),
+        linear-gradient(155deg, #101929 0%, #0b101b 58%, #080b12 100%);
+    }
+
+    .stage-wordglow {
+      background:
+        radial-gradient(ellipse at 65% 32%, rgba(250, 204, 21, 0.14) 0%, transparent 56%),
+        linear-gradient(155deg, #1b1a1d 0%, #121218 58%, #0b0b10 100%);
+    }
+
+    .stage-emoji {
+      background:
+        radial-gradient(ellipse at 32% 30%, rgba(236, 72, 153, 0.18) 0%, transparent 56%),
+        radial-gradient(ellipse at 78% 70%, rgba(251, 191, 36, 0.12) 0%, transparent 54%),
+        linear-gradient(155deg, #1c1824 0%, #13111a 58%, #0c0b11 100%);
+    }
+
+    .stage-tone {
+      background:
+        radial-gradient(ellipse at 50% 30%, rgba(192, 132, 252, 0.22) 0%, transparent 56%),
+        linear-gradient(155deg, #1a1626 0%, #12101c 58%, #0b0a12 100%);
+    }
+
+    .stage-sfx {
+      background:
+        radial-gradient(ellipse at 74% 26%, rgba(236, 72, 153, 0.20) 0%, transparent 54%),
+        radial-gradient(ellipse at 26% 72%, rgba(250, 204, 21, 0.12) 0%, transparent 54%),
+        linear-gradient(155deg, #1e1622 0%, #141019 58%, #0c0a10 100%);
+    }
+
+    .stage-history {
+      background:
+        radial-gradient(ellipse at 25% 25%, rgba(148, 163, 184, 0.14) 0%, transparent 56%),
+        linear-gradient(155deg, #151822 0%, #0f1219 58%, #0a0c11 100%);
+    }
+
+    .feat-pill {
+      position: relative;
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 15px;
+      border-radius: 9px;
+      background: rgba(8, 10, 15, 0.80);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.52);
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.005em;
+      white-space: nowrap;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+    }
+
+    .feat-instant-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(244, 63, 142, 0.22);
+      border: 1px solid rgba(244, 63, 142, 0.34);
+      color: #f9a8d4;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .feat-cyan-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      color: #7dd3fc;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+
+    .feat-violet-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(167, 139, 250, 0.20);
+      border: 1px solid rgba(167, 139, 250, 0.36);
+      color: #ddd6fe;
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .feat-sync-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      z-index: 2;
+    }
+
+    .feat-floating-pill {
+      border-style: dashed;
+      border-color: rgba(249, 168, 212, 0.68);
+      transform: translate(8px, -3px);
+    }
+
+    .feat-drag-handle {
+      color: #f9a8d4;
+      font-size: 12px;
+      letter-spacing: -1px;
+    }
+
+    .feat-pulse-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.9), 0 0 16px rgba(52, 211, 153, 0.5);
+    }
+
+    .feat-sub-note {
+      position: relative;
+      z-index: 2;
+      font-size: 11px;
+      font-weight: 450;
+      color: #9ca3af;
+      letter-spacing: 0.005em;
+    }
+
+    .feat-hover-bar {
+      position: relative;
+      z-index: 3;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(12, 13, 20, 0.94);
+      border: 1px solid rgba(244, 63, 142, 0.42);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.60);
+      font-size: 11px;
+      font-weight: 700;
+      color: #e2e8f0;
+      letter-spacing: 0.01em;
+    }
+
+    .feat-hover-bar .sep {
+      color: rgba(255, 255, 255, 0.22);
+      font-weight: 400;
+    }
+
+    .feat-hover-bar .active-mode {
+      color: #f9a8d4;
+    }
+
+    .feat-ambient-pill {
+      border-color: rgba(125, 211, 252, 0.62);
+      box-shadow:
+        0 0 22px rgba(56, 189, 248, 0.52),
+        0 0 46px rgba(99, 102, 241, 0.28),
+        0 6px 18px rgba(0, 0, 0, 0.65);
+    }
+
+    .feat-glow-word {
+      color: #fde047;
+      font-weight: 800;
+      text-shadow: 0 0 10px rgba(253, 224, 71, 0.92), 0 0 20px rgba(253, 224, 71, 0.45);
+    }
+
+    .feat-glow-accent {
+      color: #7efcf0;
+      font-weight: 750;
+      text-shadow: 0 0 10px rgba(126, 252, 240, 0.78);
+    }
+
+    .feat-emoji-glyph {
+      display: inline-block;
+      font-size: 15px;
+      filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.6));
+      margin-left: 2px;
+    }
+
+    .feat-tone-pill {
+      font-style: italic;
+      border-color: rgba(192, 132, 252, 0.45);
+      box-shadow: 0 0 18px rgba(192, 132, 252, 0.26), 0 8px 20px rgba(0, 0, 0, 0.55);
+      transform: rotate(-1.2deg);
+    }
+
+    .feat-tone-note {
+      color: #d8b4fe;
+      font-style: normal;
+    }
+
+    .feat-manga-sfx-badge {
+      position: absolute;
+      top: 12px;
+      right: 18px;
+      z-index: 3;
+      font-size: 20px;
+      font-weight: 900;
+      font-style: italic;
+      letter-spacing: 0.04em;
+      color: #fde047;
+      text-shadow: 2.5px 2.5px 0 #111111, -1px -1px 0 #111111, 0 0 14px rgba(236, 72, 153, 0.85);
+      transform: rotate(-10deg);
+      pointer-events: none;
+    }
+
+    .feat-sfx-bracket {
+      color: #f9a8d4;
+      font-style: italic;
+      font-weight: 700;
+    }
+
+    .feat-history-panel {
+      position: relative;
+      z-index: 2;
+      width: 92%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .feat-history-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 10px;
+      border-radius: 7px;
+      background: rgba(8, 10, 16, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      font-size: 12px;
+      color: #e2e8f0;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .feat-history-ts {
+      color: #f9a8d4;
+      font-weight: 700;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .feat-history-chip {
+      margin-left: auto;
+      font-size: 10px;
+      font-weight: 600;
+      color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 5px;
+      padding: 1px 6px;
+      flex-shrink: 0;
+    }
+
+    .feat-popup-col {
+      height: 100%;
+      min-height: 0;
+      display: flex;
+      align-items: stretch;
+      justify-content: flex-end;
+    }
+
+    .feat-popup-frame {
+      position: relative;
+      width: 388px;
+      height: 100%;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: #0e0e10;
+      overflow: hidden;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.72), 0 8px 24px rgba(0, 0, 0, 0.48);
+    }
+
+    #canvas-features .feat-popup-frame img {
+      position: absolute;
+      top: 0;
+      left: -4px;
+      width: calc(100% + 6px);
+      height: 100%;
+      object-fit: cover;
+      object-position: left top;
+      display: block;
+    }
+
+    #canvas-features-fx .feat-popup-frame {
+      width: 395px;
+    }
+
+    #canvas-features-fx .feat-popup-frame img {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: calc(100% + 4px);
+      height: 100%;
+      object-fit: cover;
+      object-position: left top;
+      display: block;
+    }
+
+    .feat-studio-footer {
+      height: 26px;
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: #9ca3af;
+      letter-spacing: 0.012em;
+      flex-shrink: 0;
+    }
+
     /* CANVAS 4: GLOSSARY & WORD CHIPS (1280x800) */
     #canvas-glossary { width: 1280px; height: 800px; }
     #canvas-glossary .glow-a { width: 440px; height: 440px; left: 420px; top: 180px; background: #ffffff; opacity: 0.10; }
@@ -790,6 +1290,223 @@
 
       <footer class="theme-studio-footer">
         Quick Presets &nbsp;·&nbsp; Theme Signature Animations &nbsp;·&nbsp; Text Outline &amp; Shadow &nbsp;·&nbsp; Shareable Styles
+      </footer>
+    </div>
+  </section>
+
+  <section id="canvas-features" class="canvas">
+    <div class="vignette"></div>
+    <div class="feat-studio-shell">
+      <header class="feat-studio-header">
+        <div class="feat-studio-title">Smart Sync &amp; Overlay Controls</div>
+        <div class="feat-studio-sub">Instant sync · Timing control · Effortless positioning</div>
+      </header>
+
+      <div class="feat-studio-body">
+        <div class="feat-grid">
+          <article class="feat-card">
+            <div class="feat-card-head">
+              <span class="feat-card-name">Bypass Google (Instant)</span>
+              <span class="feat-card-tag">0ms Sync</span>
+            </div>
+            <div class="feat-stage stage-instant">
+              <div class="feat-pill">
+                <span class="feat-instant-badge">0ms</span>
+                <span>Original YouTube CC (Instant)</span>
+              </div>
+              <div class="feat-sub-note">Direct native track · Zero translation wait</div>
+            </div>
+          </article>
+
+          <article class="feat-card">
+            <div class="feat-card-head">
+              <span class="feat-card-name">Voice Sync (Extension &amp; YT Instant)</span>
+              <span class="feat-card-tag">Adaptive Sync</span>
+            </div>
+            <div class="feat-stage stage-sync">
+              <div class="feat-sync-row">
+                <span class="feat-cyan-badge">Word Sync</span>
+                <span class="feat-instant-badge">Cue Sync</span>
+              </div>
+              <div class="feat-pill">Paced smoothly with spoken dialogue.</div>
+            </div>
+          </article>
+
+          <article class="feat-card">
+            <div class="feat-card-head">
+              <span class="feat-card-name">Subtitle Display Delay</span>
+              <span class="feat-card-tag">Timing Offset</span>
+            </div>
+            <div class="feat-stage stage-delay">
+              <div class="feat-pill">
+                <span class="feat-violet-badge">+0.5s</span>
+                <span>Aligns early CC to spoken audio.</span>
+              </div>
+              <div class="feat-sub-note">Fine-tune ahead or behind per video</div>
+            </div>
+          </article>
+
+          <article class="feat-card">
+            <div class="feat-card-head">
+              <span class="feat-card-name">Free-Floating Mode</span>
+              <span class="feat-card-tag">Draggable</span>
+            </div>
+            <div class="feat-stage stage-floating">
+              <div class="feat-pill feat-floating-pill">
+                <span class="feat-drag-handle">⋮⋮</span>
+                <span>Drag anywhere on the video player.</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="feat-card">
+            <div class="feat-card-head">
+              <span class="feat-card-name">Mini Hover Toolbar</span>
+              <span class="feat-card-tag">Quick Controls</span>
+            </div>
+            <div class="feat-stage stage-toolbar">
+              <div class="feat-hover-bar">
+                <span>A-</span>
+                <span>A+</span>
+                <span class="sep">|</span>
+                <span class="active-mode">Dual</span>
+                <span class="sep">|</span>
+                <span>Lock</span>
+              </div>
+              <div class="feat-pill">Hover subtitle for quick controls.</div>
+            </div>
+          </article>
+
+          <article class="feat-card">
+            <div class="feat-card-head">
+              <span class="feat-card-name">Pending-Translation Pulse</span>
+              <span class="feat-card-tag">Live Status</span>
+            </div>
+            <div class="feat-stage stage-pulse">
+              <div class="feat-pill">
+                <span>Translating next sentence...</span>
+                <span class="feat-pulse-dot"></span>
+              </div>
+              <div class="feat-sub-note">Subtle indicator while captions update</div>
+            </div>
+          </article>
+        </div>
+
+        <aside class="feat-popup-col">
+          <div class="feat-popup-frame">
+            <img src="assets/raw/raw-popup-features.png" alt="ImmerseTL Mode and Positioning Controls" />
+          </div>
+        </aside>
+      </div>
+
+      <footer class="feat-studio-footer">
+        Direct Native CC &nbsp;·&nbsp; Adaptive Word &amp; Cue Sync &nbsp;·&nbsp; Custom Timing Offset &nbsp;·&nbsp; Free-Floating Controls
+      </footer>
+    </div>
+  </section>
+
+  <section id="canvas-features-fx" class="canvas">
+    <div class="vignette"></div>
+    <div class="feat-studio-shell">
+      <header class="feat-studio-header">
+        <div class="feat-studio-title">Visual Effects &amp; Transcript Log</div>
+        <div class="feat-studio-sub">Ambient glow · Expressive styling · Clickable history</div>
+      </header>
+
+      <div class="feat-studio-body">
+        <div class="feat-grid">
+          <article class="feat-card">
+            <div class="feat-card-head">
+              <span class="feat-card-name">Dynamic Video Ambient Glow</span>
+              <span class="feat-card-tag">Ambient</span>
+            </div>
+            <div class="feat-stage stage-ambient">
+              <div class="feat-pill feat-ambient-pill">Aura syncs smoothly with every scene.</div>
+            </div>
+          </article>
+
+          <article class="feat-card">
+            <div class="feat-card-head">
+              <span class="feat-card-name">Auto Word Glow &amp; Highlight</span>
+              <span class="feat-card-tag">Emphasis</span>
+            </div>
+            <div class="feat-stage stage-wordglow">
+              <div class="feat-pill">
+                <span>Cleared at <span class="feat-glow-word">"100%"</span> in <span class="feat-glow-accent">record</span> speed!</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="feat-card">
+            <div class="feat-card-head">
+              <span class="feat-card-name">Auto Emoji (CapCut Style)</span>
+              <span class="feat-card-tag">Expression</span>
+            </div>
+            <div class="feat-stage stage-emoji">
+              <div class="feat-pill">
+                <span>Haha that was amazing!</span>
+                <span class="feat-emoji-glyph">😂 ✨</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="feat-card">
+            <div class="feat-card-head">
+              <span class="feat-card-name">Auto Expressive Tone</span>
+              <span class="feat-card-tag">Expressive</span>
+            </div>
+            <div class="feat-stage stage-tone">
+              <div class="feat-pill feat-tone-pill">
+                <span class="feat-tone-note">♪</span>
+                <span>La la la~ Singing tone adapts live!</span>
+                <span class="feat-tone-note">♪</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="feat-card">
+            <div class="feat-card-head">
+              <span class="feat-card-name">Manga-style SFX</span>
+              <span class="feat-card-tag">Stylized</span>
+            </div>
+            <div class="feat-stage stage-sfx">
+              <span class="feat-manga-sfx-badge">ゴゴゴ!</span>
+              <div class="feat-pill" style="margin-top: 14px;">
+                <span><span class="feat-sfx-bracket">[Thunder]</span> Dramatic entrance!</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="feat-card">
+            <div class="feat-card-head">
+              <span class="feat-card-name">Show Subtitle History</span>
+              <span class="feat-card-tag">Transcript Log</span>
+            </div>
+            <div class="feat-stage stage-history">
+              <div class="feat-history-panel">
+                <div class="feat-history-item">
+                  <span class="feat-history-ts">01:12</span>
+                  <span>Welcome back to the stream!</span>
+                </div>
+                <div class="feat-history-item">
+                  <span class="feat-history-ts">01:18</span>
+                  <span>Click any timestamp to jump.</span>
+                  <span class="feat-history-chip">Fix</span>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <aside class="feat-popup-col">
+          <div class="feat-popup-frame">
+            <img src="assets/raw/raw-popup-features2.png" alt="ImmerseTL Visual Effects and Transcript Log Controls" />
+          </div>
+        </aside>
+      </div>
+
+      <footer class="feat-studio-footer">
+        Scene-Matched Ambient Glow &nbsp;·&nbsp; Keyword Emphasis &nbsp;·&nbsp; Expressive Styling &nbsp;·&nbsp; Clickable Transcript History
       </footer>
     </div>
   </section>
