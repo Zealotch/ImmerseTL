@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>ImmerseTL v2.8.0 — Showcase Studio</title>
+  <title>ImmerseTL — Showcase Studio</title>
+  <link rel="stylesheet" href="../styles.css" />
   <style>
     :root {
       --bg: #09090b;
@@ -223,11 +224,353 @@
     #canvas-dual .glow-a { width: 520px; height: 320px; left: 380px; bottom: 40px; background: #ef4444; opacity: 0.12; }
     #canvas-dual .video-main { left: 80px; top: 96px; width: 1120px; height: 630px; }
 
-    /* CANVAS 3: THEME & TYPOGRAPHY (1280x800) */
-    #canvas-theme { width: 1280px; height: 800px; }
-    #canvas-theme .glow-a { width: 420px; height: 420px; right: 60px; top: 180px; background: #ef4444; opacity: 0.13; }
-    #canvas-theme .video-main { left: 48px; top: 158px; width: 854px; height: 480px; }
-    #canvas-theme .popup-main { right: 48px; top: 108px; width: 312px; height: 590px; }
+    /* CANVAS 3: THEME & TYPOGRAPHY STUDIO (1280x800) */
+    #canvas-theme {
+      width: 1280px;
+      height: 800px;
+    }
+
+    #canvas-theme .vignette {
+      background:
+        radial-gradient(ellipse at 50% 45%, rgba(9, 9, 11, 0.14) 0%, rgba(9, 9, 11, 0.72) 100%),
+        linear-gradient(180deg, rgba(9, 9, 11, 0.34) 0%, rgba(9, 9, 11, 0.14) 48%, rgba(9, 9, 11, 0.64) 100%);
+    }
+
+    #canvas-theme .theme-studio-shell {
+      position: relative;
+      z-index: 3;
+      width: 100%;
+      height: 100%;
+      padding: 24px 36px 18px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #canvas-theme .theme-studio-header {
+      height: 44px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    #canvas-theme .theme-studio-title {
+      font-size: 22px;
+      font-weight: 650;
+      letter-spacing: -0.022em;
+      color: #f4f4f5;
+    }
+
+    #canvas-theme .theme-studio-sub {
+      font-size: 13px;
+      font-weight: 450;
+      color: #a1a1aa;
+      letter-spacing: 0.005em;
+    }
+
+    #canvas-theme .theme-studio-body {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 393px;
+      gap: 22px;
+      align-items: stretch;
+    }
+
+    #canvas-theme .theme-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 13px;
+      height: 100%;
+      min-height: 0;
+    }
+
+    #canvas-theme .theme-col {
+      display: grid;
+      grid-template-rows: repeat(4, 1fr);
+      gap: 13px;
+      height: 100%;
+      min-height: 0;
+    }
+
+    #canvas-theme .theme-card {
+      background: rgba(17, 20, 27, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-radius: 12px;
+      padding: 9px 11px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+      min-height: 0;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.36);
+    }
+
+    #canvas-theme .theme-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    #canvas-theme .theme-card-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #f4f4f5;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #canvas-theme .theme-card-tag {
+      font-size: 10.5px;
+      font-weight: 500;
+      color: #c7cdd9;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 999px;
+      padding: 2px 8px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    #canvas-theme .theme-preview-strip {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 10px;
+      --font-size: 13.5px;
+      --bg-opacity: 0.56;
+      --bg-blur: 10px;
+      --font-color: #ffffff;
+      --itl-line-height: 1.32;
+    }
+
+    /* Subtle mock-video scene backdrops so every real theme CSS pops naturally */
+    #canvas-theme .strip-wuwa {
+      background:
+        radial-gradient(ellipse at 25% 25%, rgba(56, 130, 180, 0.28) 0%, transparent 60%),
+        radial-gradient(ellipse at 80% 78%, rgba(15, 23, 42, 0.5) 0%, transparent 65%),
+        linear-gradient(155deg, #162131 0%, #0d131d 55%, #090d14 100%);
+    }
+
+    #canvas-theme .strip-metaphor {
+      background:
+        radial-gradient(ellipse at 72% 28%, rgba(168, 124, 72, 0.24) 0%, transparent 58%),
+        linear-gradient(155deg, #211a18 0%, #141216 58%, #0c0c10 100%);
+    }
+
+    #canvas-theme .strip-manga {
+      background:
+        radial-gradient(ellipse at 30% 30%, rgba(148, 163, 184, 0.22) 0%, transparent 55%),
+        linear-gradient(160deg, #222632 0%, #141720 60%, #0d0f15 100%);
+    }
+
+    #canvas-theme .strip-comic {
+      background:
+        radial-gradient(ellipse at 75% 28%, rgba(140, 48, 58, 0.26) 0%, transparent 58%),
+        linear-gradient(155deg, #20151a 0%, #131218 58%, #0b0b10 100%);
+    }
+
+    #canvas-theme .strip-glass {
+      background:
+        radial-gradient(circle at 24% 38%, rgba(59, 130, 246, 0.34) 0%, transparent 46%),
+        radial-gradient(circle at 76% 62%, rgba(236, 72, 153, 0.24) 0%, transparent 48%),
+        linear-gradient(145deg, #1b2436 0%, #151a27 55%, #11131b 100%);
+    }
+
+    #canvas-theme .strip-cinema {
+      background:
+        radial-gradient(ellipse at 50% 22%, rgba(180, 140, 92, 0.24) 0%, transparent 58%),
+        linear-gradient(180deg, #1e1c1a 0%, #121216 62%, #0a0a0d 100%);
+    }
+
+    #canvas-theme .strip-editorial {
+      background:
+        radial-gradient(ellipse at 30% 30%, rgba(120, 134, 156, 0.24) 0%, transparent 56%),
+        linear-gradient(155deg, #1c2028 0%, #13161c 56%, #0c0e13 100%);
+    }
+
+    #canvas-theme .strip-neon {
+      background:
+        radial-gradient(ellipse at 25% 32%, rgba(6, 182, 212, 0.20) 0%, transparent 56%),
+        radial-gradient(ellipse at 82% 72%, rgba(99, 102, 241, 0.18) 0%, transparent 55%),
+        linear-gradient(155deg, #0d1522 0%, #090e18 60%, #070a12 100%);
+    }
+
+    /* Compact preview-strip overrides for authentic ImmerseTL theme CSS */
+    #canvas-theme .theme-preview-strip .yt-smart-translate-text {
+      max-width: 100%;
+      font-size: var(--font-size);
+      line-height: 1.32;
+      cursor: default;
+      pointer-events: none;
+      white-space: nowrap;
+      text-wrap: normal;
+      animation: none !important;
+      transition: none !important;
+    }
+
+    #canvas-theme .theme-preview-strip .yt-smart-translate-text.theme-default {
+      padding: 8px 16px;
+      font-size: 13.5px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    #canvas-theme .theme-preview-strip .yt-smart-translate-text.theme-cinema {
+      padding: 8px 18px;
+      font-size: 13.5px;
+    }
+
+    #canvas-theme .theme-preview-strip .yt-smart-translate-text.theme-editorial {
+      padding: 8px 18px !important;
+      font-size: 13px;
+    }
+
+    #canvas-theme .theme-preview-strip .yt-smart-translate-text.theme-neon {
+      padding: 8px 18px;
+      font-size: 13.5px;
+      --font-color: #d8fbff;
+    }
+
+    #canvas-theme .theme-preview-strip .theme-wuwa .itl-wuwa-container {
+      padding: 2px 14px;
+    }
+
+    #canvas-theme .theme-preview-strip .theme-wuwa .itl-wuwa-top-dec {
+      margin-bottom: 5px;
+      opacity: 0.94;
+    }
+
+    #canvas-theme .theme-preview-strip .theme-wuwa .itl-wuwa-bottom-dec {
+      margin-top: 5px;
+      opacity: 0.94;
+    }
+
+    #canvas-theme .theme-preview-strip .theme-wuwa .itl-wuwa-content {
+      font-size: 13.5px;
+      letter-spacing: 0.35px;
+    }
+
+    #canvas-theme .theme-preview-strip .theme-metaphor {
+      max-width: 100% !important;
+      margin-left: 8px;
+    }
+
+    #canvas-theme .theme-preview-strip .itl-metaphor-box {
+      min-width: 300px;
+      padding: 9px 48px 9px 22px;
+      font-size: 13.5px;
+    }
+
+    #canvas-theme .theme-preview-strip .itl-metaphor-crosshair {
+      right: -6px;
+      width: 48px;
+    }
+
+    #canvas-theme .theme-preview-strip .itl-metaphor-box::before {
+      width: 22px;
+      height: 16px;
+      left: 14px;
+      bottom: -3px;
+    }
+
+    #canvas-theme .theme-preview-strip .itl-metaphor-box::after {
+      width: 34px;
+      height: 13px;
+      right: 68px;
+      bottom: -2px;
+    }
+
+    #canvas-theme .theme-preview-strip .itl-manga-bubble {
+      padding: 8px 18px;
+      border-width: 2.5px;
+      border-radius: 18px;
+      box-shadow: 3px 4px 0 #111111;
+      font-size: 13px;
+      color: #111111 !important;
+    }
+
+    #canvas-theme .theme-preview-strip .itl-manga-text {
+      color: #111111 !important;
+      text-shadow: none !important;
+    }
+
+    #canvas-theme .theme-preview-strip .itl-p5-dialog {
+      min-height: 44px;
+      min-width: 250px;
+      max-width: 100%;
+    }
+
+    #canvas-theme .theme-preview-strip .itl-p5-content {
+      padding: 11px 32px 11px 36px;
+    }
+
+    #canvas-theme .theme-preview-strip .itl-p5-text {
+      font-size: 13.5px !important;
+      white-space: nowrap;
+    }
+
+    #canvas-theme .theme-preview-strip .itl-p5-shard {
+      right: -9px;
+      width: 26px;
+      height: 20px;
+    }
+
+    /* Right Column: Real Theme Popup (clean ~6px left-edge crop) */
+    #canvas-theme .theme-popup-col {
+      height: 100%;
+      min-height: 0;
+      display: flex;
+      align-items: stretch;
+      justify-content: flex-end;
+    }
+
+    #canvas-theme .theme-popup-frame {
+      position: relative;
+      width: 393px;
+      height: 100%;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: #0e0e10;
+      overflow: hidden;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.72), 0 8px 24px rgba(0, 0, 0, 0.48);
+    }
+
+    #canvas-theme .theme-popup-frame img {
+      position: absolute;
+      top: 0;
+      left: -7px;
+      width: calc(100% + 7px);
+      height: 100%;
+      object-fit: cover;
+      object-position: left top;
+      display: block;
+    }
+
+    #canvas-theme .theme-studio-footer {
+      height: 26px;
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: #9ca3af;
+      letter-spacing: 0.012em;
+      flex-shrink: 0;
+    }
 
     /* CANVAS 4: GLOSSARY & WORD CHIPS (1280x800) */
     #canvas-glossary { width: 1280px; height: 800px; }
@@ -277,23 +620,178 @@
 
   <section id="canvas-theme" class="canvas">
     <div class="vignette"></div>
-    <div class="subtle-glow glow-a"></div>
-    <div class="slide-header">
-      <div class="slide-title">Theme &amp; Typography Studio</div>
-      <div class="slide-sub">19 curated styles with instant live preview</div>
+    <div class="theme-studio-shell">
+      <header class="theme-studio-header">
+        <div class="theme-studio-title">Theme &amp; Typography Studio</div>
+        <div class="theme-studio-sub">Curated styles · Instant live preview · Fully customizable</div>
+      </header>
+
+      <div class="theme-studio-body">
+        <div class="theme-grid">
+          <!-- Column 1: Stylized / Game & Anime -->
+          <div class="theme-col">
+            <article class="theme-card">
+              <div class="theme-card-head">
+                <span class="theme-card-name">Wuthering Waves</span>
+                <span class="theme-card-tag">Game RPG</span>
+              </div>
+              <div class="theme-preview-strip strip-wuwa">
+                <div class="yt-smart-translate-text theme-wuwa">
+                  <div class="itl-wuwa-container">
+                    <div class="itl-wuwa-top-dec">
+                      <svg width="176" height="10" viewBox="0 0 240 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M 105 6 L 0 6" stroke="url(#sc-wuwa-l)" stroke-width="1.5" />
+                        <path d="M 135 6 L 240 6" stroke="url(#sc-wuwa-r)" stroke-width="1.5" />
+                        <path d="M 120 2 L 125 6 L 120 10 L 115 6 Z" fill="#ffffff" opacity="0.88" />
+                        <circle cx="105" cy="6" r="1.5" fill="#ffffff" opacity="0.5" />
+                        <circle cx="135" cy="6" r="1.5" fill="#ffffff" opacity="0.5" />
+                        <defs>
+                          <linearGradient id="sc-wuwa-l" x1="105" y1="6" x2="0" y2="6" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.85" />
+                            <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+                          </linearGradient>
+                          <linearGradient id="sc-wuwa-r" x1="135" y1="6" x2="240" y2="6" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.85" />
+                            <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+                          </linearGradient>
+                        </defs>
+                      </svg>
+                    </div>
+                    <div class="itl-wuwa-content">- Let's head back before nightfall.</div>
+                    <div class="itl-wuwa-bottom-dec">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M 3 8 L 12 19 L 21 8 L 17 6 L 12 13 L 7 6 Z" fill="#ffffff" opacity="0.82" />
+                        <path d="M 12 2 L 15 6 L 12 10 L 9 6 Z" fill="#ffffff" opacity="0.92" />
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="theme-card">
+              <div class="theme-card-head">
+                <span class="theme-card-name">Metaphor: ReFantazio</span>
+                <span class="theme-card-tag">Stylized</span>
+              </div>
+              <div class="theme-preview-strip strip-metaphor">
+                <div class="yt-smart-translate-text theme-metaphor">
+                  <div class="itl-metaphor-wrapper">
+                    <div class="itl-metaphor-box">
+                      <div class="itl-metaphor-bg"></div>
+                      <div class="itl-metaphor-text">Hold on, something is moving ahead.</div>
+                      <svg class="itl-metaphor-crosshair" viewBox="0 0 100 100" preserveAspectRatio="none">
+                        <line x1="60" y1="10" x2="40" y2="90" stroke="#fff" stroke-width="1.5" opacity="0.6" />
+                        <circle cx="50" cy="50" r="10" stroke="#fff" stroke-width="1.5" fill="none" opacity="0.6" />
+                        <circle cx="50" cy="50" r="2" fill="#fff" />
+                        <line x1="50" y1="50" x2="90" y2="50" stroke="#fff" stroke-width="1.5" opacity="0.8" />
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="theme-card">
+              <div class="theme-card-head">
+                <span class="theme-card-name">Manga Speech Bubble</span>
+                <span class="theme-card-tag">Anime</span>
+              </div>
+              <div class="theme-preview-strip strip-manga">
+                <div class="yt-smart-translate-text theme-mangaBubble">
+                  <div class="itl-manga-bubble">
+                    <div class="itl-manga-text">- Wait, did you just hear that?</div>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="theme-card">
+              <div class="theme-card-head">
+                <span class="theme-card-name">Comic Heist</span>
+                <span class="theme-card-tag">Stylized</span>
+              </div>
+              <div class="theme-preview-strip strip-comic">
+                <div class="yt-smart-translate-text theme-comicHeist">
+                  <div class="itl-p5-motion">
+                    <div class="itl-p5-dialog">
+                      <svg class="itl-p5-frame" aria-hidden="true" viewBox="0 0 1000 140" preserveAspectRatio="none">
+                        <defs>
+                          <path id="sc-p5-bubble" d="M 70,12 L 960,18 L 985,70 L 955,128 L 65,132 L 20,108 L 50,95 L 5,60 L 45,50 L 10,10 Z" />
+                        </defs>
+                        <use href="#sc-p5-bubble" fill="#000000" stroke="#000000" stroke-width="6" stroke-linejoin="miter" stroke-miterlimit="4" transform="translate(3, 3)" />
+                        <use href="#sc-p5-bubble" fill="#000000" stroke="#000000" stroke-width="6" stroke-linejoin="miter" stroke-miterlimit="4" transform="translate(6, 6)" />
+                        <use href="#sc-p5-bubble" fill="#000000" stroke="#000000" stroke-width="6" stroke-linejoin="miter" stroke-miterlimit="4" transform="translate(9, 9)" />
+                        <use href="#sc-p5-bubble" fill="#0b0b0e" stroke="#ffffff" stroke-width="6" stroke-linejoin="miter" stroke-miterlimit="4" />
+                      </svg>
+                      <svg class="itl-p5-shard" aria-hidden="true" viewBox="0 0 96 70" preserveAspectRatio="none">
+                        <path class="itl-p5-right-shard" fill="#ffffff" d="M 4,64 L 73,7 L 94,23 L 30,60 Z" />
+                      </svg>
+                      <div class="itl-p5-content">
+                        <div class="itl-p5-text">We only get one shot at this.</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <!-- Column 2: Clean / Cinematic & Modern -->
+          <div class="theme-col">
+            <article class="theme-card">
+              <div class="theme-card-head">
+                <span class="theme-card-name">Glassmorphism</span>
+                <span class="theme-card-tag">Modern</span>
+              </div>
+              <div class="theme-preview-strip strip-glass">
+                <div class="yt-smart-translate-text theme-default">Clean subtitles on any video.</div>
+              </div>
+            </article>
+
+            <article class="theme-card">
+              <div class="theme-card-head">
+                <span class="theme-card-name">Cinema</span>
+                <span class="theme-card-tag">Cinematic</span>
+              </div>
+              <div class="theme-preview-strip strip-cinema">
+                <div class="yt-smart-translate-text theme-cinema">- Ready for the next scene?</div>
+              </div>
+            </article>
+
+            <article class="theme-card">
+              <div class="theme-card-head">
+                <span class="theme-card-name">Editorial (A24 Minimal)</span>
+                <span class="theme-card-tag">Minimal</span>
+              </div>
+              <div class="theme-preview-strip strip-editorial">
+                <div class="yt-smart-translate-text theme-editorial">Quiet details tell the whole story.</div>
+              </div>
+            </article>
+
+            <article class="theme-card">
+              <div class="theme-card-head">
+                <span class="theme-card-name">Neon Glow</span>
+                <span class="theme-card-tag">Cyberpunk</span>
+              </div>
+              <div class="theme-preview-strip strip-neon">
+                <div class="yt-smart-translate-text theme-neon">- Looks sharp and readable now.</div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <aside class="theme-popup-col">
+          <div class="theme-popup-frame">
+            <img src="assets/raw/raw-popup-theme.png" alt="ImmerseTL Theme Tab Controls" />
+          </div>
+        </aside>
+      </div>
+
+      <footer class="theme-studio-footer">
+        Quick Presets &nbsp;·&nbsp; Theme Signature Animations &nbsp;·&nbsp; Text Outline &amp; Shadow &nbsp;·&nbsp; Shareable Styles
+      </footer>
     </div>
-    <div class="frame video-main"><img src="assets/raw/Test_Sub_Normal.png" alt="Live gaming subtitle theme" /></div>
-    <div class="frame popup-frame popup-main"><img src="assets/raw/raw-popup-theme.png" alt="ImmerseTL Theme Popup" /></div>
-    <svg class="callout-layer" viewBox="0 0 1280 800" fill="none">
-      <line x1="256" y1="726" x2="320" y2="726" stroke="rgba(255,255,255,0.45)" stroke-width="1.25" />
-      <line x1="320" y1="726" x2="320" y2="638" stroke="rgba(255,255,255,0.45)" stroke-width="1.25" />
-      <circle cx="320" cy="638" r="3" fill="#f4f4f5" />
-      <line x1="948" y1="734" x2="1084" y2="734" stroke="rgba(255,255,255,0.45)" stroke-width="1.25" />
-      <line x1="1084" y1="734" x2="1084" y2="698" stroke="rgba(255,255,255,0.45)" stroke-width="1.25" />
-      <circle cx="1084" cy="698" r="3" fill="#f4f4f5" />
-    </svg>
-    <div class="callout-chip" style="left: 120px; top: 710px;">Crisp Dark UI</div>
-    <div class="callout-chip" style="right: 332px; top: 718px;">Curated Themes &amp; Typography</div>
   </section>
 
   <section id="canvas-glossary" class="canvas">
