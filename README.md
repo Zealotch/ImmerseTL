@@ -180,7 +180,7 @@ ImmerseTL runs locally in your browser with **no developer servers, no analytics
 
 - **Strict Safe DOM Architecture:** Pure DOM APIs across all runtime scripts (`0 innerHTML`, `0 DOMParser`, `0 eval`), passing Mozilla `addons-linter` with **0 errors / 0 warnings / 0 notices**.
 - **Cross-Browser Manifest V3:** Zero-bundler vanilla JS/CSS/HTML architecture supporting Chromium MV3 and Firefox Gecko (with an Xray-safe page bridge), localized in **5 UI languages** (`English`, `Bahasa Indonesia`, `日本語`, `한국어`, `简体中文`).
-- **Automated Verification:** **588 passing** automated Node.js unit tests.
+- **Automated Verification:** **606 passing** automated Node.js unit tests.
 - **Permissions Used:**
   - `storage` — Saves your settings, themes, presets, custom glossary, and channel profiles locally.
   - `*://*.youtube.com/*` — Reads active caption tracks and renders the subtitle overlay on YouTube.
