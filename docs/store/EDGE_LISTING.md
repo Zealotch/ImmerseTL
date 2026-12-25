@@ -59,7 +59,7 @@ ImmerseTL has no private server, no analytics, no telemetry, and no account requ
 7. `custom subtitle overlay`
 
 ## URLs
-- **Privacy Policy URL:** `https://github.com/Zealotch/ImmerseTL/blob/main/PRIVACY.md`
+- **Privacy Policy URL:** `https://github.com/Zealotch/ImmerseTL/blob/main/docs/PRIVACY.md`
 - **Website URL:** `https://github.com/Zealotch/ImmerseTL`
 - **Support URL:** `https://github.com/Zealotch/ImmerseTL/issues`
 

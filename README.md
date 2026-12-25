@@ -172,7 +172,7 @@ YouTube's automatic speech recognition can occasionally mishear proper nouns, br
 
 ## Privacy & Under the Hood
 
-ImmerseTL runs locally in your browser with **no developer servers, no analytics, and no tracking**. Read the full [Privacy Policy](PRIVACY.md).
+ImmerseTL runs locally in your browser with **no developer servers, no analytics, and no tracking**. Read the full [Privacy Policy](docs/PRIVACY.md).
 
 <details>
 <summary><strong>Security, Permissions &amp; Developer Details</strong></summary>
@@ -186,7 +186,7 @@ ImmerseTL runs locally in your browser with **no developer servers, no analytics
   - `storage` — Saves your settings, themes, presets, custom glossary, and channel profiles locally.
   - `*://*.youtube.com/*` — Reads active caption tracks and renders the subtitle overlay on YouTube.
   - `*://translate.googleapis.com/*`, `*://clients5.google.com/*`, `*://translate.google.com/*` — Fetches caption translations directly from Google Translate's public web endpoints when translation is active.
-- **Links:** [Privacy Policy](PRIVACY.md) • [Security Policy](SECURITY.md) • [Changelog](CHANGELOG.md) • [GPL-3.0 License](LICENSE) • [Report a Bug](https://github.com/Zealotch/ImmerseTL/issues/new?template=bug_report.yml)
+- **Links:** [Privacy Policy](docs/PRIVACY.md) • [Security Policy](.github/SECURITY.md) • [Changelog](CHANGELOG.md) • [GPL-3.0 License](LICENSE) • [Report a Bug](https://github.com/Zealotch/ImmerseTL/issues/new?template=bug_report.yml)
 
 ```bash
 npm test

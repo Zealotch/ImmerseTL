@@ -75,7 +75,7 @@ test('release workflow and store docs exist and contain required sections', () =
   assert.ok(workflow.includes('immersetl-v*-chromium.zip'));
   assert.ok(workflow.includes('immersetl-v*-firefox.zip'));
 
-  const privacy = fs.readFileSync(path.join(ROOT, 'PRIVACY.md'), 'utf8');
+  const privacy = fs.readFileSync(path.join(ROOT, 'docs', 'PRIVACY.md'), 'utf8');
   assert.ok(privacy.includes('chrome.storage.local'));
   assert.ok(privacy.includes('translate.googleapis.com'));
 
