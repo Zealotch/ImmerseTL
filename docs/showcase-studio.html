@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>ImmerseTL v2.8.0 — Showcase Studio</title>
+  <style>
+    :root {
+      --bg: #09090b;
+      --surface: rgba(16, 16, 20, 0.88);
+      --border: rgba(255, 255, 255, 0.14);
+      --border-soft: rgba(255, 255, 255, 0.08);
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --accent: #ef4444;
+      --shadow: 0 28px 70px rgba(0, 0, 0, 0.72), 0 8px 24px rgba(0, 0, 0, 0.48);
+      --font: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #060608;
+      color: var(--text);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      align-items: center;
+    }
+
+    html[data-export] body {
+      padding: 0;
+      gap: 0;
+      display: block;
+      overflow: hidden;
+      background: #09090b;
+    }
+
+    .canvas {
+      position: relative;
+      overflow: hidden;
+      background: var(--bg) url("assets/raw/backdrop-hero.png") center / cover no-repeat;
+      border-radius: 16px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    html[data-export] .canvas {
+      display: none;
+      border-radius: 0;
+      box-shadow: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      margin: 0;
+    }
+
+    html[data-export="hero"] #canvas-hero,
+    html[data-export="hero-store"] #canvas-hero-store,
+    html[data-export="dual"] #canvas-dual,
+    html[data-export="theme"] #canvas-theme,
+    html[data-export="glossary"] #canvas-glossary {
+      display: block;
+    }
+
+    .vignette {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse at 50% 42%, rgba(9, 9, 11, 0.12) 0%, rgba(9, 9, 11, 0.68) 100%),
+        linear-gradient(180deg, rgba(9, 9, 11, 0.25) 0%, rgba(9, 9, 11, 0.10) 45%, rgba(9, 9, 11, 0.58) 100%);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .subtle-glow {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(80px);
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.28;
+    }
+
+    .frame {
+      position: absolute;
+      z-index: 3;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      background: #0e0e10;
+    }
+
+    .frame img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .frame.popup-frame {
+      background: #0e0e10;
+    }
+
+    .frame.popup-frame img {
+      object-fit: contain;
+      object-position: top center;
+      background: #0e0e10;
+    }
+
+    .brand-pill {
+      position: absolute;
+      z-index: 6;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(14, 14, 18, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: #f4f4f5;
+      backdrop-filter: blur(8px);
+    }
+
+    .brand-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .brand-pill .ver {
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .slide-header {
+      position: absolute;
+      top: 28px;
+      left: 44px;
+      right: 44px;
+      z-index: 5;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+
+    .slide-title {
+      font-size: 21px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      color: #f4f4f5;
+    }
+
+    .slide-sub {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .callout-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .callout-chip {
+      position: absolute;
+      z-index: 6;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(14, 14, 18, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
+      font-size: 12px;
+      font-weight: 600;
+      color: #f4f4f5;
+      white-space: nowrap;
+      letter-spacing: -0.005em;
+    }
+
+    /* CANVAS 1: HERO (1280x640) */
+    #canvas-hero { width: 1280px; height: 640px; }
+    #canvas-hero .glow-a { width: 420px; height: 420px; left: 80px; top: 120px; background: #ef4444; opacity: 0.14; }
+    #canvas-hero .glow-b { width: 340px; height: 340px; right: 70px; top: 100px; background: #ffffff; opacity: 0.08; }
+    #canvas-hero .video-main { left: 48px; top: 88px; width: 884px; height: 497px; }
+    #canvas-hero .popup-main { right: 48px; top: 58px; width: 296px; height: 524px; }
+    #canvas-hero .brand-pill { left: 48px; top: 32px; }
+
+    /* CANVAS 1B: HERO STORE (1280x800) */
+    #canvas-hero-store { width: 1280px; height: 800px; }
+    #canvas-hero-store .glow-a { width: 460px; height: 460px; left: 70px; top: 180px; background: #ef4444; opacity: 0.14; }
+    #canvas-hero-store .video-main { left: 48px; top: 162px; width: 874px; height: 492px; }
+    #canvas-hero-store .popup-main { right: 48px; top: 112px; width: 304px; height: 576px; }
+    #canvas-hero-store .brand-pill { left: 48px; top: 36px; }
+    #canvas-hero-store .hero-tagline {
+      position: absolute;
+      left: 48px;
+      top: 88px;
+      z-index: 6;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: #f4f4f5;
+    }
+    #canvas-hero-store .hero-tagline span { color: var(--muted); font-weight: 500; font-size: 16px; margin-left: 12px; }
+
+    /* CANVAS 2: DUAL SUBTITLES (1280x800) */
+    #canvas-dual { width: 1280px; height: 800px; }
+    #canvas-dual .glow-a { width: 520px; height: 320px; left: 380px; bottom: 40px; background: #ef4444; opacity: 0.12; }
+    #canvas-dual .video-main { left: 80px; top: 96px; width: 1120px; height: 630px; }
+
+    /* CANVAS 3: THEME & TYPOGRAPHY (1280x800) */
+    #canvas-theme { width: 1280px; height: 800px; }
+    #canvas-theme .glow-a { width: 420px; height: 420px; right: 60px; top: 180px; background: #ef4444; opacity: 0.13; }
+    #canvas-theme .video-main { left: 48px; top: 158px; width: 854px; height: 480px; }
+    #canvas-theme .popup-main { right: 48px; top: 108px; width: 312px; height: 590px; }
+
+    /* CANVAS 4: GLOSSARY & WORD CHIPS (1280x800) */
+    #canvas-glossary { width: 1280px; height: 800px; }
+    #canvas-glossary .glow-a { width: 440px; height: 440px; left: 420px; top: 180px; background: #ffffff; opacity: 0.10; }
+    #canvas-glossary .popup-main { left: 440px; top: 96px; width: 400px; height: 616px; }
+  </style>
+</head>
+<body>
+
+  <section id="canvas-hero" class="canvas">
+    <div class="vignette"></div>
+    <div class="subtle-glow glow-a"></div>
+    <div class="subtle-glow glow-b"></div>
+    <div class="brand-pill"><span class="brand-dot"></span><span>ImmerseTL</span><span class="ver">v2.8</span></div>
+    <div class="frame video-main"><img src="assets/raw/big_font_raw.png" alt="YouTube dialogue subtitles" /></div>
+    <div class="frame popup-frame popup-main"><img src="assets/raw/raw-popup-general.png" alt="ImmerseTL General Popup" /></div>
+  </section>
+
+  <section id="canvas-hero-store" class="canvas">
+    <div class="vignette"></div>
+    <div class="subtle-glow glow-a"></div>
+    <div class="brand-pill"><span class="brand-dot"></span><span>ImmerseTL</span><span class="ver">v2.8.0</span></div>
+    <div class="hero-tagline">Real-time YouTube Subtitles<span>Clean dialogue, Dual Mode &amp; adaptive pacing</span></div>
+    <div class="frame video-main"><img src="assets/raw/big_font_raw.png" alt="YouTube dialogue subtitles" /></div>
+    <div class="frame popup-frame popup-main"><img src="assets/raw/raw-popup-general.png" alt="ImmerseTL General Popup" /></div>
+  </section>
+
+  <section id="canvas-dual" class="canvas">
+    <div class="vignette"></div>
+    <div class="subtle-glow glow-a"></div>
+    <div class="slide-header">
+      <div class="slide-title">Dual Subtitles &amp; Balanced Pacing</div>
+      <div class="slide-sub">Reference line paired with readable 2-line translation</div>
+    </div>
+    <div class="frame video-main"><img src="assets/raw/Dual_Raw_Romaji.png" alt="Dual Mode Romaji and Translation" /></div>
+    <svg class="callout-layer" viewBox="0 0 1280 800" fill="none">
+      <line x1="292" y1="756" x2="368" y2="756" stroke="rgba(255,255,255,0.45)" stroke-width="1.25" />
+      <line x1="368" y1="756" x2="368" y2="700" stroke="rgba(255,255,255,0.45)" stroke-width="1.25" />
+      <circle cx="368" cy="700" r="3" fill="#f4f4f5" />
+      <line x1="948" y1="756" x2="872" y2="756" stroke="rgba(255,255,255,0.45)" stroke-width="1.25" />
+      <line x1="872" y1="756" x2="872" y2="716" stroke="rgba(255,255,255,0.45)" stroke-width="1.25" />
+      <circle cx="872" cy="716" r="3" fill="#f4f4f5" />
+    </svg>
+    <div class="callout-chip" style="left: 96px; top: 740px;">Romaji / Reference Line</div>
+    <div class="callout-chip" style="right: 96px; top: 740px;">Balanced 2-Line Translation</div>
+  </section>
+
+  <section id="canvas-theme" class="canvas">
+    <div class="vignette"></div>
+    <div class="subtle-glow glow-a"></div>
+    <div class="slide-header">
+      <div class="slide-title">Theme &amp; Typography Studio</div>
+      <div class="slide-sub">19 curated styles with instant live preview</div>
+    </div>
+    <div class="frame video-main"><img src="assets/raw/Test_Sub_Normal.png" alt="Live gaming subtitle theme" /></div>
+    <div class="frame popup-frame popup-main"><img src="assets/raw/raw-popup-theme.png" alt="ImmerseTL Theme Popup" /></div>
+    <svg class="callout-layer" viewBox="0 0 1280 800" fill="none">
+      <line x1="256" y1="726" x2="320" y2="726" stroke="rgba(255,255,255,0.45)" stroke-width="1.25" />
+      <line x1="320" y1="726" x2="320" y2="638" stroke="rgba(255,255,255,0.45)" stroke-width="1.25" />
+      <circle cx="320" cy="638" r="3" fill="#f4f4f5" />
+      <line x1="948" y1="734" x2="1084" y2="734" stroke="rgba(255,255,255,0.45)" stroke-width="1.25" />
+      <line x1="1084" y1="734" x2="1084" y2="698" stroke="rgba(255,255,255,0.45)" stroke-width="1.25" />
+      <circle cx="1084" cy="698" r="3" fill="#f4f4f5" />
+    </svg>
+    <div class="callout-chip" style="left: 120px; top: 710px;">Crisp Dark UI</div>
+    <div class="callout-chip" style="right: 332px; top: 718px;">Curated Themes &amp; Typography</div>
+  </section>
+
+  <section id="canvas-glossary" class="canvas">
+    <div class="vignette"></div>
+    <div class="subtle-glow glow-a"></div>
+    <div class="slide-header">
+      <div class="slide-title">Custom Glossary &amp; Quick Corrections</div>
+      <div class="slide-sub">Keep names, terms, and technical jargon consistent</div>
+    </div>
+    <div class="frame popup-frame popup-main"><img src="assets/raw/raw-popup-glossary.png" alt="ImmerseTL Custom Glossary" /></div>
+    <svg class="callout-layer" viewBox="0 0 1280 800" fill="none">
+      <line x1="358" y1="308" x2="438" y2="308" stroke="rgba(255,255,255,0.45)" stroke-width="1.25" />
+      <circle cx="438" cy="308" r="3" fill="#f4f4f5" />
+      <line x1="842" y1="454" x2="922" y2="454" stroke="rgba(255,255,255,0.45)" stroke-width="1.25" />
+      <circle cx="842" cy="454" r="3" fill="#f4f4f5" />
+    </svg>
+    <div class="callout-chip" style="left: 196px; top: 292px;">Custom Glossary</div>
+    <div class="callout-chip" style="right: 194px; top: 438px;">1-Click Word Chips</div>
+  </section>
+
+  <script>
+    (function () {
+      var mode = new URLSearchParams(location.search).get('export');
+      if (mode) document.documentElement.dataset.export = mode;
+    })();
+  </script>
+</body>
+</html>

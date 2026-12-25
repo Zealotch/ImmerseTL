@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 198 46" width="198" height="46" role="img" aria-label="Get for Firefox">
+  <defs>
+    <radialGradient id="bf-bg" cx="68%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#FFE05D"/>
+      <stop offset="48%" stop-color="#FF7139"/>
+      <stop offset="100%" stop-color="#C92A42"/>
+    </radialGradient>
+    <radialGradient id="bf-core" cx="35%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#9059FF"/>
+      <stop offset="100%" stop-color="#2B1B72"/>
+    </radialGradient>
+  </defs>
+  <rect x="0.75" y="0.75" width="196.5" height="44.5" rx="9" fill="#18181B" stroke="#3F3F46" stroke-width="1.2"/>
+  <g transform="translate(13, 11) scale(0.375)">
+    <circle cx="32" cy="32" r="28" fill="url(#bf-bg)"/>
+    <circle cx="34" cy="34" r="14" fill="url(#bf-core)"/>
+    <path d="M51 16c-4-5-11-9-19-9-11 0-20 7-23 17 4-6 11-10 19-10 9 0 16 5 20 12 2-3 3-7 3-10z" fill="#FFBD4F" opacity="0.9"/>
+    <path d="M12 26c-1 2-1 4-1 6 0 12 9 21 21 21 8 0 15-4 19-10-4 3-9 5-15 5-11 0-20-8-21-19-1-1-2-2-3-3z" fill="#FF4F5E" opacity="0.85"/>
+  </g>
+  <text x="48" y="18" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-size="9" font-weight="600" letter-spacing="0.8" fill="#FDBA74">COMING SOON</text>
+  <text x="48" y="34" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#FAFAFA">Get for Firefox</text>
+</svg>

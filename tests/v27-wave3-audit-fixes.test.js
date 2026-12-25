@@ -113,12 +113,12 @@ test('Wave 3 [S4-1]: history.js maintains O(1) DOM updates after >200 rows & pre
 
     const contentEl = byId.get('yt-history-content');
     assert.ok(contentEl);
-    // 1 "load more" banner + 200 visible rows
-    assert.equal(contentEl.children.length, 201);
+    // 1 "load more" banner + 60 visible rows
+    assert.equal(contentEl.children.length, 61);
     assert.equal(contentEl.children[0].className, 'yt-history-load-more');
 
-    // Attach an open Quick-Glossary form on row #100
-    const targetRow = contentEl.children[100];
+    // Attach an open Quick-Glossary form on row #30
+    const targetRow = contentEl.children[30];
     const openForm = makeNode('div');
     openForm.className = 'yt-history-glossary-form';
     targetRow.appendChild(openForm);
@@ -285,9 +285,30 @@ test('Wave 3 [S5-1..S5-5]: popup preset keys, pendingPulse preview, live storage
   const prevWindow = global.window;
   const prevDoc = global.document;
   try {
-    const canvas = { innerHTML: '', querySelector: () => null };
+    const makeNode = (tag) => ({
+      tagName: String(tag || '').toUpperCase(),
+      className: '',
+      textContent: '',
+      children: [],
+      appendChild(c) { this.children.push(c); return c; }
+    });
+    const canvas = {
+      innerHTML: '',
+      textContent: '',
+      children: [],
+      querySelector: () => null,
+      appendChild(c) {
+        this.children.push(c);
+        this.innerHTML += c.className + ' ' + (c.textContent || '') + (Array.isArray(c.children) ? c.children.map((x) => x.className || '').join(' ') : '');
+        return c;
+      }
+    };
     const badge = { textContent: '' };
-    global.document = { getElementById: () => null };
+    global.document = {
+      getElementById: () => null,
+      createElement: makeNode,
+      createTextNode: (t) => ({ nodeType: 3, textContent: String(t), className: '' })
+    };
     global.window = {};
     delete require.cache[require.resolve('../popup/popup-preview.js')];
     require('../popup/popup-preview.js');

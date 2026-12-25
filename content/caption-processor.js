@@ -106,6 +106,21 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
     
     displayText = displayText.trim();
+    if (displayText.includes('\n')) {
+      const lines = displayText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (estimateWordCount(displayText) > maxWords) {
+        const kept = [];
+        let accWords = 0;
+        for (let i = lines.length - 1; i >= 0; i--) {
+          const wCount = estimateWordCount(lines[i]);
+          if (kept.length > 0 && accWords + wCount > maxWords) break;
+          kept.unshift(lines[i]);
+          accWords += wCount;
+        }
+        displayText = kept.join('\n');
+      }
+      return displayText;
+    }
     let finalWords = displayText.split(/\s+/);
     if (finalWords.length > maxWords) {
       displayText = finalWords.slice(-maxWords).join(' ');
@@ -117,6 +132,99 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
     
     return displayText;
+  }
+
+  const INVISIBLE_CHEVRON_CHARS_RE = /[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g;
+  const HTML_DOUBLE_GT_RE = /(?<!&gt;)&gt;\s*&gt;(?!\s*&gt;|=)/gi;
+  const LEADING_SPEAKER_CHEVRON_RE = /^\s*(?:([-–—])\s+)?>>(?![>=])(?:\s+|(?=[\p{L}\p{N}\p{P}\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af"'“‘「『(（\[【])|\s*$)/u;
+  const MID_SPEAKER_CHEVRON_RE = /(?:(?<=[\s.?!。？！,，、;；:：…\])）】"'”’」』~～—–])|(?<=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]))(?<!>)>>(?![>=])(?=\s|[\p{L}\p{N}\p{P}\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af"'“‘「『(（\[【]|$)/gu;
+  const TRAILING_SPEAKER_CHEVRON_RE = /(?:[\s]+|(?<=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af.?!。？！,，、;；:：…\])）】"'”’」』~～—–]))(?<!>)>>(?![>=])\s*$/;
+  const BITWISE_SPACE_SHIFT_RE = /\b([A-Za-z0-9_]{1,8})\s+>>\s+(\d+)\b(?![%％])/g;
+
+  function normalizeInlineSpaces(str) {
+    return String(str || '').replace(/[ \t\u3000]{2,}/g, ' ').trim();
+  }
+
+  function stripLeadingChevrons(line) {
+    let out = String(line || '');
+    while (LEADING_SPEAKER_CHEVRON_RE.test(out)) {
+      out = out.replace(LEADING_SPEAKER_CHEVRON_RE, (_, dash) => (dash ? `${dash} ` : '')).trimStart();
+    }
+    return out;
+  }
+
+  function sanitizeSpeakerMarkers(text) {
+    if (!text || typeof text !== 'string') return '';
+    let working = text.replace(INVISIBLE_CHEVRON_CHARS_RE, '').replace(/\u00A0/g, ' ');
+    if (!working.includes('>>') && !working.includes('＞＞') && !/&gt;\s*&gt;/i.test(working)) {
+      return text;
+    }
+
+    working = working
+      .replace(HTML_DOUBLE_GT_RE, '>>')
+      .replace(/＞＞/g, '>>')
+      .replace(/\r\n?/g, '\n')
+      .trim();
+
+    if (working.includes('\n')) {
+      working = working
+        .split('\n')
+        .map(line => stripLeadingChevrons(line))
+        .filter(Boolean)
+        .join('\n');
+    } else {
+      working = stripLeadingChevrons(working);
+    }
+    working = working.replace(TRAILING_SPEAKER_CHEVRON_RE, '').trimEnd();
+
+    if (!working) return '';
+
+    const maskedShifts = [];
+    const shiftSafe = working.replace(BITWISE_SPACE_SHIFT_RE, (m) => {
+      const idx = maskedShifts.length;
+      maskedShifts.push(m);
+      return `\uE010${idx}\uE011`;
+    });
+
+    const restoreShifts = (str) => {
+      if (maskedShifts.length === 0) return str;
+      return str.replace(/\uE010(\d+)\uE011/g, (_, idx) => maskedShifts[Number(idx)] || '');
+    };
+
+    MID_SPEAKER_CHEVRON_RE.lastIndex = 0;
+    const rawParts = shiftSafe.split(MID_SPEAKER_CHEVRON_RE);
+    if (rawParts.length >= 2) {
+      const segments = [];
+      for (let i = 0; i < rawParts.length; i++) {
+        let seg = stripLeadingChevrons(rawParts[i]);
+        seg = seg
+          .split('\n')
+          .map(normalizeInlineSpaces)
+          .filter(Boolean)
+          .join(' ')
+          .replace(/^[-–—]\s+/, '')
+          .trim();
+        seg = restoreShifts(seg);
+        if (seg) segments.push(seg);
+      }
+      if (segments.length >= 2) {
+        return segments.map(seg => `- ${seg}`).join('\n');
+      }
+      if (segments.length === 1) {
+        return segments[0];
+      }
+      return '';
+    }
+
+    const restored = restoreShifts(shiftSafe);
+    if (restored.includes('\n')) {
+      return restored
+        .split('\n')
+        .map(normalizeInlineSpaces)
+        .filter(Boolean)
+        .join('\n');
+    }
+    return normalizeInlineSpaces(restored);
   }
 
   const AUDIO_TAG_REGEX = /\[\s*(?:music|applause|laughter|cheers|cheering|singing|foreign|foreign\s+language|speaking\s+foreign\s+language|inaudible|indistinct|indistinct\s+chatter|unintelligible|sigh|sighs|sighing|gasp|gasps|gasping|cough|coughs|coughing|groan|groans|groaning|moan|moans|moaning|grunt|grunts|grunting|snicker|snickers|snickering|snort|snorts|snorting|sniffling|silence|scream|screams|screaming|shriek|shrieks|shrieking|crying|weeping|sobbing|sobs|whimpering|whisper|whispers|whispering|pant|pants|panting|heavy\s+breathing|deep\s+breath|breathing(?:\s+heavily)?|inhales?|inhaling|exhales?|exhaling|giggle|giggles|giggling|chuckle|chuckles|chuckling|laugh|laughs|laughing|sneeze|sneezes|sneezing|yawn|yawns|yawning|snore|snores|snoring|hum|hums|humming|whistle|whistles|whistling|clap|claps|clapping|booing|mumble|mumbles|mumbling|mutter|mutters|muttering|footsteps|knocking|ringing|beeping|beep|bleep|static|crosstalk|background\s+noise|clears?\s+throat|applause\s+and\s+cheers|laughter\s+and\s+applause|(?:upbeat|dramatic|instrumental|soft|sad|loud|intense|gentle|eerie|tense|background|epic|calm|suspenseful|ominous|cheerful|melancholic)?\s*music(?:\s+playing)?|musik(?:\s+latar)?|tepuk\s+tangan|tawa|tertawa|terkekeh|sorakan|hening|menangis|terisak|batuk|bersin|menguap|jeritan|berbisik|mendengus|terengah-engah|tersengal(?:-sengal)?|tersentak|helaan\s+napas|menghela\s+napas|napas\s+berat|__+)\s*\]|\(\s*(?:music|applause|laughter|cheers|cheering|singing|sigh|sighs|sighing|gasp|gasps|gasping|cough|coughs|coughing|groan|groans|groaning|snicker|snickers|snickering|silence|weeping|sobbing|crying|sniffling|panting|heavy\s+breathing|deep\s+breath|inhales?|exhales?|chuckles?|giggles?|laughs?|laughing|whispering|clears?\s+throat|footsteps|musik|tepuk\s+tangan|tawa|tertawa|terengah-engah|tersentak|helaan\s+napas)\s*\)|[（［(\[]\s*(?:拍手|笑い声?|笑|音楽|BGM|歓声|ため息|吐息|息をのむ音?|息を呑む音?|足音|咳払い|鼻歌|せき|咳|沈黙|拍手と歓声|歌唱|音楽が流れる|泣き声|叫び声|음악|박수|웃음소리?|환호|한숨|숨소리|발소리|기침|노래|배경음악|침묵|박수와\s*환호|울음|흐느낌|비명|속삭임|音乐|音樂|掌声|掌聲|笑声|笑聲|欢呼声?|歡呼|叹气声?|嘆氣|呼吸声|脚步声|歌声|歌聲|背景音乐|哭泣|咳嗽|尖叫)\s*[）］)\]]|[♪♫♬♩]+/gi;
@@ -144,6 +252,102 @@ window.ImmerseTL = window.ImmerseTL || {};
   const LEADING_PUNCT_REGEX = /^[.,!?;:)\]}。、！？）」』】]/;
   const CLOSING_QUOTE_ONLY_REGEX = /^["'’]+$/;
   const CONTRACTION_SUFFIX_REGEX = /^['’][a-z]{1,3}\b/i;
+
+  function dedupeRollingPhraseOverlap(text) {
+    if (!text || typeof text !== 'string') return text || '';
+    if (text.includes('\n')) {
+      return text
+        .split(/\r?\n/)
+        .map(line => dedupeRollingPhraseOverlap(line))
+        .filter(Boolean)
+        .join('\n');
+    }
+    const trimmed = text.trim();
+    if (trimmed.length < 10) return trimmed;
+    const cjkCount = (trimmed.match(CJK_GLOBAL_REGEX) || []).length;
+    if (cjkCount >= 8) {
+      const maxLen = Math.min(18, Math.floor(trimmed.length / 2));
+      for (let i = 0; i <= trimmed.length - 8; i++) {
+        for (let len = maxLen; len >= 4; len--) {
+          if (i + len > trimmed.length) continue;
+          const chunk = trimmed.slice(i, i + len);
+          if ((chunk.match(CJK_GLOBAL_REGEX) || []).length < 4) continue;
+          const searchStart = i + len;
+          const searchEnd = Math.min(trimmed.length, searchStart + 8 + len);
+          const idx = trimmed.indexOf(chunk, searchStart);
+          if (idx !== -1 && idx < searchEnd) {
+            return (trimmed.slice(0, idx) + trimmed.slice(idx + len)).replace(/[\s\u3000]{2,}/g, ' ').trim();
+          }
+        }
+      }
+    }
+    if (trimmed.length < 18) return trimmed;
+    const words = trimmed.split(/\s+/);
+    if (words.length < 6) return trimmed;
+    const normWord = (w) => w.toLowerCase().replace(/^[^a-z0-9'\u3040-\u9fff]+|[^a-z0-9'\u3040-\u9fff]+$/gi, '');
+    const normWords = words.map(normWord);
+    for (let i = 0; i < words.length - 3; i++) {
+      for (let len = Math.min(8, Math.floor((words.length - i) / 2)); len >= 3; len--) {
+        const jMax = Math.min(words.length - len, i + len + 4);
+        for (let j = i + len; j <= jMax; j++) {
+          let match = true;
+          for (let k = 0; k < len; k++) {
+            if (!normWords[i + k] || normWords[i + k] !== normWords[j + k]) {
+              match = false;
+              break;
+            }
+          }
+          if (match) {
+            const phraseLen = words.slice(i, i + len).join(' ').length;
+            if (phraseLen >= 12) {
+              const out = words.slice(0, j).concat(words.slice(j + len));
+              return out.join(' ').replace(/\s+([,.;!?])/g, '$1').trim();
+            }
+          }
+        }
+      }
+    }
+    return trimmed;
+  }
+
+  function extractRollingDelta(prevText, nextText) {
+    const prev = String(prevText || '').trim();
+    const next = String(nextText || '').trim();
+    if (!prev || !next) return next;
+    if (next.startsWith(prev)) {
+      const tail = next.slice(prev.length).trim();
+      return tail.length >= 2 ? tail : next;
+    }
+    const maxChar = Math.min(prev.length, next.length, 24);
+    for (let c = maxChar; c >= 4; c--) {
+      const slice = next.slice(0, c);
+      if (prev.endsWith(slice) && (CJK_GLOBAL_REGEX.test(slice) || slice.includes(' '))) {
+        CJK_GLOBAL_REGEX.lastIndex = 0;
+        const tail = next.slice(c).trim();
+        return tail.length >= 2 ? tail : next;
+      }
+    }
+    CJK_GLOBAL_REGEX.lastIndex = 0;
+    const pWords = prev.split(/\s+/);
+    const nWords = next.split(/\s+/);
+    if (pWords.length >= 2 && nWords.length >= 2) {
+      const norm = (w) => w.toLowerCase().replace(/[^a-z0-9'\u3040-\u9fff]+/gi, '');
+      const maxW = Math.min(pWords.length, nWords.length, 8);
+      for (let k = maxW; k >= 2; k--) {
+        let ok = true;
+        for (let i = 0; i < k; i++) {
+          const a = norm(pWords[pWords.length - k + i]);
+          const b = norm(nWords[i]);
+          if (!a || a !== b) { ok = false; break; }
+        }
+        if (ok) {
+          const tail = nWords.slice(k).join(' ').trim();
+          return tail.length >= 2 ? tail : next;
+        }
+      }
+    }
+    return next;
+  }
 
   function joinCaptionSegments(segments) {
     if (!Array.isArray(segments) || segments.length === 0) return "";
@@ -444,17 +648,29 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function cleanCaptionPunctuation(text) {
     if (!text) return "";
-    return repairUnspacedEnglishTokens(text)
-      .replace(/\s+([.,!?;:。、！？）」』】])/g, '$1')
-      .replace(/[\s\u3000]{2,}/g, ' ')
+    const sanitized = sanitizeSpeakerMarkers(text);
+    const cleanLine = (line) => repairUnspacedEnglishTokens(line)
+      .replace(/[ \t\u3000]+([.,!?;:。、！？）」』】])/g, '$1')
+      .replace(/[ \t\u3000]{2,}/g, ' ')
       .trim();
+    if (sanitized.includes('\n')) {
+      return sanitized
+        .split(/\r?\n/)
+        .map(cleanLine)
+        .filter(Boolean)
+        .join('\n');
+    }
+    return cleanLine(sanitized);
   }
 
   ITL.captionProcessor = {
+    dedupeRollingPhraseOverlap,
+    extractRollingDelta,
     isNewDialogueCue: isNewDialogueCue,
     chunkCaptionText: chunkCaptionText,
     estimateWordCount: estimateWordCount,
     filterAudioTags: filterAudioTags,
+    sanitizeSpeakerMarkers: sanitizeSpeakerMarkers,
     joinCaptionSegments: joinCaptionSegments,
     repairUnspacedEnglishTokens: repairUnspacedEnglishTokens,
     cleanCaptionPunctuation: cleanCaptionPunctuation
@@ -467,7 +683,10 @@ window.ImmerseTL = window.ImmerseTL || {};
       chunkCaptionText,
       estimateWordCount,
       filterAudioTags,
+      sanitizeSpeakerMarkers,
       joinCaptionSegments,
+      dedupeRollingPhraseOverlap,
+      extractRollingDelta,
       repairUnspacedEnglishTokens,
       cleanCaptionPunctuation
     };

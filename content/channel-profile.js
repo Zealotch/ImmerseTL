@@ -12,6 +12,16 @@ window.ImmerseTL = window.ImmerseTL || {};
   let metaDetectedPackSet = new Set();
   let captionDetectedPackSet = new Set();
   let autoDetectedPackSet = new Set();
+  const silentAutoDetectMod = (typeof window !== 'undefined' && window.ImmerseTL_SilentAutoDetect)
+    || (typeof globalThis !== 'undefined' && globalThis.ImmerseTL_SilentAutoDetect)
+    || null;
+  const silentAutoDetector = (silentAutoDetectMod && typeof silentAutoDetectMod.createSilentAutoDetector === 'function')
+    ? silentAutoDetectMod.createSilentAutoDetector({
+        registry: (typeof window !== 'undefined' && window.ImmerseTL_Glossaries && Array.isArray(window.ImmerseTL_Glossaries.GLOSSARY_PACK_REGISTRY))
+          ? window.ImmerseTL_Glossaries.GLOSSARY_PACK_REGISTRY
+          : []
+      })
+    : null;
   const MAX_RETRIES = 4;
   const RETRY_DELAY_MS = 700;
 
@@ -102,6 +112,9 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (ITL.translator && typeof ITL.translator.clearCache === 'function') {
         ITL.translator.clearCache();
       }
+      if (ITL.translator && typeof ITL.translator.cancelVodPrefetch === 'function') {
+        ITL.translator.cancelVodPrefetch();
+      }
       if (!silent) {
         if (ITL.translationTrigger && typeof ITL.translationTrigger.invalidateCurrentRequest === 'function') {
           ITL.translationTrigger.invalidateCurrentRequest();
@@ -127,11 +140,45 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function observeCaptionForAutoPack(rawText, options = {}) {
     if (!rawText || (ITL.settings && ITL.settings.autoDetectGlossaryPack === false)) return [];
+    const s = ITL.settings || {};
+    const hasManualOrTitlePack = Boolean(
+      metaDetectedPackSet.size > 0 ||
+      s.wuwaGlossaryEnabled === true ||
+      s.genshinGlossaryEnabled === true ||
+      s.hsrGlossaryEnabled === true ||
+      s.zzzGlossaryEnabled === true ||
+      s.arknightsGlossaryEnabled === true
+    );
+    if (silentAutoDetector) {
+      const res = silentAutoDetector.observe(rawText, { hasManualOrTitlePack });
+      if (res && res.activated && res.packId) {
+        return applyDetectedPacks([res.packId], { additive: true, silent: true, source: 'caption' });
+      }
+      return Array.from(autoDetectedPackSet);
+    }
     const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
     if (!commonApi || typeof commonApi.detectGlossaryPacksFromText !== 'function') return [];
     const detected = commonApi.detectGlossaryPacksFromText(rawText, { mode: 'caption' });
     if (detected.length === 0) return Array.from(autoDetectedPackSet);
     return applyDetectedPacks(detected, { additive: true, silent: Boolean(options && options.silent), source: 'caption' });
+  }
+
+  function dismissAutoPack(packId) {
+    if (!packId) return Array.from(autoDetectedPackSet);
+    if (silentAutoDetector) silentAutoDetector.dismiss(packId);
+    metaDetectedPackSet.delete(packId);
+    captionDetectedPackSet.delete(packId);
+    const removed = autoDetectedPackSet.delete(packId);
+    ITL.autoDetectedPacks = Array.from(autoDetectedPackSet);
+    if (removed) {
+      if (ITL.translator && typeof ITL.translator.clearCache === 'function') {
+        ITL.translator.clearCache();
+      }
+      if (ITL.translator && typeof ITL.translator.cancelVodPrefetch === 'function') {
+        ITL.translator.cancelVodPrefetch();
+      }
+    }
+    return Array.from(autoDetectedPackSet);
   }
 
   function normalizeChannelKeyFromHref(href) {
@@ -348,6 +395,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     captionDetectedPackSet = new Set();
     autoDetectedPackSet = new Set();
     ITL.autoDetectedPacks = [];
+    if (silentAutoDetector) silentAutoDetector.resetSession();
   }
 
   ITL.channelProfile = {
@@ -358,6 +406,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     syncForCurrentChannel,
     syncAutoGlossaryPacks,
     observeCaptionForAutoPack,
+    dismissAutoPack,
     getAutoDetectedPacks: () => Array.from(autoDetectedPackSet),
     cleanup,
     get lastAppliedChannelKey() { return lastAppliedChannelKey; }

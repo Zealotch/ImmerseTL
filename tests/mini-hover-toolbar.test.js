@@ -250,13 +250,13 @@ test('Mini In-Player Hover Toolbar (Font Size, Single/Dual, Lock Position)', asy
     const btnInc = toolbarEl.querySelector('.itl-tb-font-inc');
     const sizeVal = toolbarEl.querySelector('.itl-tb-fontsize-val');
 
-    assert.strictEqual(sizeVal.textContent, '28px');
+    assert.strictEqual(sizeVal.textContent, '18px');
 
     btnInc.dispatchEvent('click');
-    assert.strictEqual(ITL.settings.fontSize, 30);
-    assert.strictEqual(persistedStorage.fontSize, 30);
-    assert.strictEqual(sizeVal.textContent, '30px');
-    assert.strictEqual(ITL.overlay.element.style.getPropertyValue('--font-size'), '30px');
+    assert.strictEqual(ITL.settings.fontSize, 20);
+    assert.strictEqual(persistedStorage.fontSize, 20);
+    assert.strictEqual(sizeVal.textContent, '20px');
+    assert.strictEqual(ITL.overlay.element.style.getPropertyValue('--font-size'), '20px');
 
     // Test lower bound clamping at 10px
     ITL.applySettingsPatch({ fontSize: 12 });
@@ -316,6 +316,8 @@ test('Mini In-Player Hover Toolbar (Font Size, Single/Dual, Lock Position)', asy
     const textEl = ITL.overlay.currentTextElement;
     const btnLock = ITL.overlay.miniToolbarElement.querySelector('.itl-tb-lock-btn');
 
+    // Unlock first (default is locked in v2.8)
+    ITL.applySettingsPatch({ isPositionLocked: false });
     // Initially unlocked -> dragging works
     overlayEl.dispatchEvent('pointerdown', { target: textEl, pointerId: 1, clientX: 200, clientY: 350 });
     overlayEl.dispatchEvent('pointermove', { target: textEl, pointerId: 1, clientX: 260, clientY: 330 });
@@ -362,7 +364,7 @@ test('Mini In-Player Hover Toolbar (Font Size, Single/Dual, Lock Position)', asy
     ITL.applySettingsPatch({ uiLang: 'zh-CN' });
     assert.strictEqual(btnMode.textContent, '双语');
 
-    ITL.applySettingsPatch({ uiLang: 'id' });
+    ITL.applySettingsPatch({ uiLang: 'id', isPositionLocked: false });
     assert.ok(btnLock.title.includes('Kunci posisi'));
 
     // Hover state tracking

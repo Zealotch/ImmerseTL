@@ -1,4 +1,7 @@
 {
+  "tipGlossaryStagePill": {
+    "message": "Klik untuk ubah Sebelum TL / Sesudah TL"
+  },
   "extName": {
     "message": "ImmerseTL"
   },
@@ -51,16 +54,16 @@
     "message": "Dual (Romaji + Terjemahan)"
   },
   "lblQuickPresets": {
-    "message": "Quick Presets (1-Klik)"
+    "message": "Preset"
   },
   "grpDefaultPresets": {
-    "message": "⚡ Preset Bawaan"
+    "message": "STARTER"
   },
   "grpMyPresets": {
-    "message": "⭐ Preset Saya"
+    "message": "Preset Saya"
   },
   "presetCustomOpt": {
-    "message": "⚙️ Kustom"
+    "message": "Kustom"
   },
   "tipSavePreset": {
     "message": "Simpan pengaturan saat ini sebagai preset baru"
@@ -78,67 +81,67 @@
     "message": "Standar (Kotak Hitam Transparan)"
   },
   "themeComicHeist": {
-    "message": "🎭 Comic Heist (Persona 5)"
+    "message": "Comic Heist (Persona 5)"
   },
   "themeWuwa": {
-    "message": "⚔️ Wuthering Waves (Bersih & Tajam)"
+    "message": "Wuthering Waves (Bersih & Tajam)"
   },
   "themeMetaphor": {
-    "message": "👑 Metaphor: ReFantazio (Asimetris)"
+    "message": "Metaphor: ReFantazio (Asimetris)"
   },
   "themeMedieval": {
-    "message": "📜 Gulungan Fantasi (Medieval)"
+    "message": "Gulungan Fantasi (Medieval)"
   },
   "themeCinema": {
-    "message": "🎬 Cinema"
+    "message": "Cinema"
   },
   "themeNeon": {
-    "message": "🔥 Neon Glow"
+    "message": "Neon Glow"
   },
   "themeRetro": {
-    "message": "📺 Retro VHS"
+    "message": "Retro VHS"
   },
   "themeGaming": {
-    "message": "🎮 Gaming HUD"
+    "message": "Gaming HUD"
   },
   "themeSakura": {
-    "message": "🌸 Sakura"
+    "message": "Sakura"
   },
   "themeNature": {
-    "message": "🍃 Nature"
+    "message": "Nature"
   },
   "themeInvisible": {
-    "message": "👻 Invisible (Tanpa Kotak)"
+    "message": "Invisible (Tanpa Kotak)"
   },
   "lblFontColor": {
     "message": "Warna Teks Subtitle"
   },
   "colorWhite": {
-    "message": "🤍 Putih Standar"
+    "message": "Putih Standar"
   },
   "colorYellow": {
-    "message": "💛 Kuning (Gaya Anime)"
+    "message": "Kuning (Gaya Anime)"
   },
   "colorCyan": {
-    "message": "💙 Cyan (Biru Muda)"
+    "message": "Cyan (Biru Muda)"
   },
   "colorGreen": {
-    "message": "💚 Hijau Terang"
+    "message": "Hijau Terang"
   },
   "colorPink": {
-    "message": "🌸 Pink Pastel"
+    "message": "Pink Pastel"
   },
   "colorOrange": {
-    "message": "🍊 Oranye Terang"
+    "message": "Oranye Terang"
   },
   "colorPurple": {
-    "message": "🍇 Ungu Muda (Plum)"
+    "message": "Ungu Muda (Plum)"
   },
   "colorGray": {
-    "message": "🌫️ Abu-abu Lembut"
+    "message": "Abu-abu Lembut"
   },
   "colorCustom": {
-    "message": "🎨 Warna Kustom..."
+    "message": "Warna Kustom..."
   },
   "tipColorPicker": {
     "message": "Klik untuk pilih warna kustom"
@@ -147,34 +150,34 @@
     "message": "Animasi Subtitle"
   },
   "animFull": {
-    "message": "⚡ Penuh (Khas Tema)"
+    "message": "Penuh (Khas Tema)"
   },
   "animSlideUp": {
-    "message": "🚀 Cinematic Slide (Visual Novel)"
+    "message": "Cinematic Slide (Visual Novel)"
   },
   "animExpand": {
-    "message": "🌀 Sci-Fi Expand (Cyberpunk)"
+    "message": "Sci-Fi Expand (Cyberpunk)"
   },
   "animSlice": {
-    "message": "🎭 Dynamic Slice (Action)"
+    "message": "Dynamic Slice (Action)"
   },
   "animBounce": {
-    "message": "🎈 Playful Bounce (Anime)"
+    "message": "Playful Bounce (Anime)"
   },
   "animBurn": {
-    "message": "🔥 Burn-In (Sinematik)"
+    "message": "Burn-In (Sinematik)"
   },
   "animRipple": {
-    "message": "💧 Ripple (Tetesan Air)"
+    "message": "Ripple (Tetesan Air)"
   },
   "animFlip": {
-    "message": "🌀 3D Flip (Dinamis)"
+    "message": "3D Flip (Dinamis)"
   },
   "animSubtle": {
-    "message": "🍃 Halus (Fade Lembut)"
+    "message": "Halus (Fade Lembut)"
   },
   "animOff": {
-    "message": "⛔ Mati (Tanpa Animasi)"
+    "message": "Mati (Tanpa Animasi)"
   },
   "secModePos": {
     "message": "Mode & Posisi"
@@ -276,7 +279,7 @@
     "message": "Tidak ada subtitle yang cocok."
   },
   "logSearchPlaceholder": {
-    "message": "🔍 Cari kata di riwayat..."
+    "message": "Cari kata di riwayat..."
   },
   "tipHistoryJump": {
     "message": "Lompat ke"
@@ -441,7 +444,7 @@
     "message": "Kelola"
   },
   "glossaryDrawerTitle": {
-    "message": "📖 Kamus Kustom"
+    "message": "Kamus Kustom"
   },
   "btnBack": {
     "message": "← Kembali"
@@ -453,7 +456,7 @@
     "message": "Impor"
   },
   "phGlossarySource": {
-    "message": "Kata asli / salah..."
+    "message": "Kata sumber..."
   },
   "phGlossaryTarget": {
     "message": "Pengganti..."
@@ -462,10 +465,10 @@
     "message": "+ Tambah"
   },
   "phGlossarySearch": {
-    "message": "🔍 Cari di kamus..."
+    "message": "Cari di kamus..."
   },
   "glossaryEmpty": {
-    "message": "Belum ada entri kamus. Tambah di atas atau klik +📖 di Riwayat Subtitle!"
+    "message": "Belum ada istilah khusus. Tambahkan di atas atau klik Fix di Riwayat Subtitle."
   },
   "tipHistoryGlossary": {
     "message": "Tambah kata ke Kamus Kustom"
@@ -480,10 +483,10 @@
     "message": "Sematkan tema, mode Dual & bahasa ke channel YouTube ini; otomatis kembali ke global di channel lain"
   },
   "btnPinChannel": {
-    "message": "📌 Pin"
+    "message": "Pin"
   },
   "btnUpdatePin": {
-    "message": "📌 Perbarui"
+    "message": "Perbarui"
   },
   "btnUnpinChannel": {
     "message": "Lepas"
@@ -594,19 +597,19 @@
     "message": "Mati (Warna Solid)"
   },
   "gradGold": {
-    "message": "🏆 Gold RPG"
+    "message": "Gold RPG"
   },
   "gradCyber": {
-    "message": "⚡ Cyber Cyan-Pink"
+    "message": "Cyber Cyan-Pink"
   },
   "gradSakura": {
-    "message": "🌸 Sakura Sunset"
+    "message": "Sakura Sunset"
   },
   "gradCrimson": {
-    "message": "❤️‍🔥 Red Crimson"
+    "message": "Red Crimson"
   },
   "gradIce": {
-    "message": "❄️ Ice Blue"
+    "message": "Ice Blue"
   },
   "lblSpeakerColor": {
     "message": "Warna Pembicara Otomatis"
@@ -615,13 +618,13 @@
     "message": "Beri warna konsisten kontras tinggi untuk tiap nama karakter/pembicara"
   },
   "themeVnClassic": {
-    "message": "📖 Visual Novel Klasik"
+    "message": "Visual Novel Klasik"
   },
   "themeScifiTerminal": {
-    "message": "🛰️ Terminal Sci-Fi"
+    "message": "Terminal Sci-Fi"
   },
   "themeMangaBubble": {
-    "message": "💬 Gelembung Komik Manga"
+    "message": "Gelembung Komik Manga"
   },
   "localBadge": {
     "message": "[Lokal]"
@@ -663,16 +666,16 @@
     "message": "Monochrome Silver (Monokrom)"
   },
   "themeJrpgPixel": {
-    "message": "👾 JRPG 16-Bit"
+    "message": "JRPG 16-Bit"
   },
   "themeVtuberPop": {
-    "message": "✨ Holo-Pop (VTuber)"
+    "message": "Holo-Pop (VTuber)"
   },
   "themeEditorial": {
-    "message": "🎞️ Editorial (Minimalis A24)"
+    "message": "Editorial (Minimalis A24)"
   },
   "themeLofiChalk": {
-    "message": "🎓 Papan Tulis Lo-Fi"
+    "message": "Papan Tulis Lo-Fi"
   },
   "tipReplayAnim": {
     "message": "Putar ulang animasi subtitle"
@@ -681,13 +684,13 @@
     "message": "Putar"
   },
   "animBlurFocus": {
-    "message": "🎬 Fokus Blur Sinematik"
+    "message": "Fokus Blur Sinematik"
   },
   "animWordPop": {
-    "message": "💬 Pop Per Kata"
+    "message": "Pop Per Kata"
   },
   "animElasticWave": {
-    "message": "🌊 Pop Elastis"
+    "message": "Pop Elastis"
   },
   "lblLayoutShape": {
     "message": "Tata Letak & Bentuk"
@@ -771,16 +774,16 @@
     "message": "Kisi HUD"
   },
   "animDropIn": {
-    "message": "⬇️ Turun Halus (Drop-In)"
+    "message": "Turun Halus (Drop-In)"
   },
   "animZoomFade": {
-    "message": "🔍 Zoom Sinematik"
+    "message": "Zoom Sinematik"
   },
   "animTypeSnap": {
-    "message": "⚡ Kilat Kinetik (Snap)"
+    "message": "Kilat Kinetik (Snap)"
   },
   "animGlowReveal": {
-    "message": "✨ Pendar Cahaya Halus"
+    "message": "Pendar Cahaya Halus"
   },
   "lblMinHoldTime": {
     "message": "Tahan Tampilan Minimal"
@@ -798,37 +801,37 @@
     "message": "2.5d"
   },
   "gradEmerald": {
-    "message": "🌿 Emerald Matrix"
+    "message": "Emerald Matrix"
   },
   "gradSunset": {
-    "message": "🌅 Sunset Amber"
+    "message": "Sunset Amber"
   },
   "gradAmethyst": {
-    "message": "🔮 Royal Violet"
+    "message": "Royal Violet"
   },
   "gradAurora": {
-    "message": "🌌 Aurora Mint"
+    "message": "Aurora Mint"
   },
   "gradChrome": {
-    "message": "🪩 Chrome Silver"
+    "message": "Chrome Silver"
   },
   "animTypewriter": {
-    "message": "⌨️ Mesin Tik RPG"
+    "message": "Mesin Tik RPG"
   },
   "fontPixel": {
-    "message": "👾 Pixel RPG (Press Start 2P)"
+    "message": "Pixel RPG (Press Start 2P)"
   },
   "fontScifi": {
-    "message": "🚀 Sci-Fi HUD (Orbitron)"
+    "message": "Sci-Fi HUD (Orbitron)"
   },
   "fontFantasy": {
-    "message": "⚔️ Fantasy RPG (Cinzel)"
+    "message": "Fantasy RPG (Cinzel)"
   },
   "fontComic": {
-    "message": "💥 Manga / Komik (Bangers)"
+    "message": "Manga / Komik (Bangers)"
   },
   "fontVtuber": {
-    "message": "✨ Pop Bulat (Fredoka)"
+    "message": "Pop Bulat (Fredoka)"
   },
   "btnCopyDebugInfo": {
     "message": "Salin Info Debug"
@@ -843,7 +846,7 @@
     "message": "Cepat (Live) tanpa konteks agar instan; Akurat (VOD) pakai konteks 2 kalimat agar lebih natural"
   },
   "optQualityBalanced": {
-    "message": "Seimbang (Default)"
+    "message": "Seimbang"
   },
   "optQualityFast": {
     "message": "Cepat (Live)"
@@ -870,10 +873,10 @@
     "message": "+1.0d"
   },
   "btnMuteChannel": {
-    "message": "🚫 Bisukan"
+    "message": "Bisukan"
   },
   "btnUnmuteChannel": {
-    "message": "🔊 Aktifkan"
+    "message": "Aktifkan"
   },
   "lblSubMaxLines": {
     "message": "Maks Baris"
@@ -975,7 +978,7 @@
     "message": "Solid"
   },
   "btnColorGradient": {
-    "message": "✨ Gradien"
+    "message": "Gradien"
   },
   "rlStatusYtHint": {
     "message": "Kuota timedtext YouTube penuh — estimasi cooldown, otomatis pulih saat normal"
@@ -994,5 +997,17 @@
   },
   "hintVoiceSyncYt": {
     "message": "Sinkronkan teks YT Instan ke durasi cue (0ms untuk kalimat pendek & tahan halus saat panjang)"
+  },
+  "lblTimingOffsetSession": {
+    "message": "Offset Timing"
+  },
+  "lblShortcutTimingStep": {
+    "message": "Offset Timing (±0.25s)"
+  },
+  "lblShortcutTimingReset": {
+    "message": "Reset Offset Timing"
+  },
+  "msgNoSavedPresets": {
+    "message": "Belum ada preset tersimpan — klik + untuk simpan"
   }
 }

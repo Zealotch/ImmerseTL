@@ -33,7 +33,7 @@ test('Tahap 2: Typography Studio, Text Gradient & Dynamic Speaker Color Coding',
     assert.strictEqual(v.fontWeight, 900);
     assert.strictEqual(v.letterSpacing, -1);
     assert.strictEqual(v.textGradient, 'none');
-    assert.strictEqual(v.fontFamily, 'default');
+    assert.strictEqual(v.fontFamily, 'vtuber');
   });
 
   await t.test('CASE 4: styles.css preserves full-color Auto Emoji when .itl-text-gradient is active & popup.html wires all controls', () => {

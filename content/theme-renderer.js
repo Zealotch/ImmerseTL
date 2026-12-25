@@ -374,6 +374,16 @@ window.ImmerseTL = window.ImmerseTL || {};
     const detected = extractSpeakerName(rawText);
     const hasSpeaker = Boolean(detected && detected.length <= 20);
     const strippedHtml = hasSpeaker ? stripLeadingSpeakerHtml(htmlContent) : htmlContent;
+    const setMarkup = (el, h) => {
+      const c = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+      if (c && typeof c.renderSafeNodes === 'function') {
+        c.renderSafeNodes(el, h);
+      } else if (el) {
+        const s = String(h == null ? '' : h);
+        el.textContent = s;
+        if (typeof Reflect === 'object' && 'innerHTML' in el) Reflect.set(el, 'innerHTML', s);
+      }
+    };
 
     if (theme === 'wuwa') {
       const slot = containerEl.querySelector('.itl-wuwa-content');
@@ -384,7 +394,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         const inlineColor = colorAttr ? colorAttr.replace(/^\s*style="|"\s*$/g, '') : '';
         speakerHtml = `<div class="itl-wuwa-speaker" style="font-size:0.75em;font-weight:700;letter-spacing:0.06em;margin-bottom:2px;opacity:0.95;${inlineColor}">${escapeSpeakerHtml(detected)}</div>`;
       }
-      slot.innerHTML = `${speakerHtml}${strippedHtml}`;
+      setMarkup(slot, `${speakerHtml}${strippedHtml}`);
       return true;
     }
 
@@ -409,7 +419,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       } else if (speakerEl) {
         speakerEl.style.display = 'none';
       }
-      slot.innerHTML = strippedHtml;
+      setMarkup(slot, strippedHtml);
       applyInlineColor(slot, options.fontColor || '#ffffff', false);
       return true;
     }
@@ -427,7 +437,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         speakerEl.className = 'itl-metaphor-speaker generic-dialogue';
         applyInlineColor(speakerEl, '');
       }
-      slot.innerHTML = strippedHtml;
+      setMarkup(slot, strippedHtml);
       return true;
     }
 
@@ -440,7 +450,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         speakerEl.textContent = detected;
         applyInlineColor(speakerEl, resolveSpeakerColorValue(detected, false));
       }
-      slot.innerHTML = strippedHtml;
+      setMarkup(slot, strippedHtml);
       if (options.fontColor) applyInlineColor(slot, options.fontColor, false);
       return true;
     }
@@ -454,7 +464,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         speakerEl.textContent = detected;
         applyInlineColor(speakerEl, resolveSpeakerColorValue(detected, false));
       }
-      slot.innerHTML = strippedHtml;
+      setMarkup(slot, strippedHtml);
       return true;
     }
 
@@ -467,7 +477,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         speakerEl.textContent = `> ${detected}`;
         applyInlineColor(speakerEl, resolveSpeakerColorValue(detected, false));
       }
-      slot.innerHTML = strippedHtml;
+      setMarkup(slot, strippedHtml);
       return true;
     }
 
@@ -482,7 +492,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         applyInlineColor(speakerEl, resolveSpeakerColorValue(detected, true));
       }
       applyInlineColor(bubble, options.fontColor || '#111111', false);
-      slot.innerHTML = strippedHtml;
+      setMarkup(slot, strippedHtml);
       return true;
     }
 

@@ -146,10 +146,10 @@ test('v2.7 Group A Bug Fixes', async (t) => {
       targetLang: 'match-yt',
       customPresets: { p1: { name: 'Bad', settings: { subtitleTheme: 'nope', targetLang: '' } } }
     });
-    assert.strictEqual(v.subtitleTheme, 'default');
+    assert.strictEqual(v.subtitleTheme, 'invisible');
     assert.strictEqual(v.translateMode, 'default');
     assert.strictEqual(v.targetLang, common.DEFAULT_SETTINGS.targetLang);
-    assert.strictEqual(v.customPresets.p1.settings.subtitleTheme, 'default');
+    assert.strictEqual(v.customPresets.p1.settings.subtitleTheme, 'invisible');
     assert.notStrictEqual(v.customGlossary, common.DEFAULT_SETTINGS.customGlossary);
     assert.notStrictEqual(v.channelProfiles, common.DEFAULT_SETTINGS.channelProfiles);
     assert.notStrictEqual(v.customPresets, common.DEFAULT_SETTINGS.customPresets);

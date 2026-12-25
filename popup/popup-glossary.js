@@ -31,6 +31,7 @@
     } = elements;
 
     let customGlossaryList = [];
+    let pendingPass = 'auto';
     let isBuiltinGlossaryOpen = false;
     const openGlossaryPacks = {};
     let autoDetectGlossaryPack = true;
@@ -63,7 +64,7 @@
     function renderGlossaryDrawer() {
       if (glossaryCountBadge) glossaryCountBadge.textContent = String(customGlossaryList.length);
       if (!glossaryListEl) return;
-      glossaryListEl.innerHTML = '';
+      glossaryListEl.textContent = '';
 
       const q = glossarySearchInput ? (glossarySearchInput.value || '').trim().toLowerCase() : '';
       const filtered = q
@@ -125,6 +126,7 @@
 
         const textWrap = document.createElement('div');
         textWrap.className = 'gd-item-text';
+        textWrap.title = `${entry.source} → ${entry.target}`;
         const srcSpan = document.createElement('span');
         srcSpan.className = 'gd-src';
         srcSpan.textContent = entry.source;
@@ -144,18 +146,42 @@
             glossaryTargetInput.value = entry.target;
             if (typeof glossaryTargetInput.focus === 'function') glossaryTargetInput.focus();
           }
+          updatePendingPassUI();
+        });
+
+        const passPill = document.createElement('button');
+        passPill.type = 'button';
+        const effectivePass = (commonApi && typeof commonApi.inferGlossaryPass === 'function')
+          ? commonApi.inferGlossaryPass(entry.source, entry.pass)
+          : (entry.pass === 'pre' ? 'pre' : 'post');
+        passPill.className = 'gd-pass-pill';
+        passPill.textContent = effectivePass === 'pre'
+          ? (tr('lblPassBeforeTl') || 'Before TL')
+          : (tr('lblPassAfterTl') || 'After TL');
+        passPill.title = tr('tipGlossaryStagePill') || 'Click to toggle Before TL / After TL';
+        passPill.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const nextPass = effectivePass === 'pre' ? 'post' : 'pre';
+          customGlossaryList = customGlossaryList.map((it) =>
+            it.source.toLowerCase() === entry.source.toLowerCase()
+              ? Object.assign({}, it, { pass: nextPass })
+              : it
+          );
+          saveGlossaryList();
         });
 
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'gd-del';
-        delBtn.textContent = '✕';
+        delBtn.textContent = '×';
+        delBtn.title = 'Remove';
         delBtn.addEventListener('click', () => {
           customGlossaryList = customGlossaryList.filter((it) => it.source.toLowerCase() !== entry.source.toLowerCase());
           saveGlossaryList();
         });
 
         row.appendChild(textWrap);
+        row.appendChild(passPill);
         row.appendChild(delBtn);
         glossaryListEl.appendChild(row);
       });
@@ -164,14 +190,50 @@
         const box = document.createElement('div');
         box.className = 'gd-builtin-box';
 
+        const stripLeadingEmoji = (str) => String(str || '').replace(/^[^\p{L}\p{N}]+/u, '').trim() || String(str || '');
+        const SVG_LAYERS = '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>';
+        const SVG_TARGET = '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>';
+        const SVG_CHEV_DOWN = '<svg class="ui-ico gd-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
+        const SVG_CHEV_RIGHT = '<svg class="ui-ico gd-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>';
+
         const isExpanded = isBuiltinGlossaryOpen || Boolean(q);
         const toggleBtn = document.createElement('button');
         toggleBtn.type = 'button';
         toggleBtn.className = 'gd-builtin-toggle';
         const titleSpan = document.createElement('span');
-        titleSpan.textContent = `⚡ Built-in (${q ? totalRegistryMatches : filteredBuiltin.length})`;
+        titleSpan.className = 'gd-pack-title-wrap';
+        if (typeof document.createElementNS === 'function') {
+          const ns = 'http://www.w3.org/2000/svg';
+          const svg = document.createElementNS(ns, 'svg');
+          svg.setAttribute('class', 'ui-ico');
+          svg.setAttribute('viewBox', '0 0 24 24');
+          svg.setAttribute('fill', 'none');
+          svg.setAttribute('stroke', 'currentColor');
+          svg.setAttribute('stroke-width', '1.8');
+          svg.setAttribute('stroke-linecap', 'round');
+          svg.setAttribute('stroke-linejoin', 'round');
+          const pg = document.createElementNS(ns, 'polygon');
+          pg.setAttribute('points', '12 2 2 7 12 12 22 7 12 2');
+          svg.appendChild(pg);
+          ['2 17 12 22 22 17', '2 12 12 17 22 12'].forEach((pts) => {
+            const pl = document.createElementNS(ns, 'polyline');
+            pl.setAttribute('points', pts);
+            svg.appendChild(pl);
+          });
+          titleSpan.appendChild(svg);
+        }
+        const builtInText = document.createElement('span');
+        builtInText.textContent = 'Built-in';
+        const builtInCount = document.createElement('span');
+        builtInCount.className = 'gd-pack-count';
+        builtInCount.textContent = String(q ? totalRegistryMatches : filteredBuiltin.length);
+        titleSpan.appendChild(builtInText);
+        titleSpan.appendChild(builtInCount);
         const chevSpan = document.createElement('span');
-        chevSpan.textContent = isExpanded ? '▾' : '▸';
+        chevSpan.className = 'gd-chev-wrap';
+        if (commonApi && typeof commonApi.renderSafeNodes === 'function') {
+          commonApi.renderSafeNodes(chevSpan, isExpanded ? SVG_CHEV_DOWN : SVG_CHEV_RIGHT);
+        }
         toggleBtn.appendChild(titleSpan);
         toggleBtn.appendChild(chevSpan);
         toggleBtn.addEventListener('click', () => {
@@ -187,7 +249,15 @@
           const autoBar = document.createElement('div');
           autoBar.className = 'gd-pack-bar gd-auto-detect-bar' + (autoDetectGlossaryPack ? '' : ' is-off');
           const autoLabel = document.createElement('span');
-          autoLabel.textContent = `🎯 ${tr('lblAutoDetectPack') || 'Auto-Detect Game Pack'}`;
+          autoLabel.className = 'gd-pack-title-wrap';
+          const autoIcoWrap = document.createElement('span');
+          if (commonApi && typeof commonApi.renderSafeNodes === 'function') {
+            commonApi.renderSafeNodes(autoIcoWrap, SVG_TARGET);
+          }
+          const autoTextSpan = document.createElement('span');
+          autoTextSpan.textContent = tr('lblAutoDetectPack') || 'Auto-Detect Game Pack';
+          autoLabel.appendChild(autoIcoWrap.firstChild);
+          autoLabel.appendChild(autoTextSpan);
           const autoPill = document.createElement('button');
           autoPill.type = 'button';
           autoPill.className = 'gd-pack-pill' + (autoDetectGlossaryPack ? ' is-on' : '');
@@ -213,7 +283,7 @@
           };
           const packGroups = registry.map((reg) => ({
             id: reg.id,
-            label: reg.label,
+            label: stripLeadingEmoji(reg.label),
             entries: reg.entries || [],
             key: reg.key || null,
             get: reg.key && packStateMap[reg.key] ? packStateMap[reg.key].get : null,
@@ -239,7 +309,19 @@
             });
 
             const packLabel = document.createElement('span');
-            packLabel.textContent = `${isPackOpen ? '▾' : '▸'} ${p.label} (${groupEntries.length})`;
+            packLabel.className = 'gd-pack-title-wrap';
+            const chevWrap = document.createElement('span');
+            if (commonApi && typeof commonApi.renderSafeNodes === 'function') {
+              commonApi.renderSafeNodes(chevWrap, isPackOpen ? SVG_CHEV_DOWN : SVG_CHEV_RIGHT);
+            }
+            const nameSpan = document.createElement('span');
+            nameSpan.textContent = p.label;
+            const cntSpan = document.createElement('span');
+            cntSpan.className = 'gd-pack-count';
+            cntSpan.textContent = String(groupEntries.length);
+            packLabel.appendChild(chevWrap.firstChild);
+            packLabel.appendChild(nameSpan);
+            packLabel.appendChild(cntSpan);
             packBar.appendChild(packLabel);
 
             if (p.key) {
@@ -250,8 +332,28 @@
               if (isAutoHit) {
                 const autoBadge = document.createElement('span');
                 autoBadge.className = 'gd-auto-badge';
-                autoBadge.textContent = 'AUTO';
+                autoBadge.textContent = tr('lblAutoPackTag') || 'AUTO';
                 rightGroup.appendChild(autoBadge);
+                if (!p.get()) {
+                  const dismissBtn = document.createElement('button');
+                  dismissBtn.type = 'button';
+                  dismissBtn.className = 'gd-pack-pill';
+                  dismissBtn.title = tr('btnDismissAutoPack') || 'Off';
+                  dismissBtn.textContent = '✕';
+                  dismissBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    autoDetectedPackIds = autoDetectedPackIds.filter((id) => id !== p.id);
+                    if (typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.query === 'function') {
+                      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+                        if (tabs && tabs[0] && tabs[0].id !== undefined) {
+                          chrome.tabs.sendMessage(tabs[0].id, { action: 'dismissAutoPack', packId: p.id });
+                        }
+                      });
+                    }
+                    renderGlossaryDrawer();
+                  });
+                  rightGroup.appendChild(dismissBtn);
+                }
               }
               const packPill = document.createElement('button');
               packPill.type = 'button';
@@ -285,6 +387,7 @@
 
                 const textWrap = document.createElement('div');
                 textWrap.className = 'gd-item-text';
+                textWrap.title = `${entry.source} → ${entry.target}`;
                 const srcSpan = document.createElement('span');
                 srcSpan.className = 'gd-src';
                 srcSpan.textContent = entry.source;
@@ -385,6 +488,38 @@
       });
     }
 
+    const passToggleBtn = (typeof document !== 'undefined' && typeof document.getElementById === 'function')
+      ? document.getElementById('glossaryPassToggle')
+      : null;
+
+    function updatePendingPassUI() {
+      if (!passToggleBtn) return;
+      const srcVal = glossarySourceInput ? (glossarySourceInput.value || '') : '';
+      const eff = (commonApi && typeof commonApi.inferGlossaryPass === 'function')
+        ? commonApi.inferGlossaryPass(srcVal, pendingPass)
+        : (pendingPass === 'pre' ? 'pre' : 'post');
+      const effLabel = eff === 'pre'
+        ? (tr('lblPassBeforeTl') || 'Before TL')
+        : (tr('lblPassAfterTl') || 'After TL');
+      passToggleBtn.textContent = pendingPass === 'auto'
+        ? `${tr('lblPassAuto') || 'Auto'} · ${effLabel}`
+        : effLabel;
+      if (passToggleBtn.classList) {
+        passToggleBtn.classList.toggle('is-override', pendingPass !== 'auto');
+      }
+    }
+
+    if (passToggleBtn) {
+      passToggleBtn.addEventListener('click', () => {
+        pendingPass = pendingPass === 'auto' ? 'post' : (pendingPass === 'post' ? 'pre' : 'auto');
+        updatePendingPassUI();
+      });
+    }
+    if (glossarySourceInput) {
+      glossarySourceInput.addEventListener('input', updatePendingPassUI);
+    }
+    updatePendingPassUI();
+
     if (glossaryAddBtn) {
       const handleAddGlossary = () => {
         const source = glossarySourceInput ? (glossarySourceInput.value || '').trim() : '';
@@ -396,13 +531,16 @@
           showToast('⚠️ ' + (tr('msgGlossaryLimitReached') || `Max ${maxEntries} custom glossary entries reached`));
           return;
         }
+        const newEntry = { source, target, pass: pendingPass };
         if (commonApi && typeof commonApi.mergeGlossaryEntries === 'function') {
-          customGlossaryList = commonApi.mergeGlossaryEntries(customGlossaryList, [{ source, target }]);
+          customGlossaryList = commonApi.mergeGlossaryEntries(customGlossaryList, [newEntry]);
         } else {
-          customGlossaryList.push({ source, target });
+          customGlossaryList.push(newEntry);
         }
         if (glossarySourceInput) glossarySourceInput.value = '';
         if (glossaryTargetInput) glossaryTargetInput.value = '';
+        pendingPass = 'auto';
+        updatePendingPassUI();
         saveGlossaryList();
         showToast(`✓ ${source} → ${target}`);
       };

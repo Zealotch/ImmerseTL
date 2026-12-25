@@ -20,7 +20,7 @@ const ITL = global.window.ImmerseTL;
 
 test('Settings Sync - Target Language', async (t) => {
   await t.test('CASE 1: Storage sync updates ITL.settings.targetLang live', () => {
-    assert.strictEqual(ITL.settings.targetLang, 'id', 'Initial targetLang should be id');
+    assert.strictEqual(ITL.settings.targetLang, 'en', 'Initial targetLang should be en');
 
     // Simulate storage change event for targetLang
     global.mockStorageListener({

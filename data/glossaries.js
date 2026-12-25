@@ -28,6 +28,8 @@ const BUILTIN_WUWA_GLOSSARY = Object.freeze([
   { source: '変奏スキル', target: 'Intro Skill' },
   { source: '終奏スキル', target: 'Outro Skill' },
   { source: '残像', target: 'Tacet Discord' },
+  { source: 'ざんぞう', target: 'Tacet Discord' },
+  { source: 'ザンゾウ', target: 'Tacet Discord' },
   { source: '黒海岸', target: 'Black Shores' },
   { source: 'ブラックショア', target: 'Black Shores' },
   { source: '今州', target: 'Jinzhou' },
@@ -2845,6 +2847,22 @@ const BUILTIN_GLOSSARY_ENTRIES = Object.freeze([
         { source: 'Vagabond', target: 'Rover' },
         { source: 'Bleacher', target: 'Rover' }
       ]),
+      phoneticTerms: Object.freeze([
+        { romaji: 'hyouhakusha', target: 'Rover', source: '漂泊者' },
+        { romaji: 'kyoumeisha', target: 'Resonator', source: '共鳴者' },
+        { romaji: 'kurokaigan', target: 'Black Shores', source: '黒海岸' },
+        { romaji: 'rinashita', target: 'Rinascita', source: 'リナシータ' },
+        { romaji: 'shoakipa', target: 'Shorekeeper', source: 'ショアキーパー' },
+        { romaji: 'karurotta', target: 'Carlotta', source: 'カルロッタ' },
+        { romaji: 'kantarella', target: 'Cantarella', source: 'カンタレラ' },
+        { romaji: 'karutejia', target: 'Cartethyia', source: 'カルテジア' },
+        { romaji: 'zanseisoshiki', target: 'Fractsidus', source: '残星組織' },
+        { romaji: 'muonku', target: 'Tacet Field', source: '無音区' }
+      ]),
+      autoDetectSignals: Object.freeze({
+        superUnique: Object.freeze(['鳴潮', 'Wuthering Waves', 'メイチョウ', 'めいちょう', '鸣潮', '명조']),
+        signals: Object.freeze(['漂泊者', '共鳴者', '音骸', '残像', '黒海岸', '今州', 'リナシータ', 'ショアキーパー', 'カルロッタ', '残星組織', '無音区', '歳主'])
+      }),
       entries: BUILTIN_WUWA_GLOSSARY
     },
     {
@@ -2864,6 +2882,17 @@ const BUILTIN_GLOSSARY_ENTRIES = Object.freeze([
         'nod-krai', '나드크라이', 'ナドクライ', 'fatui', 'ファデュイ', '우인단', 'spiral abyss', '나선 비경', '深境螺旋',
         'furina', '푸리나', 'フリーナ', 'neuvillette', '느비예트', 'ヌヴィレット', 'arlecchino', '아를레키노', 'アルレッキーノ', 'mavuika', '마비카', 'マーヴィカ'
       ],
+      phoneticTerms: Object.freeze([
+        { romaji: 'teiwatto', target: 'Teyvat', source: 'テイワット' },
+        { romaji: 'fontenu', target: 'Fontaine', source: 'フォンテーヌ' },
+        { romaji: 'sunejinaya', target: 'Snezhnaya', source: 'スネージナヤ' },
+        { romaji: 'nuviretto', target: 'Neuvillette', source: 'ヌヴィレット' },
+        { romaji: 'arurekkino', target: 'Arlecchino', source: 'アルレッキーノ' }
+      ]),
+      autoDetectSignals: Object.freeze({
+        superUnique: Object.freeze(['原神', 'Genshin Impact', '원신']),
+        signals: Object.freeze(['テイワット', 'フォンテーヌ', 'ファデュイ', 'スネージナヤ', 'ヌヴィレット', 'アルレッキーノ', '深境螺旋'])
+      }),
       entries: BUILTIN_GENSHIN_GLOSSARY
     },
     {
@@ -2883,6 +2912,16 @@ const BUILTIN_GLOSSARY_ENTRIES = Object.freeze([
         'stellaron', '星核ハンター', '스텔라론', 'astral express', '星穹列車', '은하열차',
         'castorice', '카스토리스', 'キャストリス', 'acheron', '아케론'
       ],
+      phoneticTerms: Object.freeze([
+        { romaji: 'pinokoni', target: 'Penacony', source: 'ピノコニー' },
+        { romaji: 'onparosu', target: 'Amphoreus', source: 'オンパロス' },
+        { romaji: 'suteraron', target: 'Stellaron', source: '星核' },
+        { romaji: 'kasutorisu', target: 'Castorice', source: 'キャストリス' }
+      ]),
+      autoDetectSignals: Object.freeze({
+        superUnique: Object.freeze(['崩壊：スターレイル', '崩壊スターレイル', 'Honkai: Star Rail', '星穹铁道', '붕괴: 스타레일']),
+        signals: Object.freeze(['ピノコニー', 'オンパロス', '星核ハンター', '星穹列車', '仙舟羅浮', 'キャストリス'])
+      }),
       entries: BUILTIN_HSR_GLOSSARY
     },
     {
@@ -2900,6 +2939,15 @@ const BUILTIN_GLOSSARY_ENTRIES = Object.freeze([
         'new eridu', '新エリー都', '뉴 에리두', 'phaethon', 'パエトーン', '파에톤', 'bangboo', 'ボンプ',
         'shiyu defense', '式輿防衛戦', '시유 방어전', 'hoshimi miyabi', '星見雅', '호시미 미야비', 'astra yao', '아스트라 야오'
       ],
+      phoneticTerms: Object.freeze([
+        { romaji: 'shinerito', target: 'New Eridu', source: '新エリー都' },
+        { romaji: 'paeton', target: 'Phaethon', source: 'パエトーン' },
+        { romaji: 'hoshimimiyabi', target: 'Hoshimi Miyabi', source: '星見雅' }
+      ]),
+      autoDetectSignals: Object.freeze({
+        superUnique: Object.freeze(['ゼンレスゾーンゼロ', 'Zenless Zone Zero', '绝区零', '젠레스 존 제로']),
+        signals: Object.freeze(['新エリー都', 'パエトーン', 'ボンプ', '式輿防衛戦', '星見雅'])
+      }),
       entries: BUILTIN_ZZZ_GLOSSARY
     },
     {
@@ -2917,6 +2965,15 @@ const BUILTIN_GLOSSARY_ENTRIES = Object.freeze([
         'rhodes island', '로도스 아일랜드', '罗德岛', 'originium', 'オリジニウム', '오리지늄', 'talos-ii', '탈로스-ii', 'タロii',
         'kal\'tsit', 'wiš\'adel', 'ウィシャデル', '위샤델', 'perlica', '펠리카'
       ],
+      phoneticTerms: Object.freeze([
+        { romaji: 'orijiniumu', target: 'Originium', source: 'オリジニウム' },
+        { romaji: 'rodosuairando', target: 'Rhodes Island', source: 'ロドス・アイランド' },
+        { romaji: 'wishaderu', target: "Wiš'adel", source: 'ウィシャデル' }
+      ]),
+      autoDetectSignals: Object.freeze({
+        superUnique: Object.freeze(['アークナイツ', 'Arknights', '明日方舟', '명일방주']),
+        signals: Object.freeze(['オリジニウム', 'ロドス・アイランド', 'エンドフィールド', 'ウィシャデル', 'タロII'])
+      }),
       entries: BUILTIN_ARKNIGHTS_GLOSSARY
     }
   ]);

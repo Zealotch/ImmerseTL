@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extName__",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "description": "__MSG_extDesc__",
   "default_locale": "en",
   "icons": {
@@ -24,6 +24,12 @@
       "js": [
         "data/glossaries.js",
         "common.js",
+        "src/dom/selectors.js",
+        "src/glossary/phonetic-rescue.js",
+        "src/glossary/silent-autodetect.js",
+        "src/timing/session-offset.js",
+        "src/cache/translation-cache.js",
+        "src/network/vod-prefetch-batcher.js",
         "locales.js",
         "content/drag.js",
         "content/settings.js",
@@ -43,7 +49,7 @@
     },
     {
       "matches": ["*://*.youtube.com/*"],
-      "js": ["content/yt-track-bridge.js"],
+      "js": ["src/captions/track-hygiene.js", "content/yt-track-bridge.js"],
       "world": "MAIN",
       "run_at": "document_start"
     }

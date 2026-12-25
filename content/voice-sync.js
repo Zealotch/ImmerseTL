@@ -35,6 +35,74 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   const TERMINAL_PUNCT_RE = /[.!?。！？…]$/;
   const SPEAKER_TAG_START_RE = /^(?:【|\[|[-–—]\s+|[A-Z][a-zA-Z0-9\s]{0,16}:\s+|[^\s:：]{1,10}：)/;
+  const RAW_INVISIBLE_CHEVRON_CHARS_RE = /[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g;
+  const RAW_HTML_DOUBLE_GT_RE = /(?<!&gt;)&gt;\s*&gt;(?!\s*&gt;|=)/gi;
+  const RAW_LEADING_CHEVRON_RE = /^\s*(?:([-–—])\s+)?>>(?![>=])(?:\s+|(?=[\p{L}\p{N}\p{P}\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af"'“‘「『(（\[【])|\s*$)/u;
+  const RAW_MID_CHEVRON_RE = /(?:(?<=[\s.?!。？！,，、;；:：…\])）】"'”’」』~～—–])|(?<=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]))(?<!>)>>(?![>=])(?=\s|[\p{L}\p{N}\p{P}\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af"'“‘「『(（\[【]|$)/gu;
+  const RAW_TRAILING_CHEVRON_RE = /(?:[\s]+|(?<=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af.?!。？！,，、;；:：…\])）】"'”’」』~～—–]))(?<!>)>>(?![>=])\s*$/;
+  const RAW_BITWISE_SPACE_SHIFT_RE = /\b([A-Za-z0-9_]{1,8})\s+>>\s+(\d+)\b(?![%％])/g;
+
+  function stripRawLeadingChevrons(line) {
+    let out = String(line || '');
+    while (RAW_LEADING_CHEVRON_RE.test(out)) {
+      out = out.replace(RAW_LEADING_CHEVRON_RE, (_, dash) => (dash ? `${dash} ` : '')).trimStart();
+    }
+    return out;
+  }
+
+  function fallbackSanitizeSpeakerMarkers(text) {
+    if (!text || typeof text !== 'string') return '';
+    let working = text.replace(RAW_INVISIBLE_CHEVRON_CHARS_RE, '').replace(/\u00A0/g, ' ');
+    if (!working.includes('>>') && !working.includes('＞＞') && !/&gt;\s*&gt;/i.test(working)) return text;
+    working = working.replace(RAW_HTML_DOUBLE_GT_RE, '>>').replace(/＞＞/g, '>>').replace(/\r\n?/g, '\n').trim();
+    if (working.includes('\n')) {
+      working = working.split('\n').map(stripRawLeadingChevrons).filter(Boolean).join('\n');
+    } else {
+      working = stripRawLeadingChevrons(working);
+    }
+    working = working.replace(RAW_TRAILING_CHEVRON_RE, '').trimEnd();
+    if (!working) return '';
+    const maskedShifts = [];
+    const shiftSafe = working.replace(RAW_BITWISE_SPACE_SHIFT_RE, (m) => {
+      const idx = maskedShifts.length;
+      maskedShifts.push(m);
+      return `\uE010${idx}\uE011`;
+    });
+    const restoreShifts = (str) => (maskedShifts.length === 0 ? str : str.replace(/\uE010(\d+)\uE011/g, (_, idx) => maskedShifts[Number(idx)] || ''));
+    RAW_MID_CHEVRON_RE.lastIndex = 0;
+    const parts = shiftSafe.split(RAW_MID_CHEVRON_RE);
+    if (parts.length >= 2) {
+      const segs = [];
+      for (let i = 0; i < parts.length; i++) {
+        let seg = stripRawLeadingChevrons(parts[i]);
+        seg = restoreShifts(seg.split('\n').map(l => l.replace(/[ \t\u3000]{2,}/g, ' ').trim()).filter(Boolean).join(' ').replace(/^[-–—]\s+/, '').trim());
+        if (seg) segs.push(seg);
+      }
+      if (segs.length >= 2) return segs.map(s => `- ${s}`).join('\n');
+      return segs[0] || '';
+    }
+    return restoreShifts(shiftSafe).split('\n').map(l => l.replace(/[ \t\u3000]{2,}/g, ' ').trim()).filter(Boolean).join('\n');
+  }
+
+  function sanitizeCueText(text) {
+    if (ITL.captionProcessor && typeof ITL.captionProcessor.sanitizeSpeakerMarkers === 'function') {
+      return ITL.captionProcessor.sanitizeSpeakerMarkers(text);
+    }
+    return fallbackSanitizeSpeakerMarkers(text);
+  }
+
+  function hasRawSpeakerBoundary(text) {
+    if (!text || typeof text !== 'string') return false;
+    if (RAW_LEADING_CHEVRON_RE.test(text) || SPEAKER_TAG_START_RE.test(text)) return true;
+    RAW_MID_CHEVRON_RE.lastIndex = 0;
+    return RAW_MID_CHEVRON_RE.test(text);
+  }
+
+  function isDialogueBlock(str) {
+    if (!str || !str.includes('\n')) return false;
+    const lines = str.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    return lines.length >= 2 && lines.every(l => /^[-–—]\s+\S/.test(l));
+  }
 
   function clearActiveStitch() {
     activeStitchWindow = null;
@@ -111,6 +179,13 @@ window.ImmerseTL = window.ImmerseTL || {};
     return null;
   }
 
+  const sessionTimingMod = (typeof window !== 'undefined' && window.ImmerseTL_SessionTiming)
+    || (typeof globalThis !== 'undefined' && globalThis.ImmerseTL_SessionTiming)
+    || null;
+  if (!ITL.sessionTiming && sessionTimingMod && typeof sessionTimingMod.createSessionTimingController === 'function') {
+    ITL.sessionTiming = sessionTimingMod.createSessionTimingController();
+  }
+
   function getVideoPlaybackState(videoOverride) {
     const video = getActiveVideoElement(videoOverride);
     if (!video || typeof video.currentTime !== 'number' || !Number.isFinite(video.currentTime)) {
@@ -119,9 +194,13 @@ window.ImmerseTL = window.ImmerseTL || {};
     const rateRaw = (typeof video.playbackRate === 'number' && Number.isFinite(video.playbackRate)) ? video.playbackRate : 1;
     const rate = clamp(rateRaw, 0.5, 2.5);
     const isLive = Boolean(video.readyState >= 1 && video.duration === Infinity);
+    const rawTimeMs = Math.max(0, Math.round(video.currentTime * 1000));
+    const adjustedTimeMs = (!isLive && ITL.sessionTiming && typeof ITL.sessionTiming.applyVodTimeMs === 'function')
+      ? ITL.sessionTiming.applyVodTimeMs(rawTimeMs)
+      : rawTimeMs;
     return {
       video,
-      timeMs: Math.max(0, Math.round(video.currentTime * 1000)),
+      timeMs: adjustedTimeMs,
       paused: Boolean(video.paused),
       ended: Boolean(video.ended),
       rate,
@@ -142,6 +221,17 @@ window.ImmerseTL = window.ImmerseTL || {};
     translatedIsLive = false;
     activeVideoId = nextVid;
     activeStitchWindow = null;
+    if (ITL.sessionTiming && typeof ITL.sessionTiming.reset === 'function') {
+      ITL.sessionTiming.reset();
+    }
+    cancelReveal();
+  }
+
+  function resetCuesForTrackSwitch(videoId = '') {
+    originalCues = [];
+    originalIsLive = false;
+    activeStitchWindow = null;
+    if (videoId) activeVideoId = String(videoId);
     cancelReveal();
   }
 
@@ -161,12 +251,16 @@ window.ImmerseTL = window.ImmerseTL || {};
             l: typeof item.l === 'number' && item.l > 0 ? Math.round(item.l) : 1
           }))
         : [];
-      const cleanText = String(raw.t).slice(0, 280);
+      const rawStr = String(raw.t);
+      const isSpeakerBoundary = Boolean(raw.sb || hasRawSpeakerBoundary(rawStr));
+      const cleanText = sanitizeCueText(rawStr).slice(0, 280);
+      if (!cleanText) continue;
       map.set(Math.round(raw.s), {
         s: Math.round(raw.s),
         d,
         t: cleanText,
         nt: normalizeForMatch(cleanText),
+        sb: isSpeakerBoundary,
         w
       });
     }
@@ -188,10 +282,16 @@ window.ImmerseTL = window.ImmerseTL || {};
 
     if (detail.isTranslated) {
       translatedIsLive = Boolean(detail.isLive);
-      translatedCues = mergeCues(translatedCues, detail.cues);
+      translatedCues = detail.replace ? mergeCues([], detail.cues) : mergeCues(translatedCues, detail.cues);
     } else {
       originalIsLive = Boolean(detail.isLive);
-      originalCues = mergeCues(originalCues, detail.cues);
+      if (detail.replace) {
+        activeStitchWindow = null;
+        cancelReveal();
+        originalCues = mergeCues([], detail.cues);
+      } else {
+        originalCues = mergeCues(originalCues, detail.cues);
+      }
     }
     return true;
   }
@@ -297,10 +397,228 @@ window.ImmerseTL = window.ImmerseTL || {};
     };
   }
 
+  function clearActiveStitch() {
+    activeStitchWindow = null;
+  }
+
+  function findSplitPoint(str, limit) {
+    const len = str.length;
+    const mid = Math.floor(len / 2);
+    const minPos = Math.max(1, Math.floor(len * 0.25));
+    const maxPos = Math.min(len - 1, Math.ceil(len * 0.78));
+
+    let best = -1;
+    let bestDist = Infinity;
+
+    // 1. Sentence boundary near midpoint
+    const sentRe = /[.!?。！？](?:\s+|$)/g;
+    let m;
+    while ((m = sentRe.exec(str)) !== null) {
+      const pos = m.index + m[0].length;
+      if (pos >= minPos && pos <= maxPos && pos <= limit + 12) {
+        const d = Math.abs(pos - mid);
+        if (d < bestDist) { bestDist = d; best = pos; }
+      }
+    }
+    if (best > 0) return best;
+
+    // 2. Clause punctuation or natural conjunction near midpoint
+    const clauseRe = /(?:[,;:—、]\s*|\s+(?:and|but|because|which|while|so|that|dan|tetapi|karena|namun)\s+)/gi;
+    while ((m = clauseRe.exec(str)) !== null) {
+      const isPunct = /[,;:—、]/.test(m[0]);
+      const pos = isPunct ? (m.index + m[0].length) : m.index;
+      if (pos >= minPos && pos <= maxPos) {
+        const d = Math.abs(pos - mid);
+        if (d < bestDist) { bestDist = d; best = pos; }
+      }
+    }
+    if (best > 0) return best;
+
+    // 3. Nearest space boundary to midpoint
+    let leftSpace = -1;
+    let rightSpace = -1;
+    for (let i = mid; i >= minPos; i--) {
+      if (str[i] === ' ') { leftSpace = i; break; }
+    }
+    for (let i = mid; i <= maxPos; i++) {
+      if (str[i] === ' ') { rightSpace = i; break; }
+    }
+    if (leftSpace > 0 && rightSpace > 0) {
+      return (mid - leftSpace) <= (rightSpace - mid) ? leftSpace : rightSpace;
+    }
+    if (leftSpace > 0) return leftSpace;
+    if (rightSpace > 0) return rightSpace;
+
+    return Math.min(limit, mid > 0 ? mid : len);
+  }
+
+  function buildTimedPagesFromParts(parts, startMs, endMs, minPageMs, lineRanges = null) {
+    if (parts.length === 1) {
+      const page = { text: parts[0], startMs, endMs };
+      if (lineRanges && lineRanges[0]) page.lineRange = lineRanges[0];
+      return [page];
+    }
+
+    const totalMs = Math.max(0, endMs - startMs);
+    const totalWeight = parts.reduce((sum, p) => sum + Math.max(1, p.length), 0);
+    const rawDurs = parts.map((p) => (Math.max(1, p.length) / totalWeight) * totalMs);
+
+    if (totalMs >= minPageMs * parts.length) {
+      let deficit = 0;
+      let surplusWeight = 0;
+      for (let i = 0; i < rawDurs.length; i++) {
+        if (rawDurs[i] < minPageMs) {
+          deficit += (minPageMs - rawDurs[i]);
+          rawDurs[i] = minPageMs;
+        } else {
+          surplusWeight += (rawDurs[i] - minPageMs);
+        }
+      }
+      if (deficit > 0 && surplusWeight > 0) {
+        for (let i = 0; i < rawDurs.length; i++) {
+          if (rawDurs[i] > minPageMs) {
+            const take = deficit * ((rawDurs[i] - minPageMs) / surplusWeight);
+            rawDurs[i] -= take;
+          }
+        }
+      }
+    }
+
+    const pages = [];
+    let cursor = startMs;
+    for (let i = 0; i < parts.length; i++) {
+      const nextEnd = (i === parts.length - 1) ? endMs : Math.round(cursor + rawDurs[i]);
+      const page = {
+        text: parts[i],
+        startMs: Math.round(cursor),
+        endMs: Math.max(Math.round(cursor), nextEnd)
+      };
+      if (lineRanges && lineRanges[i]) page.lineRange = lineRanges[i];
+      pages.push(page);
+      cursor = pages[i].endMs;
+    }
+    return pages;
+  }
+
+  function splitIntoTimedPages(text, startTimeMs, endTimeMs, options = {}) {
+    const clean = String(text || '').trim();
+    const startMs = Number.isFinite(startTimeMs) ? startTimeMs : 0;
+    const endMs = Number.isFinite(endTimeMs) ? Math.max(startMs, endTimeMs) : startMs;
+    if (!clean) return [];
+
+    const maxLatinChars = options.maxLatinChars || 88;
+    const maxCjkChars = options.maxCjkChars || 38;
+    const minPageMs = options.minPageMs || 900;
+    const maxPages = options.maxPages || 4;
+    const isDual = Boolean(options.isDual);
+
+    if (isDialogueBlock(clean)) {
+      const speakerLines = clean.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const pageEntries = [];
+      for (let idx = 0; idx < speakerLines.length; idx++) {
+        const line = speakerLines[idx];
+        const lineCjkCount = (line.match(CJK_GLOBAL_RE) || []).length;
+        const lineIsCjk = lineCjkCount >= Math.ceil(line.length * 0.35);
+        const twoLineBudget = lineIsCjk ? maxCjkChars : maxLatinChars;
+        const baseOneLineBudget = Math.max(10, Math.floor(twoLineBudget / 2));
+        const oneLineBudget = isDual ? Math.max(10, Math.floor(baseOneLineBudget * 0.8)) : baseOneLineBudget;
+        const estLines = Math.max(1, Math.ceil(line.length / oneLineBudget));
+
+        if (line.length > twoLineBudget) {
+          const prefixMatch = line.match(/^([-–—]\s+)/);
+          const dashPrefix = prefixMatch ? prefixMatch[1] : '- ';
+          const body = prefixMatch ? line.slice(dashPrefix.length).trim() : line;
+          const subParts = [body];
+          const subBudget = Math.max(14, twoLineBudget - dashPrefix.length);
+          while (subParts.length < maxPages) {
+            let splitIdx = -1;
+            for (let si = 0; si < subParts.length; si++) {
+              if (subParts[si].length > subBudget) { splitIdx = si; break; }
+            }
+            if (splitIdx < 0) break;
+            const target = subParts[splitIdx];
+            const cut = findSplitPoint(target, subBudget);
+            const a = target.slice(0, cut).trim();
+            const b = target.slice(cut).trim();
+            if (!a || !b) break;
+            subParts.splice(splitIdx, 1, a, b);
+          }
+          for (let si = 0; si < subParts.length; si++) {
+            const formatted = si === 0 ? `${dashPrefix}${subParts[si]}` : subParts[si];
+            pageEntries.push({ text: formatted, lineCount: 2, speakers: 1, lineRange: [idx, idx] });
+          }
+          continue;
+        }
+
+        const prev = pageEntries.length > 0 ? pageEntries[pageEntries.length - 1] : null;
+        const canPairOnTwoLines = Boolean(
+          prev &&
+          prev.speakers === 1 &&
+          prev.lineCount === 1 &&
+          estLines === 1 &&
+          (!isDual || (prev.text.length + line.length) <= Math.floor(twoLineBudget * 0.8))
+        );
+        if (canPairOnTwoLines) {
+          prev.text = `${prev.text}\n${line}`;
+          prev.lineCount = 2;
+          prev.speakers = 2;
+          prev.lineRange = [prev.lineRange[0], idx];
+        } else {
+          pageEntries.push({ text: line, lineCount: estLines, speakers: 1, lineRange: [idx, idx] });
+        }
+      }
+
+      if (pageEntries.length === 0) return [];
+      const capped = pageEntries.slice(0, Math.max(maxPages, speakerLines.length));
+      return buildTimedPagesFromParts(
+        capped.map(e => e.text),
+        startMs,
+        endMs,
+        minPageMs,
+        capped.map(e => e.lineRange)
+      );
+    }
+
+    const cjkCount = (clean.match(CJK_GLOBAL_RE) || []).length;
+    const isCjkDominant = cjkCount >= Math.ceil(clean.length * 0.35);
+    const limit = isCjkDominant ? maxCjkChars : maxLatinChars;
+    const hasMultiSentence = /[.!?。！？]\s+\S/.test(clean);
+
+    if (clean.length <= limit && !hasMultiSentence) {
+      return [{ text: clean, startMs, endMs }];
+    }
+
+    const parts = [clean];
+    while (parts.length < maxPages) {
+      let splitIdx = -1;
+      for (let i = 0; i < parts.length; i++) {
+        const p = parts[i];
+        const multi = /[.!?。！？]\s+\S/.test(p);
+        if (p.length > limit || multi) {
+          splitIdx = i;
+          break;
+        }
+      }
+      if (splitIdx < 0) break;
+
+      const target = parts[splitIdx];
+      const cut = findSplitPoint(target, limit);
+      const a = target.slice(0, cut).trim();
+      const b = target.slice(cut).trim();
+      if (!a || !b) break;
+      parts.splice(splitIdx, 1, a, b);
+    }
+
+    return buildTimedPagesFromParts(parts, startMs, endMs, minPageMs);
+  }
+
   function resolveStitchedVodCue({ mode = 'extension', captionText = '', isLive = false, isDual = false, video = null } = {}) {
     if (mode !== 'extension' || isLive === true || originalIsLive === true || originalCues.length < 2) {
       return null;
     }
+    const quality = (ITL.settings && ITL.settings.translationQuality) || 'accurate';
+    if (quality === 'fast') return null;
+
     const playback = getVideoPlaybackState(video);
     if (!playback || playback.isLive) return null;
 
@@ -317,11 +635,13 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
 
     const firstText = String(originalCues[idx].t || '').trim();
-    if (!firstText || TERMINAL_PUNCT_RE.test(firstText)) return null;
+    if (!firstText || firstText.includes('\n') || TERMINAL_PUNCT_RE.test(firstText)) return null;
 
-    const maxCues = isDual ? 2 : 3;
-    const maxLatinChars = isDual ? 125 : 180;
-    const maxCjkChars = isDual ? 42 : 62;
+    const isBalanced = quality === 'balanced';
+    const maxCues = isBalanced ? 2 : (isDual ? 2 : 3);
+    const maxLatinChars = isBalanced ? (isDual ? 105 : 135) : (isDual ? 125 : 175);
+    const maxCjkChars = isBalanced ? (isDual ? 36 : 48) : (isDual ? 42 : 60);
+    const maxDurationMs = isBalanced ? 5000 : 6500;
     const maxGapMs = 650;
 
     const firstTimes = resolveCueEndTimes(originalCues[idx], 'extension');
@@ -338,13 +658,13 @@ window.ImmerseTL = window.ImmerseTL || {};
       if ((nextCue.s - prevEndMs) > maxGapMs || nextCue.s < prevEndMs - 500) break;
 
       const nextText = String(nextCue.t || '').trim();
-      if (!nextText || SPEAKER_TAG_START_RE.test(nextText)) break;
+      if (!nextText || nextCue.sb === true || nextText.includes('\n') || SPEAKER_TAG_START_RE.test(nextText)) break;
 
       const joined = joinFragments(accText, nextText);
       const nextTimes = resolveCueEndTimes(nextCue, 'extension');
       const cjkCount = (joined.match(CJK_GLOBAL_RE) || []).length;
       const isCjkDominant = cjkCount >= Math.ceil(joined.length * 0.35);
-      if ((isCjkDominant ? joined.length > maxCjkChars : joined.length > maxLatinChars) || (nextTimes.endMs - firstTimes.startMs) > 9500) {
+      if ((isCjkDominant ? joined.length > maxCjkChars : joined.length > maxLatinChars) || (nextTimes.endMs - firstTimes.startMs) > maxDurationMs) {
         break;
       }
 
@@ -472,12 +792,30 @@ window.ImmerseTL = window.ImmerseTL || {};
     return merged;
   }
 
+  function computeReadingTimeHoldMs(text) {
+    const clean = String(text || '').trim();
+    if (!clean) return 1500;
+    const cjkCount = (clean.match(CJK_GLOBAL_RE) || []).length;
+    const isCjkDominant = cjkCount >= Math.ceil(clean.length * 0.35);
+    const ms = isCjkDominant
+      ? (1100 + clean.length * 130)
+      : (1100 + clean.length * 55);
+    return clamp(Math.round(ms), 1500, 6000);
+  }
+
+  function computeSpilloverCapMs(text, elapsedMs = 0) {
+    const neededMs = computeReadingTimeHoldMs(text);
+    const maxSpillover = Math.min(1000, Math.round(neededMs * 0.25));
+    const safeElapsed = Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0;
+    return clamp(Math.round(maxSpillover - safeElapsed), 0, 1000);
+  }
+
   function computeAdaptiveHoldMs({ mode = 'extension', text = '', baseGraceMs = 500, minHoldTime = 'auto', isLive = false, playbackRate = 1, video = null } = {}) {
     if (!isEnabledForMode(mode)) return baseGraceMs;
     const isHoldOff = minHoldTime === 'off';
     const rate = clamp(Number(playbackRate) || 1, 0.5, 2.5);
     const words = estimateUnits(text);
-    const readingPaceMs = computeFallbackReadingHoldMs(text);
+    const readingPaceMs = computeReadingTimeHoldMs(text);
     const modeIsLive = Boolean(isLive || (mode === 'yt-instant' ? translatedIsLive : originalIsLive));
 
     if (mode === 'yt-instant') {
@@ -492,13 +830,13 @@ window.ImmerseTL = window.ImmerseTL || {};
               : baseGraceMs;
           }
           const gentleTailMs = clamp(320 + words * 22, 350, 850) / playback.rate;
-          const readingFloorMs = Math.min(2000, readingPaceMs / playback.rate);
-          return Math.max(baseGraceMs, Math.min(4200, Math.round(Math.max(remainingCueMs + gentleTailMs, readingFloorMs))));
+          const readingFloorMs = Math.min(5500, readingPaceMs / playback.rate);
+          return Math.max(baseGraceMs, Math.min(6000, Math.round(Math.max(remainingCueMs + gentleTailMs, readingFloorMs))));
         }
       }
       if (isHoldOff) return baseGraceMs;
       const fallbackYt = Math.round(Math.max(modeIsLive ? 1350 : 1000, readingPaceMs * 0.9) / rate);
-      return Math.max(baseGraceMs, Math.min(2600, fallbackYt));
+      return Math.max(baseGraceMs, Math.min(5500, fallbackYt));
     }
 
     // TL Extension mode (word-level spoken end + adaptive reading tail)
@@ -514,13 +852,13 @@ window.ImmerseTL = window.ImmerseTL || {};
             : baseGraceMs;
         }
         const adaptiveTailMs = clamp(380 + words * 28, 420, 1050) / playback.rate;
-        const readingFloorMs = clamp(readingPaceMs * 0.85, 700, 2600) / playback.rate;
-        return Math.max(baseGraceMs, Math.min(4800, Math.round(Math.max(remainingVoiceMs + adaptiveTailMs, readingFloorMs))));
+        const readingFloorMs = clamp(readingPaceMs, 1500, 6000) / playback.rate;
+        return Math.max(baseGraceMs, Math.min(6000, Math.round(Math.max(remainingVoiceMs + adaptiveTailMs, readingFloorMs))));
       }
     }
     if (isHoldOff) return baseGraceMs;
-    const fallbackExt = Math.round((readingPaceMs * (modeIsLive ? 1.15 : 0.95)) / rate);
-    return Math.max(baseGraceMs, Math.min(3400, fallbackExt));
+    const fallbackExt = Math.round((readingPaceMs * (modeIsLive ? 1.0 : 0.95)) / rate);
+    return Math.max(baseGraceMs, Math.min(6000, fallbackExt));
   }
 
   function getRemainingVoiceMs(mode = 'extension', text = '', videoOverride = null) {
@@ -537,7 +875,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     return rem > 250 ? rem : 0;
   }
 
-  function createVoiceSyncPlan({ mode = 'extension', rawText = '', displayText = '', isLive = false, video = null } = {}) {
+  function createVoiceSyncPlan({ mode = 'extension', rawText = '', displayText = '', isLive = false, isDual = false, video = null } = {}) {
     if (!isEnabledForMode(mode)) return null;
     const s = ITL.settings || {};
     if (s.typewriterEffect === true || s.animationLevel === 'typewriter') return null;
@@ -547,8 +885,9 @@ window.ImmerseTL = window.ImmerseTL || {};
 
     const text = String(displayText || '').trim();
     if (!text) return null;
+    const dialogueBlock = isDialogueBlock(text);
     const minUnits = mode === 'yt-instant' ? 13 : 11;
-    if (estimateUnits(text) < minUnits) return null;
+    if (!dialogueBlock && estimateUnits(text) < minUnits) return null;
 
     const playback = getVideoPlaybackState(video);
     if (!playback || playback.isLive) return null;
@@ -559,6 +898,54 @@ window.ImmerseTL = window.ImmerseTL || {};
 
     const targetEndMs = mode === 'yt-instant' ? matched.endMs : matched.spokenEndMs;
     const remainingMs = targetEndMs - playback.timeMs;
+
+    if (dialogueBlock) {
+      const pages = splitIntoTimedPages(text, playback.timeMs, targetEndMs, {
+        maxLatinChars: 88,
+        maxCjkChars: 38,
+        minPageMs: 900,
+        isDual
+      });
+      if (pages.length >= 2 && remainingMs >= 1200) {
+        const hasWordOffsetsForPaged = !stitchTiming && mode === 'extension' && matched.cue && Array.isArray(matched.cue.w) && matched.cue.w.length >= 4;
+        return {
+          mode,
+          startVideoMs: playback.timeMs,
+          endVideoMs: targetEndMs,
+          fullText: text,
+          usedWordOffsets: hasWordOffsetsForPaged,
+          isPaged: true,
+          steps: pages.map((p) => ({ text: p.text, targetVideoMs: p.startMs, endVideoMs: p.endMs, lineRange: p.lineRange }))
+        };
+      }
+      return null;
+    }
+
+    // Non-cumulative Smart Paged Chunking for long 2-3 line blocks
+    const cjkCount = (text.match(CJK_GLOBAL_RE) || []).length;
+    const isCjkDominant = cjkCount >= Math.ceil(text.length * 0.35);
+    const isLongBlock = isCjkDominant ? text.length > 40 : (text.length > 92 || /[.!?。！？]\s+\S/.test(text));
+    if (isLongBlock && remainingMs >= 1600) {
+      const pages = splitIntoTimedPages(text, playback.timeMs, targetEndMs, {
+        maxLatinChars: 88,
+        maxCjkChars: 38,
+        minPageMs: 900,
+        isDual
+      });
+      if (pages.length >= 2) {
+        const hasWordOffsetsForPaged = !stitchTiming && mode === 'extension' && matched.cue && Array.isArray(matched.cue.w) && matched.cue.w.length >= 4;
+        return {
+          mode,
+          startVideoMs: playback.timeMs,
+          endVideoMs: targetEndMs,
+          fullText: text,
+          usedWordOffsets: hasWordOffsetsForPaged,
+          isPaged: true,
+          steps: pages.map((p) => ({ text: p.text, targetVideoMs: p.startMs, endVideoMs: p.endMs, lineRange: p.lineRange }))
+        };
+      }
+    }
+
     const minRemainingMs = mode === 'yt-instant' ? 2400 : 2000;
     if (remainingMs < minRemainingMs) return null;
 
@@ -687,23 +1074,137 @@ window.ImmerseTL = window.ImmerseTL || {};
     resetCues('');
   }
 
+  function parseBridgeDetail(raw) {
+    if (typeof raw === 'string') {
+      try { return JSON.parse(raw); } catch (e) { return null; }
+    }
+    return (raw && typeof raw === 'object') ? raw : null;
+  }
+
   if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
     window.addEventListener('itl-yt-timedtext-cues', (ev) => {
-      if (ev && ev.detail) ingestTimedtextCues(ev.detail);
+      const detail = parseBridgeDetail(ev && ev.detail);
+      if (detail) {
+        ingestTimedtextCues(detail);
+        if (detail.replace && !detail.isTranslated && ITL.overlay && typeof ITL.overlay.renderCurrentVodCue === 'function') {
+          ITL.overlay.renderCurrentVodCue();
+        }
+      }
     });
     window.addEventListener('itl-yt-timedtext-reset', (ev) => {
-      resetCues((ev && ev.detail && ev.detail.videoId) || '');
+      const detail = parseBridgeDetail(ev && ev.detail);
+      resetCues((detail && detail.videoId) || '');
     });
+  }
+
+  function getCueAtCurrentTime(mode = 'extension', video = null) {
+    const list = mode === 'yt-instant' ? translatedCues : originalCues;
+    if (!Array.isArray(list) || list.length === 0) return null;
+    const playback = getVideoPlaybackState(video);
+    if (!playback || typeof playback.timeMs !== 'number' || !Number.isFinite(playback.timeMs)) return null;
+    const nowMs = playback.timeMs;
+    const searchStartMs = nowMs - 32000;
+    let lo = 0;
+    let hi = list.length - 1;
+    let startIdx = 0;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (list[mid].s < searchStartMs) {
+        lo = mid + 1;
+      } else {
+        startIdx = mid;
+        hi = mid - 1;
+      }
+    }
+    let best = null;
+    for (let i = startIdx; i < list.length; i++) {
+      const cue = list[i];
+      if (!cue || !cue.t) continue;
+      if (cue.s > nowMs + 600) break;
+      const times = resolveCueEndTimes(cue, mode);
+      if (nowMs >= cue.s - 300 && nowMs <= times.endMs + 400) {
+        best = cue;
+      }
+    }
+    return best;
+  }
+
+  function getUpcomingVodCues(maxCount = 15, nowVideoMs = null) {
+    if (originalIsLive || originalCues.length === 0) return [];
+    const limit = Math.min(Math.max(Number(maxCount) || 15, 1), 15);
+    const refMs = (typeof nowVideoMs === 'number' && !Number.isNaN(nowVideoMs)) ? nowVideoMs : 0;
+    let startIdx = 0;
+    let lo = 0;
+    let hi = originalCues.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (originalCues[mid].s < refMs - 500) {
+        lo = mid + 1;
+      } else {
+        startIdx = mid;
+        hi = mid - 1;
+      }
+    }
+    const out = [];
+    for (let i = startIdx; i < originalCues.length && out.length < limit; i++) {
+      const c = originalCues[i];
+      if (!c || !c.t) continue;
+      out.push({ segmentKey: `${activeVideoId || 'vod'}:${c.s}`, text: c.t, startMs: c.s });
+    }
+    return out;
+  }
+
+  function hasHealthyVodCues(videoId) {
+    return Boolean(
+      !originalIsLive &&
+      originalCues.length >= 2 &&
+      (!videoId || !activeVideoId || String(videoId) === activeVideoId)
+    );
+  }
+
+  function createPostTranslationPagePlan(displayText, options = {}) {
+    const clean = String(displayText || '').trim();
+    if (!clean) return null;
+    const dialogueBlock = isDialogueBlock(clean);
+    const cjkCount = (clean.match(CJK_GLOBAL_RE) || []).length;
+    const isCjkDominant = cjkCount >= Math.ceil(clean.length * 0.35);
+    const isLongBlock = dialogueBlock || (isCjkDominant
+      ? clean.length > 40
+      : (clean.length > 90 || /[.!?。！？]\s+\S/.test(clean)));
+    if (!isLongBlock) return null;
+    const totalDurationMs = clamp(computeReadingTimeHoldMs(clean), 2400, 5600);
+    const pages = splitIntoTimedPages(clean, 0, totalDurationMs, {
+      maxLatinChars: options.maxLatinChars || 88,
+      maxCjkChars: options.maxCjkChars || 38,
+      minPageMs: options.minPageMs || 1100,
+      maxPages: options.maxPages || (dialogueBlock ? 4 : 3),
+      isDual: Boolean(options.isDual)
+    });
+    if (!Array.isArray(pages) || pages.length < 2) return null;
+    return {
+      isPaged: true,
+      isWallClock: true,
+      fullText: clean,
+      steps: pages.map((p) => ({ text: p.text, startMs: p.startMs, endMs: p.endMs, lineRange: p.lineRange }))
+    };
   }
 
   ITL.voiceSync = {
     isEnabledForMode,
     ingestTimedtextCues,
     resetCues,
+    resetCuesForTrackSwitch,
+    getCueAtCurrentTime,
+    hasHealthyVodCues,
     findActiveCue,
     resolveStitchedVodCue,
+    splitIntoTimedPages,
+    createPostTranslationPagePlan,
     clearActiveStitch,
+    getUpcomingVodCues,
     splitIntoReadableSegments,
+    computeReadingTimeHoldMs,
+    computeSpilloverCapMs,
     computeAdaptiveHoldMs,
     getRemainingVoiceMs,
     createVoiceSyncPlan,

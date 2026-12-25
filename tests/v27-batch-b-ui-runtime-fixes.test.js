@@ -25,7 +25,7 @@ test('Batch B #37: settings.js pre-hydration merge falls through & preserves con
   assert.match(src, /const startEpoch = settingsPatchEpoch;/);
   assert.match(src, /if \(settingsPatchEpoch !== startEpoch\) return;/);
   assert.match(src, /ITL\.hasHydratedSettings = \(\) => hasHydratedSettings;/);
-  assert.match(src, /uiAccent: 'rose'/);
+  assert.match(src, /uiAccent: 'red'/);
 });
 
 test('Batch B #38/#62: channel-profile.js scoping & unmute track sync', () => {

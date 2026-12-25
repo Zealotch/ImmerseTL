@@ -1,10 +1,15 @@
 {
   "name": "immersetl",
-  "version": "2.7.0",
+  "version": "2.8.0",
+  "license": "GPL-3.0-only",
   "private": true,
   "scripts": {
     "test": "node -e \"const fs=require('fs'),cp=require('child_process');const files=fs.readdirSync('tests').filter(f=>f.endsWith('.test.js')&&f!=='e2e.test.js').map(f=>'tests/'+f);process.exit(cp.spawnSync(process.execPath,['--test',...files],{stdio:'inherit'}).status ?? 1);\"",
-    "test:e2e": "node --test tests/e2e.test.js"
+    "test:e2e": "node --test tests/e2e.test.js",
+    "build:chromium": "node scripts/build-release.mjs chromium",
+    "build:firefox": "node scripts/build-release.mjs firefox",
+    "build:release": "node scripts/build-release.mjs all",
+    "verify:release": "node scripts/verify-release.mjs --strict-amo"
   },
   "dependencies": {
     "puppeteer": "^25.5.0"

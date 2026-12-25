@@ -195,6 +195,168 @@ window.ImmerseTL = window.ImmerseTL || {};
     trackSourceLang = lang ? (normalizeSourceLangCode(lang) || String(lang).trim()) : '';
   }
 
+  function getActiveVideoIdForCache() {
+    try {
+      if (typeof location !== 'undefined' && location.search) {
+        const m = location.search.match(/[?&]v=([^&]+)/);
+        if (m && m[1]) return m[1];
+      }
+      if (typeof location !== 'undefined' && location.pathname) {
+        const s = location.pathname.match(/\/shorts\/([^/?#]+)/);
+        if (s && s[1]) return `shorts:${s[1]}`;
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  function getActiveGamePackIds() {
+    const s = ITL.settings || {};
+    const packs = new Set();
+    if (s.wuwaGlossaryEnabled || s.glossaryPackWuwa) packs.add('wuwa');
+    if (s.genshinGlossaryEnabled || s.glossaryPackGenshin) packs.add('genshin');
+    if (s.hsrGlossaryEnabled || s.glossaryPackHsr) packs.add('hsr');
+    if (s.zzzGlossaryEnabled || s.glossaryPackZzz) packs.add('zzz');
+    if (s.arknightsGlossaryEnabled || s.glossaryPackArknights) packs.add('arknights');
+    if (Array.isArray(ITL.autoDetectedPacks)) {
+      for (let i = 0; i < ITL.autoDetectedPacks.length; i++) {
+        if (ITL.autoDetectedPacks[i]) packs.add(ITL.autoDetectedPacks[i]);
+      }
+    }
+    return Array.from(packs);
+  }
+
+  function getActiveGlossaryHash() {
+    const cacheApi = (typeof globalThis !== 'undefined' && globalThis.ImmerseTL_TranslationCache)
+      || (typeof window !== 'undefined' ? window.ImmerseTL_TranslationCache : null);
+    if (!cacheApi || typeof cacheApi.computeGlossaryHash !== 'function') return '';
+    const s = ITL.settings || {};
+    if (s.glossaryEnabled === false) return 'off';
+    const packs = getActiveGamePackIds();
+    return cacheApi.computeGlossaryHash(Array.isArray(s.customGlossary) ? s.customGlossary : [], packs);
+  }
+
+  const phoneticRescueMod = (typeof window !== 'undefined' && window.ImmerseTL_PhoneticRescue)
+    || (typeof globalThis !== 'undefined' && globalThis.ImmerseTL_PhoneticRescue)
+    || null;
+  const sessionAsrCache = (phoneticRescueMod && typeof phoneticRescueMod.createSessionAsrCache === 'function')
+    ? phoneticRescueMod.createSessionAsrCache()
+    : null;
+
+  function buildVodCacheMeta(segmentText, targetLang, sourceLang, needRomaji) {
+    const cacheApi = (typeof globalThis !== 'undefined' && globalThis.ImmerseTL_TranslationCache)
+      || (typeof window !== 'undefined' ? window.ImmerseTL_TranslationCache : null);
+    if (!cacheApi || typeof cacheApi.buildCacheKey !== 'function') return null;
+    const videoId = getActiveVideoIdForCache();
+    if (!videoId || !segmentText) return null;
+    const cacheKey = cacheApi.buildCacheKey({
+      videoId,
+      targetLang: targetLang || '',
+      sourceLang: sourceLang || 'auto',
+      qualityMode: (ITL.settings && ITL.settings.translationQuality) || 'balanced',
+      dualRomajiFlag: Boolean(needRomaji),
+      activeGlossaryHash: getActiveGlossaryHash()
+    });
+    return { videoId, cacheKey, segmentKey: String(segmentText).trim() };
+  }
+
+  let vodBatcherInstance = null;
+  let lastVodPrefetchKey = '';
+
+  function getVodBatcher() {
+    if (vodBatcherInstance) return vodBatcherInstance;
+    const batcherApi = (typeof globalThis !== 'undefined' && globalThis.ImmerseTL_VodPrefetchBatcher)
+      || (typeof window !== 'undefined' ? window.ImmerseTL_VodPrefetchBatcher : null);
+    if (!batcherApi || typeof batcherApi.createVodPrefetchBatcher !== 'function') return null;
+    vodBatcherInstance = batcherApi.createVodPrefetchBatcher({
+      maxBatchCues: 12,
+      maxBatchChars: 2200,
+      cache: {
+        get: (cacheKey, segmentKey) => new Promise((resolve) => {
+          if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) {
+            resolve(null);
+            return;
+          }
+          chrome.runtime.sendMessage(
+            { action: 'cacheGet', cacheKey, segmentKey },
+            (resp) => {
+              if (chrome.runtime.lastError || !resp || !resp.success) {
+                resolve(null);
+                return;
+              }
+              resolve(resp.entry || null);
+            }
+          );
+        }),
+        setMany: (cacheKey, videoId, entries) => new Promise((resolve) => {
+          if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) {
+            resolve(false);
+            return;
+          }
+          chrome.runtime.sendMessage(
+            { action: 'cacheSetMany', cacheKey, videoId, entries },
+            (resp) => {
+              if (chrome.runtime.lastError || !resp) {
+                resolve(false);
+                return;
+              }
+              resolve(Boolean(resp.success));
+            }
+          );
+        })
+      },
+      translateFn: (joined, opts) => new Promise((resolve) => {
+        if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) {
+          resolve({ success: false });
+          return;
+        }
+        chrome.runtime.sendMessage(
+          {
+            action: 'fetchTranslation',
+            text: joined,
+            targetLang: opts.targetLang,
+            needRomaji: Boolean(opts.needRomaji),
+            sourceLang: opts.sourceLang || 'auto'
+          },
+          (resp) => {
+            if (chrome.runtime.lastError || !resp || !resp.success) {
+              resolve({ success: false });
+              return;
+            }
+            resolve(resp);
+          }
+        );
+      })
+    });
+    return vodBatcherInstance;
+  }
+
+  function cancelVodPrefetch() {
+    lastVodPrefetchKey = '';
+    if (vodBatcherInstance && typeof vodBatcherInstance.cancel === 'function') {
+      vodBatcherInstance.cancel();
+    }
+  }
+
+  function triggerVodPrefetch(targetLang, nowVideoMs = null) {
+    if (!ITL.voiceSync || typeof ITL.voiceSync.getUpcomingVodCues !== 'function') return;
+    const batcher = getVodBatcher();
+    if (!batcher) return;
+    const cues = ITL.voiceSync.getUpcomingVodCues(12, nowVideoMs);
+    if (!cues || cues.length < 2) return;
+    const meta = buildVodCacheMeta(cues[0].text, targetLang, trackSourceLang || 'auto', false);
+    if (!meta) return;
+    const prefetchSignature = `${meta.cacheKey}::${cues[0].segmentKey}`;
+    if (prefetchSignature === lastVodPrefetchKey) return;
+    lastVodPrefetchKey = prefetchSignature;
+    batcher.prefetch(cues, {
+      cacheKey: meta.cacheKey,
+      videoId: meta.videoId,
+      targetLang,
+      sourceLang: trackSourceLang || 'auto',
+      needRomaji: false
+    }).catch(() => {});
+  }
+
   function resetContext() {
     contextEpoch++;
     lastContextCacheLookup = null;
@@ -208,6 +370,69 @@ window.ImmerseTL = window.ImmerseTL || {};
     lastContextTimestamp = 0;
     lastRecordedContextReqId = 0;
     recentSourceLangs = [];
+    if (sessionAsrCache) sessionAsrCache.clear();
+    cancelVodPrefetch();
+  }
+
+  const INVISIBLE_CHEVRON_FALLBACK_RE = /[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g;
+  const HTML_DOUBLE_GT_FALLBACK_RE = /(?<!&gt;)&gt;\s*&gt;(?!\s*&gt;|=)/gi;
+  const LEADING_CHEVRON_FALLBACK_RE = /^\s*(?:([-–—])\s+)?>>(?![>=])(?:\s+|(?=[\p{L}\p{N}\p{P}\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af"'“‘「『(（\[【])|\s*$)/u;
+  const MID_CHEVRON_FALLBACK_RE = /(?:(?<=[\s.?!。？！,，、;；:：…\])）】"'”’」』~～—–])|(?<=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]))(?<!>)>>(?![>=])(?=\s|[\p{L}\p{N}\p{P}\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af"'“‘「『(（\[【]|$)/gu;
+  const TRAILING_CHEVRON_FALLBACK_RE = /(?:[\s]+|(?<=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af.?!。？！,，、;；:：…\])）】"'”’」』~～—–]))(?<!>)>>(?![>=])\s*$/;
+  const BITWISE_SPACE_SHIFT_FALLBACK_RE = /\b([A-Za-z0-9_]{1,8})\s+>>\s+(\d+)\b(?![%％])/g;
+
+  function stripFallbackLeadingChevrons(line) {
+    let out = String(line || '');
+    while (LEADING_CHEVRON_FALLBACK_RE.test(out)) {
+      out = out.replace(LEADING_CHEVRON_FALLBACK_RE, (_, dash) => (dash ? `${dash} ` : '')).trimStart();
+    }
+    return out;
+  }
+
+  function sanitizeSpeakerInput(text) {
+    if (!text || typeof text !== 'string') return '';
+    if (ITL.captionProcessor && typeof ITL.captionProcessor.sanitizeSpeakerMarkers === 'function') {
+      return ITL.captionProcessor.sanitizeSpeakerMarkers(text);
+    }
+    let working = text.replace(INVISIBLE_CHEVRON_FALLBACK_RE, '').replace(/\u00A0/g, ' ');
+    if (!working.includes('>>') && !working.includes('＞＞') && !/&gt;\s*&gt;/i.test(working)) return text;
+    working = working.replace(HTML_DOUBLE_GT_FALLBACK_RE, '>>').replace(/＞＞/g, '>>').replace(/\r\n?/g, '\n').trim();
+    if (working.includes('\n')) {
+      working = working.split('\n').map(stripFallbackLeadingChevrons).filter(Boolean).join('\n');
+    } else {
+      working = stripFallbackLeadingChevrons(working);
+    }
+    working = working.replace(TRAILING_CHEVRON_FALLBACK_RE, '').trimEnd();
+    if (!working) return '';
+    const maskedShifts = [];
+    const shiftSafe = working.replace(BITWISE_SPACE_SHIFT_FALLBACK_RE, (m) => {
+      const idx = maskedShifts.length;
+      maskedShifts.push(m);
+      return `\uE010${idx}\uE011`;
+    });
+    const restoreShifts = (str) => (maskedShifts.length === 0 ? str : str.replace(/\uE010(\d+)\uE011/g, (_, idx) => maskedShifts[Number(idx)] || ''));
+    MID_CHEVRON_FALLBACK_RE.lastIndex = 0;
+    const parts = shiftSafe.split(MID_CHEVRON_FALLBACK_RE);
+    if (parts.length >= 2) {
+      const segs = [];
+      for (let i = 0; i < parts.length; i++) {
+        let seg = stripFallbackLeadingChevrons(parts[i]);
+        seg = restoreShifts(seg.split('\n').map(l => l.replace(/[ \t\u3000]{2,}/g, ' ').trim()).filter(Boolean).join(' ').replace(/^[-–—]\s+/, '').trim());
+        if (seg) segs.push(seg);
+      }
+      if (segs.length >= 2) return segs.map(s => `- ${s}`).join('\n');
+      return segs[0] || '';
+    }
+    return restoreShifts(shiftSafe).split('\n').map(l => l.replace(/[ \t\u3000]{2,}/g, ' ').trim()).filter(Boolean).join('\n');
+  }
+
+  function splitDialogueSpeakerLines(text) {
+    if (!text || !text.includes('\n')) return null;
+    const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    if (lines.length < 2) return null;
+    if (!lines.every(l => /^[-–—]\s+\S/.test(l))) return null;
+    const bodies = lines.map(l => l.replace(/^[-–—]\s+/, '').trim()).filter(Boolean);
+    return bodies.length >= 2 ? bodies : null;
   }
 
   /**
@@ -218,15 +443,20 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (!text || typeof text !== 'string') return "";
     const trimmed = text.trim();
     if (!trimmed) return "";
-    const cleaned = trimmed
+    const cleanLine = (line) => line
       .replace(ASR_NOISE_TAG_REGEX, ' ')
       .replace(ASR_MUSIC_NOTE_REGEX, ' ')
       .replace(ASR_STUTTER_FILLER_REGEX, '$1')
       .replace(ASR_STUTTER_TRIPLE_REGEX, '$1')
       .replace(ASR_KR_FILLER_STUTTER_REGEX, '$1$2')
       .replace(ASR_JP_FILLER_STUTTER_REGEX, '$1$2')
-      .replace(/\s{2,}/g, ' ')
+      .replace(/[ \t\u3000]{2,}/g, ' ')
       .trim();
+    if (trimmed.includes('\n')) {
+      const cleanedLines = trimmed.split(/\r?\n/).map(cleanLine).filter(Boolean);
+      return cleanedLines.length > 0 ? cleanedLines.join('\n') : trimmed;
+    }
+    const cleaned = cleanLine(trimmed);
     return cleaned.length > 0 ? cleaned : trimmed;
   }
 
@@ -475,13 +705,18 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function postProcessTranslation(text) {
     if (!text) return "";
-    const rawStr = String(text).replace(/[\u200B-\u200D\uFEFF]/g, '');
+    const rawStr = sanitizeSpeakerInput(String(text).replace(/[\u200B-\u200D\uFEFF]/g, ''));
     if (rawStr.includes('\n')) {
       const splitLines = rawStr.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      if (splitLines.length === 2 && /^\s*[-–—]\s+/.test(splitLines[0]) && /^\s*[-–—]\s+/.test(splitLines[1])) {
-        const l1 = cleanSingleLineTranslation(splitLines[0].replace(/^\s*[-–—]\s+/, ''));
-        const l2 = cleanSingleLineTranslation(splitLines[1].replace(/^\s*[-–—]\s+/, ''));
-        if (l1 && l2) return `— ${l1}\n— ${l2}`;
+      if (splitLines.length >= 2 && splitLines.every(l => /^\s*[-–—]\s+/.test(l))) {
+        const useHyphen = splitLines.every(l => /^\s*-\s+/.test(l));
+        const dashChar = useHyphen ? '-' : '—';
+        const cleanedLines = splitLines
+          .map(l => cleanSingleLineTranslation(l.replace(/^\s*[-–—]\s+/, '')))
+          .filter(Boolean);
+        if (cleanedLines.length >= 2) {
+          return cleanedLines.map(l => `${dashChar} ${l}`).join('\n');
+        }
       }
     }
     const flat = rawStr.replace(/\r?\n+/g, ' ').trim();
@@ -550,6 +785,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     // Only keep Japanese Dual-Romaji cues standalone so Romaji stays 100% single-cue;
     // Korean / Chinese / Original-Top Dual mode unlocks full Context Window accuracy!
     if (isDualRomajiNeededForDialogue(dialogue)) return false;
+    if (dialogue && dialogue.includes('\n')) return false;
     const mode = getTranslationQualityMode();
     if (mode === 'fast') return false;
     const anchors = getContextAnchors(now);
@@ -606,6 +842,8 @@ window.ImmerseTL = window.ImmerseTL || {};
   }
 
   function getCachedTranslation(text, targetLang) {
+    if (!text || !text.trim()) return null;
+    text = sanitizeSpeakerInput(text);
     if (!text || !text.trim()) return null;
     const { prefix: rawPrefix, speaker, dialogue: rawDialogue } = separateSpeakerPrefix(text);
     const prefix = applyGlossaryToSpeakerPrefix(rawPrefix, speaker);
@@ -795,12 +1033,16 @@ window.ImmerseTL = window.ImmerseTL || {};
       try {
         const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
         const glossaryEntries = getActiveGlossaryEntries(queryText);
-        const useNaturalNouns = forcedSourceLang === 'ko' || forcedSourceLang === 'ja' || /[\uac00-\ud7af\u3040-\u30ff]/.test(queryText);
+        const activePackIds = getActiveGamePackIds();
+        const hasActiveGamePack = activePackIds.length > 0 && (!ITL.settings || ITL.settings.glossaryEnabled !== false);
+        const preAsr = (sessionAsrCache && hasActiveGamePack) ? sessionAsrCache.applyPrePass(queryText) : { text: queryText, applied: false };
+        const effectiveQueryText = preAsr.text;
+        const useNaturalNouns = forcedSourceLang === 'ko' || forcedSourceLang === 'ja' || /[\uac00-\ud7af\u3040-\u30ff]/.test(effectiveQueryText);
         const baseTgtForSynth = String(targetLang || '').toLowerCase().split('-')[0];
         const useSyntheticPlaceholders = !needRomaji && LATIN_TARGET_LANGS.has(baseTgtForSynth);
         const preMasked = (glossaryEntries.length > 0 && commonApi && typeof commonApi.applyGlossaryPreTranslate === 'function')
-          ? commonApi.applyGlossaryPreTranslate(queryText, glossaryEntries, { pass: 'pre', naturalNouns: useNaturalNouns, syntheticPlaceholders: useSyntheticPlaceholders, targetLang })
-          : { maskedText: queryText, tokens: [] };
+          ? commonApi.applyGlossaryPreTranslate(effectiveQueryText, glossaryEntries, { pass: 'pre', naturalNouns: useNaturalNouns, syntheticPlaceholders: useSyntheticPlaceholders, targetLang })
+          : { maskedText: effectiveQueryText, tokens: [] };
 
         let outgoingText = preMasked.maskedText;
         // Apply KR/JP slang paraphrase & unpunctuated live-ASR clause splitting after glossary masking
@@ -824,8 +1066,20 @@ window.ImmerseTL = window.ImmerseTL || {};
           throw new Error("Extension context invalidated");
         }
 
+        const fetchRomaji = needRomaji || (
+          hasActiveGamePack &&
+          !reqOptions.isRescue &&
+          !reqOptions.forceNoRomaji &&
+          (forcedSourceLang === 'ja' || forcedSourceLang === 'auto') &&
+          /[\u3040-\u30ff\u4e00-\u9fff]/.test(effectiveQueryText)
+        );
+        const cacheMeta = reqOptions.skipPersistentCache
+          ? null
+          : buildVodCacheMeta(outgoingText, targetLang, forcedSourceLang, needRomaji);
+        const msgPayload = { action: 'fetchTranslation', text: outgoingText, targetLang: targetLang, needRomaji: fetchRomaji, sourceLang: forcedSourceLang };
+        if (cacheMeta) msgPayload.cacheMeta = cacheMeta;
         chrome.runtime.sendMessage(
-          { action: 'fetchTranslation', text: outgoingText, targetLang: targetLang, needRomaji: needRomaji, sourceLang: forcedSourceLang },
+          msgPayload,
           (response) => {
             if (isResolved) return;
             isResolved = true;
@@ -858,14 +1112,59 @@ window.ImmerseTL = window.ImmerseTL || {};
             const finalTrans = (glossaryEntries.length > 0 && commonApi && typeof commonApi.applyGlossaryPostTranslate === 'function')
               ? commonApi.applyGlossaryPostTranslate(rawTrans, glossaryEntries, preMasked.tokens, { pass: 'post' })
               : rawTrans;
-            const finalRomaji = ((preMasked.tokens.length > 0 && commonApi && typeof commonApi.restoreGlossaryRomaji === 'function')
-              ? commonApi.restoreGlossaryRomaji(rawRomaji, preMasked.tokens)
-              : rawRomaji) || localKanaRomaji;
+            const isPiggybackRomaji = !needRomaji && fetchRomaji;
+            const finalRomaji = isPiggybackRomaji
+              ? localKanaRomaji
+              : (((preMasked.tokens.length > 0 && commonApi && typeof commonApi.restoreGlossaryRomaji === 'function')
+                ? commonApi.restoreGlossaryRomaji(rawRomaji, preMasked.tokens)
+                : rawRomaji) || localKanaRomaji);
 
             const baseTgtForRecord = String(targetLang || '').toLowerCase().split('-')[0];
             const echoedRaw = LATIN_TARGET_LANGS.has(baseTgtForRecord) && countForeignChars(queryText) >= 2 && countForeignChars(finalTrans) >= countForeignChars(queryText);
             if (response.sourceLang && !reqOptions.skipSessionRecord && !echoedRaw) {
               recordSessionSourceLang(response.sourceLang);
+            }
+
+            if (!reqOptions.isRescue && hasActiveGamePack && rawRomaji && phoneticRescueMod && typeof phoneticRescueMod.findPhoneticLoreMatches === 'function') {
+              const glossariesApi = (typeof window !== 'undefined' && window.ImmerseTL_Glossaries)
+                || (typeof globalThis !== 'undefined' && globalThis.ImmerseTL_Glossaries)
+                || null;
+              const registry = (glossariesApi && Array.isArray(glossariesApi.GLOSSARY_PACK_REGISTRY)) ? glossariesApi.GLOSSARY_PACK_REGISTRY : [];
+              const phoneticMatches = phoneticRescueMod.findPhoneticLoreMatches(rawRomaji, activePackIds, registry)
+                .filter((m) => m && m.target && !finalTrans.toLowerCase().includes(m.target.toLowerCase()));
+              if (phoneticMatches.length > 0) {
+                const topMatch = phoneticMatches[0];
+                if (!topMatch.source || !effectiveQueryText.includes(topMatch.source)) {
+                  // Never append raw "(Term)" hints when source segment cannot be cleanly isolated
+                } else {
+                  const rescueQuery = effectiveQueryText.split(topMatch.source).join(topMatch.target);
+                  sendTranslationRequest(rescueQuery, targetLang, reqId, timestamp, forcedSourceLang, {
+                    ...reqOptions,
+                    isRescue: true,
+                    forceNoRomaji: true,
+                    skipPersistentCache: true,
+                    skipSessionRecord: true
+                  }).then((rescued) => {
+                    if (rescued && rescued.translation) {
+                      resolve({
+                        translation: rescued.translation,
+                        romaji: finalRomaji,
+                        sourceLang: rescued.sourceLang || response.sourceLang || "",
+                        mirror: rescued.mirror || response.mirror || "",
+                        rescuedTerm: topMatch.target
+                      });
+                    } else {
+                      resolve({
+                        translation: finalTrans,
+                        romaji: finalRomaji,
+                        sourceLang: response.sourceLang || "",
+                        mirror: response.mirror || ""
+                      });
+                    }
+                  });
+                  return;
+                }
+              }
             }
 
             resolve({
@@ -1182,6 +1481,8 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   async function fetchTranslation(text, targetLang, options = {}) {
     if (!text || !text.trim()) return null;
+    text = sanitizeSpeakerInput(text);
+    if (!text || !text.trim()) return null;
 
     const useContext = options && options.useContext === true;
     const { prefix: rawPrefix, speaker, dialogue: rawDialogue } = separateSpeakerPrefix(text);
@@ -1198,6 +1499,89 @@ window.ImmerseTL = window.ImmerseTL || {};
     const startEpoch = cacheEpoch;
     const startContextEpoch = contextEpoch;
     const timestamp = Date.now();
+
+    // Multi-speaker dialogue lines ("- Speaker A\n- Speaker B") translated independently
+    // so speaker contexts never bleed together and dialogue separation is always preserved.
+    const multiSpeakerLines = splitDialogueSpeakerLines(dialogue);
+    if (multiSpeakerLines) {
+      const needRomajiMulti = isDualRomajiNeededForDialogue(dialogue);
+      const isMultiCacheUsable = (entry) => entry !== undefined && (
+        !needRomajiMulti || Boolean(entry && ((entry.romaji && entry.romaji.trim()) || (entry.sourceLang && entry.sourceLang !== 'ja')))
+      );
+      const cachedFullMulti = getCacheEntryLru(fullCacheKey);
+      if (isMultiCacheUsable(cachedFullMulti)) {
+        return cachedFullMulti;
+      }
+      const cachedDlgMulti = dialogue !== text ? getCacheEntryLru(dlgCacheKey) : undefined;
+      if (isMultiCacheUsable(cachedDlgMulti)) {
+        return prefix
+          ? { ...cachedDlgMulti, translation: reattachSpeakerPrefix(prefix, cachedDlgMulti.translation) }
+          : cachedDlgMulti;
+      }
+
+      const segSettled = await Promise.all(multiSpeakerLines.map(async (segLine) => {
+        const { prefix: segRawPref, speaker: segSpk, dialogue: segRawDlg } = separateSpeakerPrefix(segLine);
+        const segPref = applyGlossaryToSpeakerPrefix(segRawPref, segSpk);
+        const segDlg = cleanAsrNoise(segRawDlg);
+        if (!segDlg) return null;
+        const segSl = detectDominantSourceLang(segDlg, targetLang);
+        let segRaw = await sendTranslationRequest(segDlg, targetLang, reqId, timestamp, segSl);
+        if (!segRaw) {
+          segRaw = await tryChromeLocalFallback(segDlg, targetLang);
+        }
+        if (!segRaw || !segRaw.translation) return null;
+        const cleanSegTrans = await rescueMixedScriptTranslation(
+          postProcessTranslation(segRaw.translation),
+          targetLang,
+          reqId,
+          timestamp,
+          (segSl && segSl !== 'auto') ? segSl : segRaw.sourceLang
+        );
+        return {
+          translation: segPref ? reattachSpeakerPrefix(segPref, cleanSegTrans) : cleanSegTrans,
+          romaji: (segRaw.romaji || '').trim(),
+          sourceLang: segRaw.sourceLang || '',
+          sourceText: segDlg
+        };
+      }));
+
+      if (!segSettled.some(r => r && r.translation)) {
+        return null;
+      }
+
+      const combinedTrans = segSettled
+        .map((r, idx) => `- ${(r && r.translation && r.translation.trim()) ? r.translation.trim() : multiSpeakerLines[idx]}`)
+        .join('\n');
+      const hasAnyRomaji = segSettled.some(r => r && r.romaji);
+      const combinedRomaji = hasAnyRomaji
+        ? segSettled.map((r, idx) => `- ${(r && r.romaji) ? r.romaji : multiSpeakerLines[idx]}`).join('\n')
+        : '';
+      const firstLang = (segSettled.find(r => r && r.sourceLang) || {}).sourceLang || '';
+      const allSegsOk = segSettled.every(r => r && r.translation && r.translation.trim());
+      const multiResult = {
+        translation: combinedTrans,
+        romaji: combinedRomaji,
+        sourceLang: firstLang
+      };
+      const baseTgtMulti = String(targetLang || '').toLowerCase().split('-')[0];
+      const isEchoMulti = LATIN_TARGET_LANGS.has(baseTgtMulti) && countForeignChars(dialogue) >= 2 && countForeignChars(combinedTrans) >= countForeignChars(dialogue);
+      if (startEpoch === cacheEpoch && allSegsOk && !isEchoMulti) {
+        setCacheEntry(dlgCacheKey, multiResult);
+        if (fullCacheKey !== dlgCacheKey) {
+          setCacheEntry(fullCacheKey, prefix ? { ...multiResult, translation: reattachSpeakerPrefix(prefix, combinedTrans) } : multiResult);
+        }
+      }
+      if (useContext && startContextEpoch === contextEpoch) {
+        const lastSeg = segSettled[segSettled.length - 1];
+        if (lastSeg && lastSeg.sourceText) {
+          recordContextDialogue(lastSeg.sourceText, lastSeg.romaji, reqId);
+        }
+      }
+      return prefix
+        ? { ...multiResult, translation: reattachSpeakerPrefix(prefix, combinedTrans) }
+        : multiResult;
+    }
+
     const inferredSl = detectDominantSourceLang(dialogue, targetLang);
     const bilingualSegments = splitBilingualCue(dialogue, targetLang);
 
@@ -1532,6 +1916,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     lastContextSplitMismatchTs = 0;
     translationCache.clear();
     inFlightRequests.clear();
+    if (sessionAsrCache) sessionAsrCache.clear();
     resetContext();
   }
 
@@ -1552,6 +1937,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     canUseContextForDialogue: canUseContextForDialogue,
     postProcessTranslation: postProcessTranslation,
     resetContext: resetContext,
+    triggerVodPrefetch: triggerVodPrefetch,
+    cancelVodPrefetch: cancelVodPrefetch,
+    getActiveGlossaryHash: getActiveGlossaryHash,
     get cacheSize() { return translationCache.size; },
     get maxCacheSize() { return MAX_CACHE_SIZE; },
     clearCache: clearCacheInternal
@@ -1575,6 +1963,9 @@ window.ImmerseTL = window.ImmerseTL || {};
       canUseContextForDialogue,
       postProcessTranslation,
       resetContext,
+      triggerVodPrefetch,
+      cancelVodPrefetch,
+      getActiveGlossaryHash,
       get cacheSize() { return translationCache.size; },
       get maxCacheSize() { return MAX_CACHE_SIZE; },
       clearCache: clearCacheInternal

@@ -8,12 +8,11 @@
 <body class="itl-booting">
   
   <div class="header">
-    <div class="header-text">
-      <h2><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> <span data-i18n="uiTitle">ImmerseTL</span></h2>
-      <p class="subtitle" data-i18n="uiSubtitle">Advanced Subtitle Control Panel</p>
+    <div class="header-brand">
+      <h2><svg class="ui-ico header-logo-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> <span data-i18n="uiTitle">ImmerseTL</span></h2>
+      <span id="headerVerLabel" class="header-ver">v2.8.0</span>
     </div>
     <div class="header-actions">
-      <span class="badge-ver">PRO</span>
       <label class="toggle-switch" data-i18n-title="tipEnableSubtitle" title="Enable / Disable Custom Subtitles">
         <input type="checkbox" id="enableSubtitle">
         <span class="slider"></span>
@@ -43,7 +42,7 @@
 
   <!-- Paused Status Banner (shown when Master Toggle is OFF) -->
   <div id="pausedBanner" class="paused-banner">
-    <span>⏸</span>
+    <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
     <span data-i18n="msgSubtitlesPaused">Subtitles Paused · Press Alt + C to resume</span>
   </div>
 
@@ -229,72 +228,73 @@
         </div>
         <div class="select-wrapper">
           <select id="translationQuality" class="custom-select">
-            <option value="balanced" data-i18n="optQualityBalanced">Balanced (Default)</option>
+            <option value="balanced" data-i18n="optQualityBalanced">Balanced</option>
             <option value="fast" data-i18n="optQualityFast">Fast (Live)</option>
             <option value="accurate" data-i18n="optQualityAccurate">Accurate (VOD Context)</option>
           </select>
         </div>
       </div>
 
-      <div class="card-divider">
+      <div class="card-divider" id="sessionTimingCard">
+        <div class="timing-offset-header">
+          <div class="timing-label-wrap">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+            <span class="timing-label-text" data-i18n="lblTimingOffsetSession">Timing Offset</span>
+            <span class="timing-session-tag">Session</span>
+          </div>
+          <button type="button" id="timingOffsetResetBtn" class="timing-reset-btn" title="Reset" aria-label="Reset" disabled>Reset</button>
+        </div>
+        <div class="timing-stepper">
+          <button type="button" id="timingOffsetMinusBtn" class="timing-step-btn">−0.25s</button>
+          <span id="timingOffsetValue" class="timing-step-val">0.00s</span>
+          <button type="button" id="timingOffsetPlusBtn" class="timing-step-btn">+0.25s</button>
+        </div>
+      </div>
+      <div id="asrMismatchBanner" class="asr-mismatch-banner" style="display: none;"></div>
+    </div>
+    <!-- Per-Channel Auto Profile & Custom Glossary Unified Card -->
+    <div class="setting-group">
+      <div id="channelProfileCard" class="channel-profile-section">
         <div class="setting-header">
           <div class="label-info-row">
-            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
-            <label for="subtitleDelayMs" data-i18n="lblSubtitleDelay">Subtitle Display Delay</label>
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>
+            <span data-i18n="lblChannelProfile">Channel Auto Profile</span>
             <span class="info-badge" tabindex="0" aria-label="Info">i</span>
-            <span class="info-tooltip tooltip-up" data-i18n="hintSubtitleDelay">Add a slight delay before showing each subtitle if YouTube CC appears too early</span>
+            <span class="info-tooltip tooltip-up" data-i18n="hintChannelProfile">Pin current theme, Dual mode &amp; language to this YouTube channel; auto-restores on other channels</span>
+          </div>
+          <button type="button" id="toggleChannelListBtn" class="gd-btn-sm">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
+            <span id="channelCountBadge" class="tabular-num">0</span>
+          </button>
+        </div>
+        <div class="channel-bar">
+          <span id="activeChannelLabel" class="channel-name-pill" data-i18n="channelNoneActive">Open a YouTube video to pin its channel</span>
+          <div class="channel-actions">
+            <button type="button" id="pinChannelBtn" class="glossary-manage-btn" data-i18n="btnPinChannel" style="display: none;">Pin</button>
+            <button type="button" id="unpinChannelBtn" class="gd-btn-sm" data-i18n="btnUnpinChannel" style="display: none;">Unpin</button>
+            <button type="button" id="muteChannelBtn" class="gd-btn-sm" data-i18n="btnMuteChannel" style="display: none;">Mute</button>
           </div>
         </div>
-        <div class="select-wrapper">
-          <select id="subtitleDelayMs" class="custom-select">
-            <option value="0" data-i18n="optDelayOff">Off (Instant)</option>
-            <option value="250" data-i18n="optDelay250">+0.25s</option>
-            <option value="500" data-i18n="optDelay500">+0.5s</option>
-            <option value="1000" data-i18n="optDelay1000">+1.0s</option>
-          </select>
-        </div>
+        <div id="channelPinnedList" class="channel-list-box"></div>
       </div>
-    </div>
-    <!-- Per-Channel Auto Profile Compact Card -->
-    <div class="setting-group" id="channelProfileCard">
-      <div class="setting-header">
-        <div class="label-info-row">
-          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>
-          <span data-i18n="lblChannelProfile">Channel Auto Profile</span>
-          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
-          <span class="info-tooltip tooltip-up" data-i18n="hintChannelProfile">Pin current theme, Dual mode &amp; language to this YouTube channel; auto-restores on other channels</span>
-        </div>
-        <button type="button" id="toggleChannelListBtn" class="gd-btn-sm">
-          📌 <span id="channelCountBadge">0</span>
-        </button>
-      </div>
-      <div class="channel-bar">
-        <span id="activeChannelLabel" class="channel-name-pill" data-i18n="channelNoneActive">Open a YouTube video to pin its channel</span>
-        <div class="channel-actions">
-          <button type="button" id="pinChannelBtn" class="glossary-manage-btn" data-i18n="btnPinChannel" style="display: none;">📌 Pin</button>
-          <button type="button" id="unpinChannelBtn" class="gd-btn-sm" data-i18n="btnUnpinChannel" style="display: none;">Unpin</button>
-          <button type="button" id="muteChannelBtn" class="gd-btn-sm" data-i18n="btnMuteChannel" style="display: none;">🚫 Mute</button>
-        </div>
-      </div>
-      <div id="channelPinnedList" class="channel-list-box"></div>
-    </div>
 
-    <!-- Custom Glossary Compact Row -->
-    <div class="setting-group toggle-container">
-      <div class="label-info-row">
-        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-        <label for="glossaryEnabled" data-i18n="lblGlossary">Custom Glossary</label>
-        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
-        <span class="info-tooltip tooltip-up" data-i18n="hintGlossary">Force specific translations for character names, terms, or mistranslated words</span>
-      </div>
-      <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
-        <button type="button" id="openGlossaryBtn" class="glossary-manage-btn">
-          <span data-i18n="btnManageGlossary">Manage</span><span id="glossaryCountBadge" class="mini-count-pill">0</span>
-        </button>
-        <label class="toggle-switch">
-          <input type="checkbox" id="glossaryEnabled">
-          <span class="slider"></span>
-        </label>
+      <!-- Custom Glossary Compact Row -->
+      <div class="card-divider toggle-container glossary-inline-row">
+        <div class="label-info-row">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <label for="glossaryEnabled" data-i18n="lblGlossary">Custom Glossary</label>
+          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+          <span class="info-tooltip tooltip-up" data-i18n="hintGlossary">Force specific translations for character names, terms, or mistranslated words</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+          <button type="button" id="openGlossaryBtn" class="glossary-manage-btn">
+            <span data-i18n="btnManageGlossary">Manage</span><span id="glossaryCountBadge" class="mini-count-pill">0</span>
+          </button>
+          <label class="toggle-switch">
+            <input type="checkbox" id="glossaryEnabled">
+            <span class="slider"></span>
+          </label>
+        </div>
       </div>
     </div>
   </div>
@@ -306,7 +306,7 @@
       <div class="setting-header">
         <div class="label-info-row">
           <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          <span data-i18n="lblQuickPresets">Quick Presets (1-Click)</span>
+          <span data-i18n="lblQuickPresets">Presets</span>
           <span class="info-badge" tabindex="0" aria-label="Info">i</span>
           <span class="info-tooltip" data-i18n="hintQuickPresets">Apply curated style bundles in 1 click or save your own</span>
         </div>
@@ -314,26 +314,22 @@
       <div class="preset-controls">
         <div class="select-wrapper">
           <select id="presetDropdown">
-            <optgroup label="⚡ Default Presets" data-i18n-label="grpDefaultPresets" id="defaultPresetsGroup">
-              <option value="cinema">🎬 Cinema</option>
-              <option value="comicHeist">🎭 Comic Heist</option>
-              <option value="wuwa">🌊 Wuthering Waves</option>
-              <option value="focusLearning">🎓 Focus Learn</option>
-              <option value="neonCity">🌆 Neon City</option>
-              <option value="minimal">🪟 Minimal Glass</option>
-              <option value="accessibility">👁️ Accessibility</option>
-            </optgroup>
-            <optgroup label="⭐ My Presets" data-i18n-label="grpMyPresets" id="myPresetsGroup">
+            <option value="custom" data-i18n="presetCustomOpt">Custom</option>
+            <optgroup label="MY PRESETS" data-i18n-label="grpMyPresets" id="myPresetsGroup">
               <!-- Custom presets injected here -->
             </optgroup>
-            <option value="custom" data-i18n="presetCustomOpt" hidden disabled>⚙️ Custom</option>
+            <optgroup label="STARTERS" data-i18n-label="grpDefaultPresets" id="defaultPresetsGroup">
+              <option value="minimal">Minimal Glass</option>
+              <option value="accessibility">Accessibility</option>
+              <option value="cinema">Cinema</option>
+            </optgroup>
           </select>
         </div>
-        <button id="savePresetBtn" class="btn-preset-action" data-i18n-title="tipSavePreset" title="Save current style as a new preset">➕</button>
-        <button id="sharePresetBtn" class="btn-preset-action" data-i18n-title="tipSharePreset" title="Copy shareable preset code" style="border-color: rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.05); color: #e2e8f0;">🔗</button>
-        <button id="importShareCodeBtn" class="btn-preset-action" data-i18n-title="tipImportCode" title="Import a Preset or Glossary code (ITL2-P / ITL2-G)" style="border-color: rgba(52, 211, 153, 0.35); background: rgba(52, 211, 153, 0.12); color: #6ee7b7;">📥</button>
-        <button id="renamePresetBtn" class="btn-preset-action" data-i18n-title="tipRenamePreset" title="Rename this preset" style="display: none; border-color: rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.05); color: #e2e8f0;">✏️</button>
-        <button id="deletePresetBtn" class="btn-preset-action btn-preset-delete" data-i18n-title="tipDeletePreset" title="Delete this preset" style="display: none;">🗑️</button>
+        <button id="savePresetBtn" class="btn-preset-action" data-i18n-title="tipSavePreset" title="Save current style as a new preset"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+        <button id="sharePresetBtn" class="btn-preset-action" data-i18n-title="tipSharePreset" title="Copy shareable preset code"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
+        <button id="importShareCodeBtn" class="btn-preset-action" data-i18n-title="tipImportCode" title="Import a Preset or Glossary code (ITL2-P / ITL2-G)"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        <button id="renamePresetBtn" class="btn-preset-action" data-i18n-title="tipRenamePreset" title="Rename this preset" style="display: none;"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>
+        <button id="deletePresetBtn" class="btn-preset-action btn-preset-delete" data-i18n-title="tipDeletePreset" title="Delete this preset" style="display: none;"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
       </div>
     </div>
 
@@ -346,28 +342,28 @@
           <span class="info-badge" tabindex="0" aria-label="Info">i</span>
           <span class="info-tooltip" data-i18n="hintAnimationLevel">Entrance motion effect played whenever a new subtitle appears</span>
         </div>
-        <button type="button" id="replayPreviewAnimBtn" class="anim-replay-btn" data-i18n-title="tipReplayAnim" title="Replay subtitle animation"><span>▶</span><span data-i18n="btnReplayAnim">Play</span></button>
+        <button type="button" id="replayPreviewAnimBtn" class="anim-replay-btn" data-i18n-title="tipReplayAnim" title="Replay subtitle animation"><svg class="ui-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg><span data-i18n="btnReplayAnim">Play</span></button>
       </div>
       <div class="select-wrapper">
         <select id="animationLevel">
-          <option value="full" data-i18n="animFull">⚡ Full (Theme Signature)</option>
-          <option value="slide-up" data-i18n="animSlideUp">🚀 Cinematic Slide (Visual Novel)</option>
-          <option value="expand" data-i18n="animExpand">🌀 Sci-Fi Expand (Cyberpunk)</option>
-          <option value="slice" data-i18n="animSlice">🎭 Dynamic Slice (Action)</option>
-          <option value="bounce" data-i18n="animBounce">🎈 Playful Bounce (Anime)</option>
-          <option value="burn" data-i18n="animBurn">🔥 Burn-In (Cinematic)</option>
-          <option value="ripple" data-i18n="animRipple">💧 Ripple (Liquid Drop)</option>
-          <option value="flip" data-i18n="animFlip">🌀 3D Flip (Dynamic)</option>
-          <option value="blur-focus" data-i18n="animBlurFocus">🎬 Cinema Blur-Focus</option>
-          <option value="word-pop" data-i18n="animWordPop">💬 Word-by-Word Pop</option>
-          <option value="elastic-wave" data-i18n="animElasticWave">🌊 Elastic Pop</option>
-          <option value="drop-in" data-i18n="animDropIn">⬇️ Soft Drop-In</option>
-          <option value="zoom-fade" data-i18n="animZoomFade">🔍 Cinema Zoom-In</option>
-          <option value="type-snap" data-i18n="animTypeSnap">⚡ Kinetic Snap</option>
-          <option value="typewriter" data-i18n="animTypewriter">⌨️ RPG Typewriter</option>
-          <option value="glow-reveal" data-i18n="animGlowReveal">✨ Soft Glow Reveal</option>
-          <option value="subtle" data-i18n="animSubtle">🍃 Subtle (Soft Fade)</option>
-          <option value="off" data-i18n="animOff">⛔ Off (Instant)</option>
+          <option value="full" data-i18n="animFull">Full (Theme Signature)</option>
+          <option value="slide-up" data-i18n="animSlideUp">Cinematic Slide (Visual Novel)</option>
+          <option value="expand" data-i18n="animExpand">Sci-Fi Expand (Cyberpunk)</option>
+          <option value="slice" data-i18n="animSlice">Dynamic Slice (Action)</option>
+          <option value="bounce" data-i18n="animBounce">Playful Bounce (Anime)</option>
+          <option value="burn" data-i18n="animBurn">Burn-In (Cinematic)</option>
+          <option value="ripple" data-i18n="animRipple">Ripple (Liquid Drop)</option>
+          <option value="flip" data-i18n="animFlip">3D Flip (Dynamic)</option>
+          <option value="blur-focus" data-i18n="animBlurFocus">Cinema Blur-Focus</option>
+          <option value="word-pop" data-i18n="animWordPop">Word-by-Word Pop</option>
+          <option value="elastic-wave" data-i18n="animElasticWave">Elastic Pop</option>
+          <option value="drop-in" data-i18n="animDropIn">Soft Drop-In</option>
+          <option value="zoom-fade" data-i18n="animZoomFade">Cinema Zoom-In</option>
+          <option value="type-snap" data-i18n="animTypeSnap">Kinetic Snap</option>
+          <option value="typewriter" data-i18n="animTypewriter">RPG Typewriter</option>
+          <option value="glow-reveal" data-i18n="animGlowReveal">Soft Glow Reveal</option>
+          <option value="subtle" data-i18n="animSubtle">Subtle (Soft Fade)</option>
+          <option value="off" data-i18n="animOff">Off (Instant)</option>
         </select>
       </div>
       <div id="animPreviewStage" class="anim-preview-stage">
@@ -387,24 +383,24 @@
         <div class="select-wrapper">
           <select id="subtitleTheme">
             <option value="default" data-i18n="themeDefault">Standard (Frosted Dark Box)</option>
-            <option value="comicHeist" data-i18n="themeComicHeist">🎭 Comic Heist (Persona 5)</option>
-            <option value="wuwa" data-i18n="themeWuwa">⚔️ Wuthering Waves (Clean &amp; Sharp)</option>
-            <option value="metaphor" data-i18n="themeMetaphor">👑 Metaphor: ReFantazio (Asymmetric)</option>
-            <option value="medieval" data-i18n="themeMedieval">📜 Fantasy Scroll (Medieval)</option>
-            <option value="cinema" data-i18n="themeCinema">🎬 Cinema</option>
-            <option value="neon" data-i18n="themeNeon">🔥 Neon Glow</option>
-            <option value="retro" data-i18n="themeRetro">📺 Retro VHS</option>
-            <option value="gaming" data-i18n="themeGaming">🎮 Gaming HUD</option>
-            <option value="sakura" data-i18n="themeSakura">🌸 Sakura</option>
-            <option value="nature" data-i18n="themeNature">🍃 Nature</option>
-            <option value="invisible" data-i18n="themeInvisible">👻 Invisible</option>
-            <option value="vnClassic" data-i18n="themeVnClassic">📖 Visual Novel Classic</option>
-            <option value="scifiTerminal" data-i18n="themeScifiTerminal">🛰️ Sci-Fi Terminal</option>
-            <option value="mangaBubble" data-i18n="themeMangaBubble">💬 Manga Speech Bubble</option>
-            <option value="jrpgPixel" data-i18n="themeJrpgPixel">👾 JRPG 16-Bit</option>
-            <option value="vtuberPop" data-i18n="themeVtuberPop">✨ Holo-Pop (VTuber)</option>
-            <option value="editorial" data-i18n="themeEditorial">🎞️ Editorial (A24 Minimal)</option>
-            <option value="lofiChalk" data-i18n="themeLofiChalk">🎓 Lo-Fi Chalkboard</option>
+            <option value="comicHeist" data-i18n="themeComicHeist">Comic Heist (Persona 5)</option>
+            <option value="wuwa" data-i18n="themeWuwa">Wuthering Waves (Clean &amp; Sharp)</option>
+            <option value="metaphor" data-i18n="themeMetaphor">Metaphor: ReFantazio (Asymmetric)</option>
+            <option value="medieval" data-i18n="themeMedieval">Fantasy Scroll (Medieval)</option>
+            <option value="cinema" data-i18n="themeCinema">Cinema</option>
+            <option value="neon" data-i18n="themeNeon">Neon Glow</option>
+            <option value="retro" data-i18n="themeRetro">Retro VHS</option>
+            <option value="gaming" data-i18n="themeGaming">Gaming HUD</option>
+            <option value="sakura" data-i18n="themeSakura">Sakura</option>
+            <option value="nature" data-i18n="themeNature">Nature</option>
+            <option value="invisible" data-i18n="themeInvisible">Invisible</option>
+            <option value="vnClassic" data-i18n="themeVnClassic">Visual Novel Classic</option>
+            <option value="scifiTerminal" data-i18n="themeScifiTerminal">Sci-Fi Terminal</option>
+            <option value="mangaBubble" data-i18n="themeMangaBubble">Manga Speech Bubble</option>
+            <option value="jrpgPixel" data-i18n="themeJrpgPixel">JRPG 16-Bit</option>
+            <option value="vtuberPop" data-i18n="themeVtuberPop">Holo-Pop (VTuber)</option>
+            <option value="editorial" data-i18n="themeEditorial">Editorial (A24 Minimal)</option>
+            <option value="lofiChalk" data-i18n="themeLofiChalk">Lo-Fi Chalkboard</option>
           </select>
         </div>
       </div>
@@ -414,21 +410,21 @@
           <label for="fontColor" data-i18n="lblFontColor">Subtitle Text Color</label>
           <div class="seg-btn-group color-mode-switch" id="colorModeSwitch" role="group" aria-label="Color mode">
             <button type="button" class="seg-btn seg-text-btn active" data-color-mode="solid" data-i18n="btnColorSolid">Solid</button>
-            <button type="button" class="seg-btn seg-text-btn" data-color-mode="gradient" data-i18n="btnColorGradient">✨ Gradient</button>
+            <button type="button" class="seg-btn seg-text-btn" data-color-mode="gradient" data-i18n="btnColorGradient">Gradient</button>
           </div>
         </div>
         <div class="color-select-row" id="solidColorRow">
           <div class="select-wrapper">
             <select id="fontColor">
-              <option value="#ffffff" data-i18n="colorWhite">🤍 Standard White</option>
-              <option value="#ffd700" data-i18n="colorYellow">💛 Anime Yellow</option>
-              <option value="#00ffff" data-i18n="colorCyan">💙 Light Cyan</option>
-              <option value="#00ff00" data-i18n="colorGreen">💚 Bright Green</option>
-              <option value="#ffb6c1" data-i18n="colorPink">🌸 Pastel Pink</option>
-              <option value="#ff8c00" data-i18n="colorOrange">🍊 Bright Orange</option>
-              <option value="#dda0dd" data-i18n="colorPurple">🍇 Light Plum</option>
-              <option value="#cccccc" data-i18n="colorGray">🌫️ Soft Gray</option>
-              <option value="custom" data-i18n="colorCustom">🎨 Custom Color...</option>
+              <option value="#ffffff" data-i18n="colorWhite">Standard White</option>
+              <option value="#ffd700" data-i18n="colorYellow">Anime Yellow</option>
+              <option value="#00ffff" data-i18n="colorCyan">Light Cyan</option>
+              <option value="#00ff00" data-i18n="colorGreen">Bright Green</option>
+              <option value="#ffb6c1" data-i18n="colorPink">Pastel Pink</option>
+              <option value="#ff8c00" data-i18n="colorOrange">Bright Orange</option>
+              <option value="#dda0dd" data-i18n="colorPurple">Light Plum</option>
+              <option value="#cccccc" data-i18n="colorGray">Soft Gray</option>
+              <option value="custom" data-i18n="colorCustom">Custom Color...</option>
             </select>
           </div>
           <div class="color-picker-wrap" data-i18n-title="tipColorPicker" title="Click to pick a custom color">
@@ -440,23 +436,23 @@
           <div class="select-wrapper">
             <select id="textGradient">
               <option value="none" data-i18n="gradNone" hidden>None (Solid Color)</option>
-              <option value="gold" data-i18n="gradGold">🏆 Gold RPG</option>
-              <option value="cyber" data-i18n="gradCyber">⚡ Cyber Cyan-Pink</option>
-              <option value="sakura" data-i18n="gradSakura">🌸 Sakura Sunset</option>
-              <option value="crimson" data-i18n="gradCrimson">❤️‍🔥 Red Crimson</option>
-              <option value="ice" data-i18n="gradIce">❄️ Ice Blue</option>
-              <option value="emerald" data-i18n="gradEmerald">🌿 Emerald Matrix</option>
-              <option value="sunset" data-i18n="gradSunset">🌅 Sunset Amber</option>
-              <option value="amethyst" data-i18n="gradAmethyst">🔮 Royal Violet</option>
-              <option value="aurora" data-i18n="gradAurora">🌌 Aurora Mint</option>
-              <option value="chrome" data-i18n="gradChrome">🪩 Chrome Silver</option>
+              <option value="gold" data-i18n="gradGold">Gold RPG</option>
+              <option value="cyber" data-i18n="gradCyber">Cyber Cyan-Pink</option>
+              <option value="sakura" data-i18n="gradSakura">Sakura Sunset</option>
+              <option value="crimson" data-i18n="gradCrimson">Red Crimson</option>
+              <option value="ice" data-i18n="gradIce">Ice Blue</option>
+              <option value="emerald" data-i18n="gradEmerald">Emerald Matrix</option>
+              <option value="sunset" data-i18n="gradSunset">Sunset Amber</option>
+              <option value="amethyst" data-i18n="gradAmethyst">Royal Violet</option>
+              <option value="aurora" data-i18n="gradAurora">Aurora Mint</option>
+              <option value="chrome" data-i18n="gradChrome">Chrome Silver</option>
             </select>
           </div>
         </div>
       </div>
 
       <div id="themePreview" class="theme-preview-box">
-        <button type="button" id="previewBgToggle" class="preview-bg-toggle" title="Toggle Dark / Light Preview">🌙</button>
+        <button type="button" id="previewBgToggle" class="preview-bg-toggle" title="Toggle Dark / Light Preview"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
         <span class="theme-preview-text">Sample subtitle text 字幕サンプル</span>
       </div>
     </div>
@@ -475,7 +471,7 @@
             <input type="checkbox" id="invisibleFxEnabled">
             <span class="slider"></span>
           </label>
-          <button type="button" id="ifxCollapseBtn" class="card-collapse-btn" title="Minimize / Expand">▾</button>
+          <button type="button" id="ifxCollapseBtn" class="card-collapse-btn" title="Minimize / Expand"><svg class="ui-ico collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
         </div>
       </div>
 
@@ -548,7 +544,7 @@
           <span class="info-badge" tabindex="0" aria-label="Info">i</span>
           <span class="info-tooltip tooltip-up" data-i18n="hintTypography">Customize font family, weight, letter spacing, and line height</span>
         </div>
-        <button type="button" id="typoCollapseBtn" class="card-collapse-btn" title="Minimize / Expand">▾</button>
+        <button type="button" id="typoCollapseBtn" class="card-collapse-btn" title="Minimize / Expand"><svg class="ui-ico collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
       </div>
 
       <div class="collapsible-body" style="display:flex;flex-direction:column;gap:6px;">
@@ -557,18 +553,18 @@
         <label for="fontFamily" data-i18n="lblFontFamily">Font Family</label>
         <div class="select-wrapper" style="flex: 0 0 165px;">
           <select id="fontFamily">
-            <option value="default" data-i18n="fontDefault">📺 Default (YouTube Sans)</option>
-            <option value="modern" data-i18n="fontModern">🔤 Modern Sans (Inter)</option>
-            <option value="anime" data-i18n="fontAnime">🌸 Anime Rounded</option>
-            <option value="serif" data-i18n="fontSerif">📜 Classic Serif</option>
-            <option value="mono" data-i18n="fontMono">💻 Retro Monospace</option>
-            <option value="cjk" data-i18n="fontCjk">🈷️ CJK Clean (JP/KR/ZH)</option>
-            <option value="pixel" data-i18n="fontPixel">👾 Pixel RPG (Press Start 2P)</option>
-            <option value="scifi" data-i18n="fontScifi">🚀 Sci-Fi HUD (Orbitron)</option>
-            <option value="fantasy" data-i18n="fontFantasy">⚔️ Fantasy RPG (Cinzel)</option>
-            <option value="comic" data-i18n="fontComic">💥 Manga / Comic (Bangers)</option>
-            <option value="vtuber" data-i18n="fontVtuber">✨ Pop Rounded (Fredoka)</option>
-            <option value="custom" data-i18n="fontCustom">✏️ Custom Local Font...</option>
+            <option value="default" data-i18n="fontDefault">Default (YouTube Sans)</option>
+            <option value="modern" data-i18n="fontModern">Modern Sans (Inter)</option>
+            <option value="anime" data-i18n="fontAnime">Anime Rounded</option>
+            <option value="serif" data-i18n="fontSerif">Classic Serif</option>
+            <option value="mono" data-i18n="fontMono">Retro Monospace</option>
+            <option value="cjk" data-i18n="fontCjk">CJK Clean (JP/KR/ZH)</option>
+            <option value="pixel" data-i18n="fontPixel">Pixel RPG (Press Start 2P)</option>
+            <option value="scifi" data-i18n="fontScifi">Sci-Fi HUD (Orbitron)</option>
+            <option value="fantasy" data-i18n="fontFantasy">Fantasy RPG (Cinzel)</option>
+            <option value="comic" data-i18n="fontComic">Manga / Comic (Bangers)</option>
+            <option value="vtuber" data-i18n="fontVtuber">Pop Rounded (Fredoka)</option>
+            <option value="custom" data-i18n="fontCustom">Custom Local Font...</option>
           </select>
         </div>
       </div>
@@ -615,7 +611,7 @@
           <span class="info-badge" tabindex="0" aria-label="Info">i</span>
           <span class="info-tooltip tooltip-up" data-i18n="hintLayoutShape">Adjust subtitle text alignment, max container width, and box corner radius</span>
         </div>
-        <button type="button" id="layoutCollapseBtn" class="card-collapse-btn" title="Minimize / Expand">▾</button>
+        <button type="button" id="layoutCollapseBtn" class="card-collapse-btn" title="Minimize / Expand"><svg class="ui-ico collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button>
       </div>
 
       <div class="collapsible-body" style="display:flex;flex-direction:column;gap:7px;">
@@ -702,202 +698,231 @@
   <!-- TAB 3: MODES & BEHAVIOR (FEATURES) -->
   <div id="tab-features" class="tab-panel">
 
-    <!-- Live Interactive Feature Preview Stage -->
-    <div id="featurePreviewStage" class="feature-preview-card">
-      <div class="fp-header">
-        <div class="fp-badge-wrap">
-          <span class="fp-live-dot" aria-hidden="true"></span>
-          <span id="featurePreviewBadge" class="fp-badge-text" data-i18n="lblFeaturePreview">Hover any feature to preview</span>
+    <!-- Live Interactive Feature Preview Stage (Always Pinned) -->
+    <div class="fp-sticky-wrap" id="featurePreviewStickyWrap">
+      <div id="featurePreviewStage" class="feature-preview-card">
+        <div class="fp-header">
+          <div class="fp-badge-wrap">
+            <span class="fp-live-dot" aria-hidden="true"></span>
+            <span id="featurePreviewBadge" class="fp-badge-text" data-i18n="lblFeaturePreview">Hover any feature to preview</span>
+          </div>
         </div>
-      </div>
-      <div id="featurePreviewCanvas" class="fp-canvas" aria-live="polite">
-        <div class="fp-sub-pill">Sample subtitle preview 字幕</div>
+        <div id="featurePreviewCanvas" class="fp-canvas" aria-live="polite">
+          <div class="fp-sub-pill">Sample subtitle preview 字幕</div>
+        </div>
       </div>
     </div>
 
+    <div class="features-scroll-list" id="featuresScrollList">
     <div class="feature-section-title" data-i18n="secModePos">Mode &amp; Positioning</div>
 
-    <div class="setting-group accent-highlight-card rl-native-card">
-      <div class="toggle-container rl-native-toggle-row">
+    <div class="setting-group setting-list-group">
+      <div class="list-row rl-native-card">
+        <div class="toggle-container rl-native-toggle-row">
+          <div class="label-info-row">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <label for="useNativeTranslation" data-i18n="lblUseNative">Bypass Google (Instant)</label>
+            <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+            <span class="info-tooltip toggle-hint" data-i18n="hintUseNative">Display raw YouTube captions without API translation</span>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="useNativeTranslation">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div id="rateLimitStatusNative" class="rl-status-strip is-ready">
+          <div class="rl-status-row">
+            <span class="rl-status-dot" aria-hidden="true"></span>
+            <span class="rl-status-label">YT Instant: Ready</span>
+            <button type="button" class="rl-status-action" style="display:none;"></button>
+          </div>
+          <div class="rl-status-sub" style="display:none;"></div>
+        </div>
+      </div>
+
+      <div class="list-row toggle-container">
         <div class="label-info-row">
-          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          <label for="useNativeTranslation" data-i18n="lblUseNative" class="accent-highlight-label">Bypass Google (Instant)</label>
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+          <label for="voiceSyncExtension" data-i18n="lblVoiceSyncExt">Voice Sync (Extension)</label>
           <span class="info-badge" tabindex="0" aria-label="Info">i</span>
-          <span class="info-tooltip toggle-hint" data-i18n="hintUseNative">Display raw YouTube captions without API translation</span>
+          <span class="info-tooltip toggle-hint" data-i18n="hintVoiceSyncExt">Sync long TL Extension subtitles to word-level speech timing and hold until the speaker finishes</span>
         </div>
         <label class="toggle-switch">
-          <input type="checkbox" id="useNativeTranslation">
+          <input type="checkbox" id="voiceSyncExtension">
           <span class="slider"></span>
         </label>
       </div>
-      <div id="rateLimitStatusNative" class="rl-status-strip is-ready">
-        <div class="rl-status-row">
-          <span class="rl-status-dot" aria-hidden="true"></span>
-          <span class="rl-status-label">YT Instant: Ready</span>
-          <button type="button" class="rl-status-action" style="display:none;"></button>
+
+      <div class="list-row toggle-container">
+        <div class="label-info-row">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <label for="voiceSyncYtInstant" data-i18n="lblVoiceSyncYt">Voice Sync (YT Instant)</label>
+          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+          <span class="info-tooltip toggle-hint" data-i18n="hintVoiceSyncYt">Sync YT Instant bursts to cue-level timing with 0ms short-line delay and smooth hold</span>
         </div>
-        <div class="rl-status-sub" style="display:none;"></div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="voiceSyncYtInstant">
+          <span class="slider"></span>
+        </label>
       </div>
-    </div>
 
-    <div class="setting-group toggle-container">
-      <div class="label-info-row">
-        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
-        <label for="voiceSyncExtension" data-i18n="lblVoiceSyncExt">Voice Sync (Extension)</label>
-        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
-        <span class="info-tooltip toggle-hint" data-i18n="hintVoiceSyncExt">Sync long TL Extension subtitles to word-level speech timing and hold until the speaker finishes</span>
+      <div class="list-row list-row-stack">
+        <div class="setting-header">
+          <div class="label-info-row">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
+            <label for="subtitleDelayMs" data-i18n="lblSubtitleDelay">Subtitle Display Delay</label>
+            <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+            <span class="info-tooltip tooltip-up" data-i18n="hintSubtitleDelay">Add a slight delay before showing each subtitle if YouTube CC appears too early</span>
+          </div>
+        </div>
+        <div class="select-wrapper">
+          <select id="subtitleDelayMs" class="custom-select">
+            <option value="0" data-i18n="optDelayOff">Off (Instant)</option>
+            <option value="250" data-i18n="optDelay250">+0.25s</option>
+            <option value="500" data-i18n="optDelay500">+0.5s</option>
+            <option value="1000" data-i18n="optDelay1000">+1.0s</option>
+          </select>
+        </div>
       </div>
-      <label class="toggle-switch">
-        <input type="checkbox" id="voiceSyncExtension">
-        <span class="slider"></span>
-      </label>
-    </div>
 
-    <div class="setting-group toggle-container">
-      <div class="label-info-row">
-        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-        <label for="voiceSyncYtInstant" data-i18n="lblVoiceSyncYt">Voice Sync (YT Instant)</label>
-        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
-        <span class="info-tooltip toggle-hint" data-i18n="hintVoiceSyncYt">Sync YT Instant bursts to cue-level timing with 0ms short-line delay and smooth hold</span>
+      <div class="list-row toggle-container">
+        <div class="label-info-row">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
+          <label for="isFreeFloating" data-i18n="lblFreeFloating">Free-Floating Mode</label>
+          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+          <span class="info-tooltip toggle-hint" data-i18n="hintFreeFloating">Drag subtitles freely anywhere outside the video player</span>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="isFreeFloating">
+          <span class="slider"></span>
+        </label>
       </div>
-      <label class="toggle-switch">
-        <input type="checkbox" id="voiceSyncYtInstant">
-        <span class="slider"></span>
-      </label>
-    </div>
 
-    <div class="setting-group toggle-container">
-      <div class="label-info-row">
-        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
-        <label for="isFreeFloating" data-i18n="lblFreeFloating">Free-Floating Mode</label>
-        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
-        <span class="info-tooltip toggle-hint" data-i18n="hintFreeFloating">Drag subtitles freely anywhere outside the video player</span>
+      <div class="list-row toggle-container">
+        <div class="label-info-row">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="8" rx="4"/><line x1="9" y1="8" x2="9" y2="16"/><line x1="15" y1="8" x2="15" y2="16"/></svg>
+          <label for="showHoverToolbar" data-i18n="lblHoverToolbar">Mini Hover Toolbar</label>
+          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+          <span class="info-tooltip toggle-hint" data-i18n="hintHoverToolbar">Show floating quick-control pill (Font Size, Single/Dual, Lock) on subtitle hover</span>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="showHoverToolbar">
+          <span class="slider"></span>
+        </label>
       </div>
-      <label class="toggle-switch">
-        <input type="checkbox" id="isFreeFloating">
-        <span class="slider"></span>
-      </label>
-    </div>
 
-    <div class="setting-group toggle-container">
-      <div class="label-info-row">
-        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="8" rx="4"/><line x1="9" y1="8" x2="9" y2="16"/><line x1="15" y1="8" x2="15" y2="16"/></svg>
-        <label for="showHoverToolbar" data-i18n="lblHoverToolbar">Mini Hover Toolbar</label>
-        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
-        <span class="info-tooltip toggle-hint" data-i18n="hintHoverToolbar">Show floating quick-control pill (Font Size, Single/Dual, Lock) on subtitle hover</span>
+      <div class="list-row toggle-container">
+        <div class="label-info-row">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-7 4 14 3-7h6"/></svg>
+          <label for="pendingPulseEnabled" data-i18n="lblPendingPulse">Pending-Translation Pulse</label>
+          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+          <span class="info-tooltip toggle-hint" data-i18n="hintPendingPulse">Shows an ultra-subtle bottom hairline pulse if a translation takes longer than 350ms</span>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="pendingPulseEnabled">
+          <span class="slider"></span>
+        </label>
       </div>
-      <label class="toggle-switch">
-        <input type="checkbox" id="showHoverToolbar">
-        <span class="slider"></span>
-      </label>
-    </div>
-
-    <div class="setting-group toggle-container">
-      <div class="label-info-row">
-        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-7 4 14 3-7h6"/></svg>
-        <label for="pendingPulseEnabled" data-i18n="lblPendingPulse">Pending-Translation Pulse</label>
-        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
-        <span class="info-tooltip toggle-hint" data-i18n="hintPendingPulse">Shows an ultra-subtle bottom hairline pulse if a translation takes longer than 350ms</span>
-      </div>
-      <label class="toggle-switch">
-        <input type="checkbox" id="pendingPulseEnabled">
-        <span class="slider"></span>
-      </label>
     </div>
 
     <div class="feature-section-title" data-i18n="secVisualFx">Visual Effects &amp; Expression</div>
 
-    <div class="setting-group toggle-container">
-      <div class="label-info-row">
-        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M4.93 4.93l1.41 1.41"/><path d="M17.66 17.66l1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="M6.34 17.66l-1.41 1.41"/><path d="M19.07 4.93l-1.41 1.41"/></svg>
-        <label for="ambientGlowEnabled" data-i18n="lblAmbientGlow">Dynamic Video Ambient Glow</label>
-        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
-        <span class="info-tooltip toggle-hint" data-i18n="hintAmbientGlow">Sync subtitle border aura with real-time video scene colors</span>
+    <div class="setting-group setting-list-group">
+      <div class="list-row toggle-container">
+        <div class="label-info-row">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M4.93 4.93l1.41 1.41"/><path d="M17.66 17.66l1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="M6.34 17.66l-1.41 1.41"/><path d="M19.07 4.93l-1.41 1.41"/></svg>
+          <label for="ambientGlowEnabled" data-i18n="lblAmbientGlow">Dynamic Video Ambient Glow</label>
+          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+          <span class="info-tooltip toggle-hint" data-i18n="hintAmbientGlow">Sync subtitle border aura with real-time video scene colors</span>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="ambientGlowEnabled">
+          <span class="slider"></span>
+        </label>
       </div>
-      <label class="toggle-switch">
-        <input type="checkbox" id="ambientGlowEnabled">
-        <span class="slider"></span>
-      </label>
-    </div>
 
-    <div class="setting-group toggle-container">
-      <div class="label-info-row">
-        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
-        <label for="wordGlowEnabled" data-i18n="lblWordGlow">Auto Word Glow &amp; Highlight</label>
-        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
-        <span class="info-tooltip toggle-hint" data-i18n="hintWordGlow">Highlights quoted dialogue, numbers, honorifics, and key exclamations</span>
+      <div class="list-row toggle-container">
+        <div class="label-info-row">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
+          <label for="wordGlowEnabled" data-i18n="lblWordGlow">Auto Word Glow &amp; Highlight</label>
+          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+          <span class="info-tooltip toggle-hint" data-i18n="hintWordGlow">Highlights quoted dialogue, numbers, honorifics, and key exclamations</span>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="wordGlowEnabled">
+          <span class="slider"></span>
+        </label>
       </div>
-      <label class="toggle-switch">
-        <input type="checkbox" id="wordGlowEnabled">
-        <span class="slider"></span>
-      </label>
-    </div>
 
-    <div class="setting-group toggle-container">
-      <div class="label-info-row">
-        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
-        <label for="autoEmojiEnabled" data-i18n="lblAutoEmoji">Auto Emoji (CapCut Style)</label>
-        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
-        <span class="info-tooltip toggle-hint" data-i18n="hintAutoEmoji">Appends expressive reaction emojis next to emotional keywords</span>
+      <div class="list-row toggle-container">
+        <div class="label-info-row">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+          <label for="autoEmojiEnabled" data-i18n="lblAutoEmoji">Auto Emoji (CapCut Style)</label>
+          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+          <span class="info-tooltip toggle-hint" data-i18n="hintAutoEmoji">Appends expressive reaction emojis next to emotional keywords</span>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="autoEmojiEnabled">
+          <span class="slider"></span>
+        </label>
       </div>
-      <label class="toggle-switch">
-        <input type="checkbox" id="autoEmojiEnabled">
-        <span class="slider"></span>
-      </label>
-    </div>
 
-    <div class="setting-group toggle-container" style="display:none;">
-      <div class="label-info-row">
-        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg>
-        <label for="typewriterEffect" data-i18n="lblTypewriter">RPG Typewriter Effect</label>
-        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
-        <span class="info-tooltip toggle-hint" data-i18n="hintTypewriter">Reveals each subtitle character-by-character like classic RPG dialogue</span>
+      <div class="list-row toggle-container" style="display:none;">
+        <div class="label-info-row">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg>
+          <label for="typewriterEffect" data-i18n="lblTypewriter">RPG Typewriter Effect</label>
+          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+          <span class="info-tooltip toggle-hint" data-i18n="hintTypewriter">Reveals each subtitle character-by-character like classic RPG dialogue</span>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="typewriterEffect">
+          <span class="slider"></span>
+        </label>
       </div>
-      <label class="toggle-switch">
-        <input type="checkbox" id="typewriterEffect">
-        <span class="slider"></span>
-      </label>
-    </div>
 
-    <div class="setting-group toggle-container">
-      <div class="label-info-row">
-        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-        <label for="emotionDetection" data-i18n="lblEmotion">Auto Expressive Tone</label>
-        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
-        <span class="info-tooltip toggle-hint tooltip-up" data-i18n="hintEmotion">Animates subtitle motion for singing (♪), shouting (!), sighs, and laughs</span>
+      <div class="list-row toggle-container">
+        <div class="label-info-row">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          <label for="emotionDetection" data-i18n="lblEmotion">Auto Expressive Tone</label>
+          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+          <span class="info-tooltip toggle-hint tooltip-up" data-i18n="hintEmotion">Animates subtitle motion for singing (♪), shouting (!), sighs, and laughs</span>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="emotionDetection">
+          <span class="slider"></span>
+        </label>
       </div>
-      <label class="toggle-switch">
-        <input type="checkbox" id="emotionDetection">
-        <span class="slider"></span>
-      </label>
-    </div>
 
-    <div class="setting-group toggle-container">
-      <div class="label-info-row">
-        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15 8.5 22 9.3 17 14 18.2 21 12 17.8 5.8 21 7 14 2 9.3 9 8.5 12 2"/></svg>
-        <label for="mangaSfxEnabled" data-i18n="lblMangaSfx">Manga-style SFX</label>
-        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
-        <span class="info-tooltip toggle-hint tooltip-up" data-i18n="hintMangaSfx">Spawns floating comic sound effects behind subtitles for bracketed audio cues</span>
+      <div class="list-row toggle-container">
+        <div class="label-info-row">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15 8.5 22 9.3 17 14 18.2 21 12 17.8 5.8 21 7 14 2 9.3 9 8.5 12 2"/></svg>
+          <label for="mangaSfxEnabled" data-i18n="lblMangaSfx">Manga-style SFX</label>
+          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+          <span class="info-tooltip toggle-hint tooltip-up" data-i18n="hintMangaSfx">Spawns floating comic sound effects behind subtitles for bracketed audio cues</span>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="mangaSfxEnabled">
+          <span class="slider"></span>
+        </label>
       </div>
-      <label class="toggle-switch">
-        <input type="checkbox" id="mangaSfxEnabled">
-        <span class="slider"></span>
-      </label>
     </div>
 
     <div class="feature-section-title" data-i18n="secHistory">Transcript Log</div>
 
-    <div class="setting-group toggle-container">
-      <div class="label-info-row">
-        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-        <label for="showHistory" data-i18n="lblShowHistory">Show Subtitle History</label>
-        <span class="info-badge" tabindex="0" aria-label="Info">i</span>
-        <span class="info-tooltip toggle-hint tooltip-up" data-i18n="hintShowHistory">Searchable transcript with jump-to-time &amp; TXT/SRT/JSON export</span>
+    <div class="setting-group setting-list-group">
+      <div class="list-row toggle-container">
+        <div class="label-info-row">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <label for="showHistory" data-i18n="lblShowHistory">Show Subtitle History</label>
+          <span class="info-badge" tabindex="0" aria-label="Info">i</span>
+          <span class="info-tooltip toggle-hint tooltip-up" data-i18n="hintShowHistory">Searchable transcript with jump-to-time &amp; TXT/SRT/JSON export</span>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="showHistory">
+          <span class="slider"></span>
+        </label>
       </div>
-      <label class="toggle-switch">
-        <input type="checkbox" id="showHistory">
-        <span class="slider"></span>
-      </label>
+    </div>
     </div>
   </div>
 
@@ -932,9 +957,10 @@
           <span class="info-badge" tabindex="0" aria-label="Info">i</span>
           <span class="info-tooltip" data-i18n="hintUiAccent">Customize the extension popup accent color (Crimson Red is default)</span>
         </div>
+        <span id="uiAccentActiveLabel" class="accent-active-label">Crimson Red (Default)</span>
       </div>
-      <div class="select-wrapper">
-        <select id="ui-accent" class="custom-select">
+      <div class="select-wrapper" style="display: none;">
+        <select id="ui-accent" class="custom-select" hidden>
           <option value="red" data-i18n="accentRed">Crimson Red (Default)</option>
           <option value="blue" data-i18n="accentBlue">Ocean Blue</option>
           <option value="pink" data-i18n="accentPink">Sakura Pink</option>
@@ -968,6 +994,14 @@
         <div class="shortcut-row">
           <span class="shortcut-label" data-i18n="lblShortcutToggleSub">Custom ↔ Original YouTube CC</span>
           <kbd class="shortcut-key">Alt + C</kbd>
+        </div>
+        <div class="shortcut-row">
+          <span class="shortcut-label" data-i18n="lblShortcutTimingStep">Timing Offset (±0.25s)</span>
+          <span class="shortcut-key-group"><kbd class="shortcut-key">Alt + [</kbd><span class="shortcut-sep">/</span><kbd class="shortcut-key">Alt + ]</kbd></span>
+        </div>
+        <div class="shortcut-row">
+          <span class="shortcut-label" data-i18n="lblShortcutTimingReset">Reset Timing Offset</span>
+          <kbd class="shortcut-key">Alt + \</kbd>
         </div>
       </div>
     </div>
@@ -1010,29 +1044,40 @@
       </button>
     </div>
 
-    <div class="popup-footer">ImmerseTL v2.7.0</div>
+    <div class="popup-footer">ImmerseTL v2.8.0</div>
   </div>
 
   <!-- Full-View Custom Glossary Drawer -->
   <div id="glossaryDrawer" class="glossary-drawer">
     <div class="gd-header">
-      <button type="button" id="glossaryBackBtn" class="gd-btn-sm" data-i18n="btnBack">← Back</button>
-      <div class="gd-title" data-i18n="glossaryDrawerTitle">📖 Custom Glossary</div>
-      <div style="display: flex; gap: 4px;">
-        <button type="button" id="glossaryShareBtn" class="gd-btn-sm" data-i18n="btnShareCode">Share</button>
-        <button type="button" id="glossaryExportBtn" class="gd-btn-sm" data-i18n="btnExportJson">Export</button>
-        <button type="button" id="glossaryImportBtn" class="gd-btn-sm" data-i18n="btnImportJson">Import</button>
+      <div class="gd-header-top">
+        <button type="button" id="glossaryBackBtn" class="gd-btn-sm" data-i18n="btnBack">← Back</button>
+        <div class="gd-title">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span data-i18n="glossaryDrawerTitle">Custom Glossary</span>
+        </div>
+      </div>
+      <div class="gd-header-actions">
+        <button type="button" id="glossaryShareBtn" class="gd-btn-sm"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg><span data-i18n="btnShareCode">Share</span></button>
+        <button type="button" id="glossaryExportBtn" class="gd-btn-sm"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span data-i18n="btnExportJson">Export</span></button>
+        <button type="button" id="glossaryImportBtn" class="gd-btn-sm"><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span data-i18n="btnImportJson">Import</span></button>
         <input type="file" id="glossaryImportFile" accept=".json,application/json" style="display: none;" />
       </div>
     </div>
 
     <div class="gd-add-row">
-      <input type="text" id="glossarySourceInput" class="gd-input" data-i18n-placeholder="phGlossarySource" placeholder="Source / wrong word..." />
+      <input type="text" id="glossarySourceInput" class="gd-input" data-i18n-placeholder="phGlossarySource" placeholder="Source word..." />
       <input type="text" id="glossaryTargetInput" class="gd-input" data-i18n-placeholder="phGlossaryTarget" placeholder="Replacement..." />
-      <button type="button" id="glossaryAddBtn" class="gd-add-btn" data-i18n="btnAddWord">+ Add</button>
+      <div class="gd-add-actions">
+        <button type="button" id="glossaryPassToggle" class="gd-stage-hint" data-i18n-title="tipGlossaryStagePill" title="Click to toggle Before TL / After TL">Auto · After TL</button>
+        <button type="button" id="glossaryAddBtn" class="gd-add-btn" data-i18n="btnAddWord">+ Add</button>
+      </div>
     </div>
 
-    <input type="text" id="glossarySearchInput" class="gd-input" style="flex: 0 0 auto;" data-i18n-placeholder="phGlossarySearch" placeholder="🔍 Search glossary..." />
+    <div class="gd-search-wrap">
+      <svg class="ui-ico gd-search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" id="glossarySearchInput" class="gd-input gd-search-input" data-i18n-placeholder="phGlossarySearch" placeholder="Search glossary..." />
+    </div>
 
     <div id="glossaryList" class="gd-list"></div>
   </div>
@@ -1040,7 +1085,7 @@
   <!-- Custom Modal Dialogs -->
   <div id="customModalOverlay" class="modal-overlay">
     <div class="modal-box">
-      <div class="modal-header" id="modalHeader">⚡ ImmerseTL</div>
+      <div class="modal-header" id="modalHeader"><svg class="ui-ico header-logo-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>ImmerseTL</span></div>
       <div class="modal-body" id="modalMessage"></div>
       <input type="text" id="modalInput" class="modal-input" data-i18n-placeholder="placeholderInput" placeholder="Type here..." style="display: none;" />
       <div class="modal-footer">
@@ -1054,6 +1099,7 @@
 
   <script src="common.js"></script>
   <script src="locales.js"></script>
+  <script src="src/storage/debounced-storage.js"></script>
   <script src="popup/popup-core.js"></script>
   <script src="popup/popup-preview.js"></script>
   <script src="popup/popup-glossary.js"></script>

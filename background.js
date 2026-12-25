@@ -1,4 +1,16 @@
 // background.js
+let TranslationCacheMod = null;
+try {
+  if (typeof importScripts === 'function') {
+    importScripts('src/cache/translation-cache.js');
+    TranslationCacheMod = (typeof globalThis !== 'undefined') ? globalThis.ImmerseTL_TranslationCache : null;
+  } else if (typeof require === 'function') {
+    TranslationCacheMod = require('./src/cache/translation-cache.js');
+  }
+} catch (e) {}
+const bgTranslationCache = (TranslationCacheMod && typeof TranslationCacheMod.createTranslationCache === 'function')
+  ? TranslationCacheMod.createTranslationCache()
+  : null;
 
 /**
  * Parses Google Translate single endpoint JSON response into clean translation,
@@ -449,12 +461,43 @@ if (typeof chrome !== 'undefined' && chrome.commands && chrome.commands.onComman
   });
 }
 
+async function handleFetchTranslationRequest(request) {
+  const { text, targetLang, needRomaji, sourceLang, cacheMeta } = request || {};
+  const hasCacheMeta = Boolean(bgTranslationCache && cacheMeta && cacheMeta.cacheKey && cacheMeta.segmentKey);
+  if (hasCacheMeta) {
+    const cached = await bgTranslationCache.get(cacheMeta.cacheKey, cacheMeta.segmentKey);
+    if (cached && cached.translated) {
+      return {
+        success: true,
+        translation: cached.translated,
+        romaji: cached.romaji || '',
+        sourceLang: sourceLang || '',
+        mirror: 'idb-cache',
+        fromCache: true
+      };
+    }
+  }
+  const runFetch = async () => {
+    const res = await fetchWithMirrorFallback(text, targetLang, needRomaji, sourceLang);
+    if (hasCacheMeta && res && res.success && res.translation) {
+      await bgTranslationCache.set(cacheMeta.cacheKey, cacheMeta.videoId || '', cacheMeta.segmentKey, {
+        translated: res.translation,
+        romaji: res.romaji || ''
+      });
+    }
+    return res;
+  };
+  if (hasCacheMeta) {
+    return bgTranslationCache.dedupeInFlight(`${cacheMeta.cacheKey}::${cacheMeta.segmentKey}`, runFetch);
+  }
+  return runFetch();
+}
+
 if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
   chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (!request) return;
     if (request.action === 'fetchTranslation') {
-      const { text, targetLang, needRomaji, sourceLang } = request;
-      fetchWithMirrorFallback(text, targetLang, needRomaji, sourceLang)
+      handleFetchTranslationRequest(request)
         .then(result => sendResponse(result))
         .catch(error => sendResponse({ success: false, error: (error && error.message) ? error.message : String(error || 'Translation error') }));
       return true; // Indicates async response
@@ -471,6 +514,30 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
         .catch(() => sendResponse({ success: true, status: getRateLimitStatus() }));
       return true;
     }
+    if (request.action === 'cacheGet' && bgTranslationCache) {
+      bgTranslationCache.get(request.cacheKey, request.segmentKey)
+        .then(entry => sendResponse({ success: true, entry }))
+        .catch(() => sendResponse({ success: false, entry: null }));
+      return true;
+    }
+    if (request.action === 'cacheSet' && bgTranslationCache) {
+      bgTranslationCache.set(request.cacheKey, request.videoId, request.segmentKey, request.value)
+        .then(ok => sendResponse({ success: ok }))
+        .catch(() => sendResponse({ success: false }));
+      return true;
+    }
+    if (request.action === 'cacheSetMany' && bgTranslationCache) {
+      bgTranslationCache.setMany(request.cacheKey, request.videoId, request.entries)
+        .then(ok => sendResponse({ success: ok }))
+        .catch(() => sendResponse({ success: false }));
+      return true;
+    }
+    if (request.action === 'cachePrune' && bgTranslationCache) {
+      bgTranslationCache.prune()
+        .then(() => sendResponse({ success: true }))
+        .catch(() => sendResponse({ success: false }));
+      return true;
+    }
   });
 }
 
@@ -484,6 +551,8 @@ if (typeof module !== 'undefined' && module.exports) {
     resetMirrorCooldowns,
     reportYtInstantLimit,
     getRateLimitStatus,
-    fetchWithMirrorFallback
+    fetchWithMirrorFallback,
+    handleFetchTranslationRequest,
+    bgTranslationCache
   };
 }

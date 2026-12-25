@@ -174,6 +174,10 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function process(rawText) {
     if (!rawText || !rawText.trim()) return;
+    if (ITL.captionProcessor && typeof ITL.captionProcessor.sanitizeSpeakerMarkers === 'function') {
+      rawText = ITL.captionProcessor.sanitizeSpeakerMarkers(rawText);
+      if (!rawText || !rawText.trim()) return;
+    }
 
     let isNewCue = true;
     const now = Date.now();
@@ -265,7 +269,10 @@ window.ImmerseTL = window.ImmerseTL || {};
   function resetNaturalPauseTimer() {
     if (naturalPauseTimer) clearTimeout(naturalPauseTimer);
     const { naturalPause, fastPunct } = getTimingProfile();
-    const delay = TERMINAL_PUNCT_RE.test((currentText || '').trim())
+    const trimmed = (currentText || '').trim();
+    const hasCjk = CJK_HANGUL_CHAR_RE.test(trimmed);
+    const reachedIdealLen = hasCjk ? trimmed.length >= 45 : trimmed.length >= 78;
+    const delay = (TERMINAL_PUNCT_RE.test(trimmed) || reachedIdealLen)
       ? fastPunct
       : naturalPause;
     naturalPauseTimer = setTimeout(() => {
@@ -278,7 +285,14 @@ window.ImmerseTL = window.ImmerseTL || {};
   function emit(reason) {
     if (lastEmittedVersion === currentVersion) return;
 
-    const normCurrent = (currentText || '').trim().replace(/\s+/g, ' ');
+    const rawNorm = (currentText || '')
+      .split(/\r?\n/)
+      .map(l => l.replace(/[ \t\u3000]+/g, ' ').trim())
+      .filter(Boolean)
+      .join('\n');
+    const normCurrent = (ITL.captionProcessor && typeof ITL.captionProcessor.dedupeRollingPhraseOverlap === 'function')
+      ? ITL.captionProcessor.dedupeRollingPhraseOverlap(rawNorm)
+      : rawNorm;
     if (!normCurrent) return;
 
     if (normCurrent === lastEmittedNormText) {
@@ -311,7 +325,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (ITL.overlay && typeof ITL.overlay.updateCustomSubtitle === 'function') {
       // Force it to not animate again since the cue already animated on entry,
       // but forceRerender = true ensures overlay schedules the translation without being blocked by unchanged check
-      ITL.overlay.updateCustomSubtitle(currentText, true, false, false);
+      ITL.overlay.updateCustomSubtitle(normCurrent, true, false, false, { fromStabilizer: true, reason });
     }
   }
 
@@ -365,7 +379,11 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function seedAndEmit(rawText) {
     if (!rawText || !rawText.trim()) return;
-    const normText = rawText.trim().replace(/\s+/g, ' ');
+    if (ITL.captionProcessor && typeof ITL.captionProcessor.sanitizeSpeakerMarkers === 'function') {
+      rawText = ITL.captionProcessor.sanitizeSpeakerMarkers(rawText);
+      if (!rawText || !rawText.trim()) return;
+    }
+    const normText = rawText.split(/\r?\n/).map(l => l.replace(/[ \t\u3000]+/g, ' ').trim()).filter(Boolean).join('\n');
     clearTimers();
     currentCueId++;
     currentVersion = 1;

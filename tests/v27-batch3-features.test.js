@@ -35,20 +35,20 @@ test('v2.7 Batch 3: Schema, validators, Share Code & Reading-Pace CPS helper', (
   });
   assert.equal(vBad.subtitleLineHeight, 1.65);
   assert.equal(vBad.subtitlePositionAnchor, 'bottom');
-  assert.equal(vBad.cinemaScrimEnabled, false);
-  assert.equal(vBad.pendingPulseEnabled, true);
-  assert.equal(vBad.minHoldTime, 'off');
+  assert.equal(vBad.cinemaScrimEnabled, true);
+  assert.equal(vBad.pendingPulseEnabled, false);
+  assert.equal(vBad.minHoldTime, '2500');
 
   // 3. Share Code round-trip preserves Line Height, Anchor & Cinema Scrim
   const code = common.encodeShareCode('preset', {
     name: 'Cinema Pro',
-    settings: { subtitleLineHeight: 1.55, subtitlePositionAnchor: 'above-hud', cinemaScrimEnabled: true }
+    settings: { subtitleLineHeight: 1.55, subtitlePositionAnchor: 'above-hud', cinemaScrimEnabled: false }
   });
   const decoded = common.decodeShareCode(code);
   assert.equal(decoded.ok, true);
   assert.equal(decoded.settings.subtitleLineHeight, 1.55);
   assert.equal(decoded.settings.subtitlePositionAnchor, 'above-hud');
-  assert.equal(decoded.settings.cinemaScrimEnabled, true);
+  assert.equal(decoded.settings.cinemaScrimEnabled, false);
 
   // 4. computeReadingPaceHoldMs scales with Latin & CJK text and clamps [800, 2800]
   assert.equal(common.computeReadingPaceHoldMs('Hi!'), 800);

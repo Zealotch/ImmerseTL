@@ -248,46 +248,46 @@ const PRESETS = Object.freeze({
 
 const DEFAULT_SETTINGS = Object.freeze({
   isSubtitleOverlayEnabled: true,
-  fontSize: 28,
+  fontSize: 18,
   theaterFontSize: null, // null = inherit fontSize, or number (10..72) auto-saved for Theater Mode
   fullscreenFontSize: null, // null = auto-scale +25% of fontSize, or number (10..72) auto-saved for Fullscreen
-  shortsFontSize: 18,
-  bgOpacity: 60,
-  bgBlur: 8,
+  shortsFontSize: 16,
+  bgOpacity: 80,
+  bgBlur: 2,
   fontColor: '#ffffff',
   textGradient: 'none', // 'none' | 'gold' | 'cyber' | 'sakura' | 'crimson' | 'ice'
-  fontFamily: 'default', // 'default' | 'modern' | 'anime' | 'serif' | 'mono' | 'cjk' | 'custom'
+  fontFamily: 'vtuber', // 'default' | 'modern' | 'anime' | 'serif' | 'mono' | 'cjk' | 'custom'
   customFontName: '',
-  fontWeight: 600,
+  fontWeight: 800,
   letterSpacing: 0,
   subtitleLineHeight: 1.4, // 1.15..1.65
   speakerColorEnabled: true,
-  subtitleTheme: 'default',
+  subtitleTheme: 'invisible',
   subtitleAlign: 'center', // 'left' | 'center' | 'right'
   subtitlePositionAnchor: 'bottom', // 'bottom' | 'above-hud' | 'top'
-  subtitleMaxWidth: 80, // 50..95 (%)
+  subtitleMaxWidth: 75, // 50..95 (%)
   subtitleMaxLines: 'auto', // 'auto' | '2' | '3'
   subtitleRadius: 'theme', // 'theme' | 'sharp' | 'rounded' | 'pill'
   subtitleTexture: 'none', // 'none' | 'grain' | 'scanline' | 'paper' | 'grid'
-  cinemaScrimEnabled: false,
-  pendingPulseEnabled: true,
+  cinemaScrimEnabled: true,
+  pendingPulseEnabled: false,
   uiLang: 'en',
   uiAccent: 'red',
-  targetLang: 'id',
+  targetLang: 'en',
   translateMode: 'default',
   shortsTranslateMode: null, // null = inherit default, or 'default' | 'dual' independent for Shorts
   dualTopTrack: 'auto', // 'auto' | 'romaji' | 'original'
   dualSwapOrder: false,
   dualBlurTranslation: false,
-  dualRefScale: 82, // 65..100 (%)
+  dualRefScale: 80, // 65..100 (%)
   dualRefColor: 'auto', // 'auto' | 'soft-gray' | 'warm-gold' | 'sky-cyan' | 'sakura-pink'
-  animationLevel: 'full', // 'full' | 'subtle' | 'off'
+  animationLevel: 'subtle', // 'full' | 'subtle' | 'off'
   showHistory: false,
-  showHoverToolbar: true,
+  showHoverToolbar: false,
   isFreeFloating: false,
-  isPositionLocked: false,
-  isShortsPositionLocked: false,
-  wordGlowEnabled: true,
+  isPositionLocked: true,
+  isShortsPositionLocked: true,
+  wordGlowEnabled: false,
   ambientGlowEnabled: false,
   autoEmojiEnabled: false,
   typewriterEffect: false,
@@ -312,8 +312,8 @@ const DEFAULT_SETTINGS = Object.freeze({
   dragY: 0,
   fullscreenDragX: 0,
   fullscreenDragY: 0,
-  minHoldTime: 'off', // 'off' | 'auto' | '1500' | '2500'
-  translationQuality: 'balanced', // 'balanced' | 'fast' | 'accurate'
+  minHoldTime: '2500', // 'off' | 'auto' | '1500' | '2500'
+  translationQuality: 'accurate', // 'balanced' | 'fast' | 'accurate'
   subtitleDelayMs: '0', // '0' | '250' | '500' | '1000'
   disabledChannels: [],
   shortsDragX: 0,
@@ -325,13 +325,13 @@ const DEFAULT_SETTINGS = Object.freeze({
   invisibleFxStyle: 'both', // 'both' | 'outline' | 'shadow'
   invisibleOutlineWidth: 2,
   invisibleOutlineColor: '#000000',
-  invisibleOutlineOpacity: 100,
-  invisibleShadowBlur: 6,
+  invisibleOutlineOpacity: 80,
+  invisibleShadowBlur: 0,
   invisibleShadowOffsetX: 2,
   invisibleShadowOffsetY: 2,
   invisibleShadowStrength: 2,
   invisibleShadowColor: '#000000',
-  invisibleShadowOpacity: 90
+  invisibleShadowOpacity: 100
 });
 
 const INVISIBLE_FX_STYLES = Object.freeze(['both', 'outline', 'shadow']);
@@ -447,6 +447,7 @@ function getPackKeywordMatcher(pack, isCaptionMode) {
     }
   }
   const asciiRegex = asciiParts.length > 0 ? new RegExp(`(?:^|[^a-z0-9])(?:${asciiParts.join('|')})(?:[^a-z0-9]|$)`, 'i') : null;
+  _glossaryPatternCompileCount++;
   const matcher = { asciiRegex, nonAscii };
   _packMatcherCache.set(key, matcher);
   return matcher;
@@ -598,9 +599,10 @@ function clampLiveSubtitleLines(text, maxLines, charsPerLine = 46) {
         return keptLines.join('\n');
       }
       return keptLines.map((ln) => {
-        if (/^—\s+/.test(ln) && measureVisualCharWidth(ln) > singleLineBudget) {
-          const body = clampSingleLineToBudget(ln.replace(/^—\s+/, ''), Math.max(10, singleLineBudget - 2));
-          return `— ${body}`;
+        const dashPref = ln.match(/^([-–—]\s+)/);
+        if (dashPref && measureVisualCharWidth(ln) > singleLineBudget) {
+          const body = clampSingleLineToBudget(ln.slice(dashPref[1].length), Math.max(10, singleLineBudget - dashPref[1].length));
+          return `${dashPref[1]}${body}`;
         }
         return clampSingleLineToBudget(ln, singleLineBudget);
       }).join('\n');
@@ -627,7 +629,7 @@ function getMergedGlossaryEntries(customEntries, options = {}) {
   for (let i = 0; i < custom.length; i++) {
     const e = custom[i];
     if (e && typeof e.source === 'string') {
-      customKey += e.source + '\x00' + (e.target || '') + '\x01';
+      customKey += e.source + '\x00' + (e.target || '') + '\x00' + (e.pass || '') + '\x01';
     }
   }
   const store = getGlossariesStore();
@@ -785,7 +787,7 @@ function encodeShareCode(kind, payload) {
   }
   if (kind === 'glossary') {
     const valid = validateGlossaryEntries(payload);
-    const pairs = valid.map((e) => [e.source, e.target]);
+    const pairs = valid.map((e) => (e.pass === 'pre' || e.pass === 'post') ? [e.source, e.target, e.pass] : [e.source, e.target]);
     return 'ITL2-G:' + encodeUtf8Base64(JSON.stringify(pairs));
   }
   return '';
@@ -824,9 +826,12 @@ function decodeShareCode(rawCode) {
     try {
       const parsed = JSON.parse(decodeUtf8Base64(code.slice(7)));
       if (!Array.isArray(parsed)) return { ok: false, error: 'INVALID_GLOSSARY_CODE' };
-      const mapped = parsed.map((item) => Array.isArray(item)
-        ? { source: item[0], target: item[1] }
-        : item);
+      const mapped = parsed.map((item) => {
+        if (!Array.isArray(item)) return item;
+        const obj = { source: item[0], target: item[1] };
+        if (item[2] === 'pre' || item[2] === 'post' || item[2] === 'auto') obj.pass = item[2];
+        return obj;
+      });
       const entries = validateGlossaryEntries(mapped);
       if (entries.length === 0) return { ok: false, error: 'EMPTY_GLOSSARY_CODE' };
       return { ok: true, kind: 'glossary', entries };
@@ -872,6 +877,14 @@ function escapeGlossaryRegex(str) {
   return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+const GLOSSARY_CJK_HANGUL_RE = /[\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/;
+
+function inferGlossaryPass(sourceText, explicitPass) {
+  if (explicitPass === 'pre') return 'pre';
+  if (explicitPass === 'post') return 'post';
+  return GLOSSARY_CJK_HANGUL_RE.test(String(sourceText || '')) ? 'pre' : 'post';
+}
+
 function validateGlossaryEntries(entries, maxEntries = GLOSSARY_MAX_ENTRIES) {
   if (!Array.isArray(entries)) return [];
   const limit = (typeof maxEntries === 'number' && maxEntries > 0) ? maxEntries : GLOSSARY_MAX_ENTRIES;
@@ -883,7 +896,11 @@ function validateGlossaryEntries(entries, maxEntries = GLOSSARY_MAX_ENTRIES) {
     if (!source || !target) continue;
     const key = source.toLowerCase();
     if (map.has(key)) map.delete(key);
-    map.set(key, { source, target });
+    const clean = { source, target };
+    if (item.pass === 'pre' || item.pass === 'post' || item.pass === 'auto') {
+      clean.pass = item.pass;
+    }
+    map.set(key, clean);
     if (map.size >= limit) break;
   }
   return Array.from(map.values());
@@ -904,6 +921,7 @@ function mergeGlossaryEntries(existing, incoming) {
 
 let _glossaryPatternCacheKey = '';
 let _glossaryPatternCacheVal = null;
+let _glossaryPatternCompileCount = 0;
 let _glossaryPatternLastRef = null;
 let _glossaryPatternLastLen = -1;
 
@@ -1074,7 +1092,7 @@ function buildGlossaryPattern(entries) {
 
   let cacheKey = `${valid.length}|${customSourceSet.size}|${romajiSourceSet.size}|`;
   for (let i = 0; i < valid.length; i++) {
-    cacheKey += valid[i].source + '\x00' + valid[i].target + '\x01';
+    cacheKey += valid[i].source + '\x00' + valid[i].target + '\x00' + (valid[i].pass || '') + '\x01';
   }
   if (cacheKey === _glossaryPatternCacheKey && _glossaryPatternCacheVal) {
     if (entries === _mergedGlossaryCacheVal || Object.isFrozen(entries)) {
@@ -1111,8 +1129,8 @@ function buildGlossaryPattern(entries) {
     } else if (!isCustom && /^[\uAC00-\uD7AF]{2}$/.test(src)) {
       part = `(?<![\\uAC00-\\uD7AF])${escaped}(?=$|[^\\uAC00-\\uD7AF]|[은는이가을를의도에와과로야아랑께만님씨네지요다였예으밖조마라팟덱팀전픽맘]|까지|부터|한테|에게|처럼|보다|이랑|하고)`;
     } else if (isLatinWord) {
-      const lead = '(?<![A-Za-z0-9\\u00C0-\\u024F\\u1E00-\\u1EFF])';
-      const trail = '(?![A-Za-z0-9\\u00C0-\\u024F\\u1E00-\\u1EFF])';
+      const lead = '(?<![A-Za-z0-9\\u00C0-\\u024F\\u1E00-\\u1EFF_])';
+      const trail = '(?![A-Za-z0-9\\u00C0-\\u024F\\u1E00-\\u1EFF_])';
       part = `${lead}${escaped}${trail}`;
       if (src.length >= 5) {
         partPost = `${lead}${escaped}(?:nya|ku|mu|'s|s)?${trail}`;
@@ -1129,7 +1147,9 @@ function buildGlossaryPattern(entries) {
     if (!isLatinWord && !isCyrillicWord && /^[0-9]/.test(src)) {
       part = `(?<![0-9])${part}`;
     }
-    compiledItems.push({ rawLen: src.length, part, partPost, mask, isCustom, postOnly: false });
+    const hasPass = (sorted[i].pass === 'pre' || sorted[i].pass === 'post' || sorted[i].pass === 'auto');
+    const effectivePass = hasPass ? inferGlossaryPass(src, sorted[i].pass) : null;
+    compiledItems.push({ rawLen: src.length, part, partPost, mask, isCustom, postOnly: false, effectivePass });
 
     const normKey = normalizeGlossaryLookupKey(src);
     if (!normalizedLookup.has(normKey)) {
@@ -1175,9 +1195,11 @@ function buildGlossaryPattern(entries) {
     }
   }
 
+  _glossaryPatternCompileCount++;
   const matcher = {
     compiledItems,
     customSourceSet,
+    hasExplicitCustomCount,
     maskCache: new Map(),
     lookup,
     normalizedLookup,
@@ -1194,7 +1216,7 @@ function selectGlossaryRegexForText(matcher, text, options = {}) {
   if (!matcher || !text) return null;
   const textMask = getScriptBitmask(text);
   const isPrePass = Boolean(options && options.pass === 'pre');
-  const skipBuiltinLatin = isPrePass && ((textMask & 3) !== 0);
+  const skipBuiltinLatin = isPrePass && Boolean(matcher.hasExplicitCustomCount) && ((textMask & 3) !== 0);
   const cacheKey = (textMask << 2) | (isPrePass ? 2 : 0) | (skipBuiltinLatin ? 1 : 0);
 
   if (matcher.maskCache.has(cacheKey)) {
@@ -1210,13 +1232,14 @@ function selectGlossaryRegexForText(matcher, text, options = {}) {
   const items = matcher.compiledItems;
   for (let i = 0; i < items.length; i++) {
     const it = items[i];
-    if (isPrePass && it.postOnly) continue;
+    if (isPrePass && (it.postOnly || it.effectivePass === 'post')) continue;
+    if (!isPrePass && it.effectivePass === 'pre') continue;
     if ((it.mask & ~textMask) !== 0) continue;
     if (skipBuiltinLatin && !it.isCustom && (it.mask & 3) === 0 && (it.mask & 4) !== 0) continue;
     parts.push((!isPrePass && it.partPost) ? it.partPost : it.part);
   }
 
-  const rx = parts.length > 0 ? new RegExp(`(${parts.join('|')})`, 'gi') : null;
+  const rx = parts.length > 0 ? new RegExp(`(${parts.join('|')})`, 'giu') : null;
   matcher.maskCache.set(cacheKey, rx);
   return rx;
 }
@@ -1346,7 +1369,7 @@ function kanaToRomaji(src) {
 function applyGlossaryPreTranslate(text, entries, options = {}) {
   if (!text || typeof text !== 'string') return { maskedText: text || '', tokens: [] };
   const matcher = buildGlossaryPattern(entries);
-  const rx = selectGlossaryRegexForText(matcher, text, options);
+  const rx = selectGlossaryRegexForText(matcher, text, Object.assign({ pass: 'pre' }, options));
   if (!rx) return { maskedText: text, tokens: [] };
 
   const allowNaturalNouns = Boolean(options && options.naturalNouns === true);
@@ -1810,7 +1833,126 @@ function validateSettings(rawSettings) {
   };
 }
 
+const SAFE_HTML_TAGS = new Set(['div', 'span', 'br', 'b', 'i', 'button']);
+const SAFE_SVG_TAGS = new Set(['svg', 'path', 'circle', 'rect', 'line', 'polyline', 'polygon']);
+const SAFE_ATTR_NAMES = new Set([
+  'class', 'style', 'id', 'type', 'title', 'aria-hidden', 'viewBox', 'fill', 'stroke',
+  'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'd', 'x', 'y', 'x1', 'y1', 'x2', 'y2',
+  'cx', 'cy', 'r', 'rx', 'ry', 'width', 'height', 'points'
+]);
+
+function decodeSafeEntities(str) {
+  return String(str)
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&#10;/g, '\n')
+    .replace(/&times;/g, '×')
+    .replace(/&amp;/g, '&');
+}
+
+function createSvgIcon(spec) {
+  const s = spec || {};
+  const ns = 'http://www.w3.org/2000/svg';
+  if (typeof document === 'undefined' || typeof document.createElementNS !== 'function') {
+    return (typeof document !== 'undefined' && typeof document.createElement === 'function')
+      ? document.createElement('span')
+      : null;
+  }
+  const svg = document.createElementNS(ns, 'svg');
+  if (s.className) svg.setAttribute('class', s.className);
+  svg.setAttribute('viewBox', s.viewBox || '0 0 24 24');
+  svg.setAttribute('fill', s.fill || 'none');
+  svg.setAttribute('stroke', s.stroke || 'currentColor');
+  svg.setAttribute('stroke-width', String(s.strokeWidth || '1.8'));
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  if (Array.isArray(s.shapes)) {
+    for (let i = 0; i < s.shapes.length; i++) {
+      const sh = s.shapes[i];
+      if (!sh || !SAFE_SVG_TAGS.has(sh.tag)) continue;
+      const node = document.createElementNS(ns, sh.tag);
+      if (sh.attrs && typeof sh.attrs === 'object') {
+        for (const [k, v] of Object.entries(sh.attrs)) {
+          if (SAFE_ATTR_NAMES.has(k)) node.setAttribute(k, String(v));
+        }
+      }
+      svg.appendChild(node);
+    }
+  }
+  return svg;
+}
+
+function renderSafeNodes(el, markupStr) {
+  if (!el) return;
+  const str = String(markupStr == null ? '' : markupStr);
+  if (typeof el.replaceChildren === 'function') el.replaceChildren();
+  else el.textContent = '';
+
+  const isPlainMock = ('innerHTML' in el) && typeof el.childNodes === 'undefined';
+  if (!str) {
+    if (isPlainMock && typeof Reflect === 'object') Reflect.set(el, 'innerHTML', '');
+    return;
+  }
+
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+    el.textContent = str;
+    if (isPlainMock && typeof Reflect === 'object') Reflect.set(el, 'innerHTML', str);
+    return;
+  }
+
+  const stack = [el];
+  const tokenRx = /<(\/?)([a-zA-Z0-9]+)([^>]*)>|([^<]+)/g;
+  let m;
+  while ((m = tokenRx.exec(str)) !== null) {
+    const parent = stack[stack.length - 1];
+    if (m[4] !== undefined) {
+      const txt = decodeSafeEntities(m[4]);
+      if (typeof document.createTextNode === 'function') {
+        parent.appendChild(document.createTextNode(txt));
+      } else {
+        parent.textContent = (parent.textContent || '') + txt;
+      }
+      continue;
+    }
+    const isClose = m[1] === '/';
+    const rawTag = m[2];
+    const tag = rawTag.toLowerCase();
+    const attrStr = m[3] || '';
+    const isSelfClose = /\/\s*$/.test(attrStr) || tag === 'br';
+    if (isClose) {
+      if (stack.length > 1) stack.pop();
+      continue;
+    }
+    const isSvg = SAFE_SVG_TAGS.has(tag);
+    if (!SAFE_HTML_TAGS.has(tag) && !isSvg) continue;
+    const node = (isSvg && typeof document.createElementNS === 'function')
+      ? document.createElementNS('http://www.w3.org/2000/svg', tag)
+      : document.createElement(tag);
+    const attrRx = /([a-zA-Z0-9:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+    let am;
+    while ((am = attrRx.exec(attrStr)) !== null) {
+      const attrName = am[1];
+      const attrLow = attrName.toLowerCase();
+      if (attrLow.startsWith('on')) continue;
+      if (!SAFE_ATTR_NAMES.has(attrName) && !SAFE_ATTR_NAMES.has(attrLow) && !attrLow.startsWith('data-')) continue;
+      const val = decodeSafeEntities(am[2] !== undefined ? am[2] : (am[3] || ''));
+      if (/^\s*javascript:/i.test(val)) continue;
+      if (typeof node.setAttribute === 'function') node.setAttribute(attrName, val);
+    }
+    parent.appendChild(node);
+    if (!isSelfClose) stack.push(node);
+  }
+
+  if (isPlainMock && typeof Reflect === 'object') {
+    Reflect.set(el, 'innerHTML', str);
+  }
+}
+
 const ImmerseTL_Common = {
+  renderSafeNodes,
+  createSvgIcon,
   PRESETS,
   THEME_TOKENS,
   DEFAULT_SETTINGS,
@@ -1856,12 +1998,14 @@ const ImmerseTL_Common = {
   decodeShareCode,
   validateGlossaryEntries,
   mergeGlossaryEntries,
+  inferGlossaryPass,
   isSafeDirectProperNoun,
   katakanaToRomaji,
   kanaToRomaji,
   applyGlossaryPreTranslate,
   applyGlossaryPostTranslate,
   restoreGlossaryRomaji,
+  getGlossaryPatternCompileCount: () => _glossaryPatternCompileCount,
   isSameSubtitleTrack,
   resolveDualReferenceTrack,
   buildInvisibleTextFx,

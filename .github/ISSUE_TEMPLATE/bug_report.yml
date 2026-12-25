@@ -1,0 +1,95 @@
+name: Bug Report
+description: Report a bug or unexpected subtitle behavior in ImmerseTL (Desktop)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue. Please fill in the fields below so we can reproduce and fix it quickly.
+
+  - type: dropdown
+    id: browser
+    attributes:
+      label: Browser
+      description: Which desktop browser are you using?
+      options:
+        - Firefox Desktop
+        - Microsoft Edge
+        - Google Chrome
+        - Brave
+        - Vivaldi
+        - Opera
+        - Other Desktop Chromium
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: ImmerseTL Version
+      description: Check the version shown in the top-left of the ImmerseTL popup.
+      placeholder: v2.8.0
+    validations:
+      required: true
+
+  - type: input
+    id: video_url
+    attributes:
+      label: YouTube Video URL
+      description: Optional (recommended) link to the video, livestream, or Short where the issue happens.
+      placeholder: https://www.youtube.com/watch?v=...
+    validations:
+      required: false
+
+  - type: dropdown
+    id: caption_type
+    attributes:
+      label: Video & Caption Type
+      description: What kind of video and YouTube caption track was active?
+      options:
+        - VOD (Official Human Captions)
+        - VOD (Auto-Generated / ASR)
+        - Livestream
+        - YouTube Shorts
+    validations:
+      required: true
+
+  - type: dropdown
+    id: display_mode
+    attributes:
+      label: Display Mode
+      description: Which ImmerseTL Display Mode was active?
+      options:
+        - Translation Only (Default)
+        - Dual Mode (Reference / Romaji + Translation)
+        - Original / Blur-to-Reveal
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened vs. what you expected
+      description: Describe the issue clearly along with steps to reproduce.
+      placeholder: |
+        Steps to reproduce:
+        1. ...
+        2. ...
+
+        Actual behavior:
+        ...
+
+        Expected behavior:
+        ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots / Console Errors
+      description: Optional screenshots, popup settings, or DevTools console errors.
+      placeholder: Paste screenshots or console logs here...
+    validations:
+      required: false

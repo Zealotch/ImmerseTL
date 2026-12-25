@@ -176,7 +176,7 @@ test('v2.6 Stage 5 Optimizations: History O(1), Zero-GC Glossary, Timeouts, FIFO
       history.update(`Line ${i} unique text`, { translation: `Trans ${i}` }, i * 10);
     }
     assert.strictEqual(history.list.length, 225);
-    assert.strictEqual(history.content.children.length, 201, 'Render window must cap initial DOM nodes to 200 + load-more');
+    assert.strictEqual(history.content.children.length, 61, 'Render window must cap initial DOM nodes to 60 + load-more');
     assert.strictEqual(history.content.children[0].className, 'yt-history-load-more');
 
     const callsAfterBuild = highlightCalls;
@@ -195,7 +195,7 @@ test('v2.6 Stage 5 Optimizations: History O(1), Zero-GC Glossary, Timeouts, FIFO
       closest: () => null
     };
     history.content._fire('click', { target: loadMoreBtn, stopPropagation() {} });
-    assert.strictEqual(history.content.children.length, 225, 'Load More expands window once without double-firing');
+    assert.strictEqual(history.content.children.length, 121, 'Load More expands window once without double-firing');
   });
 
   await t.test('OPT 3: 3-Mirror timeout (<=2200ms) fits cleanly inside translator safety timeout (>=8000ms)', () => {

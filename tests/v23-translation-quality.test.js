@@ -8,11 +8,11 @@ const ROOT = path.resolve(__dirname, '..');
 describe('v2.3.0 Translation Quality Overhaul & Copy Debug Info', () => {
   it('common.js validates translationQuality (balanced | fast | accurate)', () => {
     const common = require(path.join(ROOT, 'common.js'));
-    assert.strictEqual(common.DEFAULT_SETTINGS.translationQuality, 'balanced');
+    assert.strictEqual(common.DEFAULT_SETTINGS.translationQuality, 'accurate');
     assert.ok(common.CHANNEL_PROFILE_KEYS.includes('translationQuality'));
     assert.strictEqual(common.validateSettings({ translationQuality: 'fast' }).translationQuality, 'fast');
     assert.strictEqual(common.validateSettings({ translationQuality: 'accurate' }).translationQuality, 'accurate');
-    assert.strictEqual(common.validateSettings({ translationQuality: 'invalid' }).translationQuality, 'balanced');
+    assert.strictEqual(common.validateSettings({ translationQuality: 'invalid' }).translationQuality, 'accurate');
   });
 
   it('cleanAsrNoise strips ASR noise tags and stutter duplicates while preserving pure-noise cues', () => {

@@ -46,6 +46,8 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function isYouTubeCaptionsOff() {
     try {
+      const curPath = (typeof location !== 'undefined' && typeof location.pathname === 'string') ? location.pathname : '';
+      if (curPath.startsWith('/shorts/')) return false;
       const scope = (activePlayerElement && activePlayerElement.isConnected !== false && typeof activePlayerElement.querySelector === 'function')
         ? activePlayerElement
         : (typeof document !== 'undefined' ? document : null);
@@ -505,8 +507,9 @@ window.ImmerseTL = window.ImmerseTL || {};
 
   function isExcludedCaptionNode(node) {
     if (!node || typeof node.closest !== 'function') return false;
-    if (node.closest('ytd-reel-video-renderer:not([is-active])')) return true;
+    if (!node.closest('#shorts-player') && node.closest('ytd-reel-video-renderer:not([is-active])')) return true;
     const curPath = (typeof location !== 'undefined' && typeof location.pathname === 'string') ? location.pathname : '';
+    if (curPath.startsWith('/shorts/') && (node.closest('#movie_player') || node.closest('#inline-preview-player'))) return true;
     const hasActiveMiniplayer = Boolean(typeof document !== 'undefined' && typeof document.querySelector === 'function' && document.querySelector('ytd-miniplayer[active], .ytp-miniplayer-active'));
     if ((curPath.startsWith('/watch') || hasActiveMiniplayer) && node.closest('#inline-preview-player')) return true;
     return false;
@@ -545,9 +548,19 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
 
     // Reset stale subtitle state when scrolling to a different YouTube Shorts reel
+    const curPathShorts = (() => {
+      try {
+        return typeof location !== 'undefined' && typeof location.pathname === 'string' && location.pathname.startsWith('/shorts/');
+      } catch (e) {
+        return false;
+      }
+    })();
     try {
       const curPath = (typeof location !== 'undefined' && typeof location.pathname === 'string') ? location.pathname : '';
       if (curPath.startsWith('/shorts/')) {
+        if (activePlayerElement && (activePlayerElement.id === 'movie_player' || (activePlayerElement.id !== 'shorts-player' && typeof activePlayerElement.closest === 'function' && activePlayerElement.closest('ytd-reel-video-renderer:not([is-active])')))) {
+          activePlayerElement = null;
+        }
         if (lastShortsPath && lastShortsPath !== curPath) {
           activePlayerElement = null;
           resetTrackingState();
@@ -556,6 +569,7 @@ window.ImmerseTL = window.ImmerseTL || {};
           if (ITL.translationTrigger && typeof ITL.translationTrigger.cancelPendingTranslation === 'function') ITL.translationTrigger.cancelPendingTranslation();
           if (ITL.translator && typeof ITL.translator.resetContext === 'function') ITL.translator.resetContext();
           if (ITL.overlay && typeof ITL.overlay.softHide === 'function') ITL.overlay.softHide();
+          if (ITL.overlay && typeof ITL.overlay.updatePositioningMode === 'function') ITL.overlay.updatePositioningMode();
           if (ITL.history && typeof ITL.history.resetEntries === 'function') ITL.history.resetEntries();
           if (ITL.channelProfile && typeof ITL.channelProfile.cleanup === 'function') ITL.channelProfile.cleanup({ preserveMuteState: true });
           if (ITL.channelProfile && typeof ITL.channelProfile.syncForCurrentChannel === 'function') ITL.channelProfile.syncForCurrentChannel();
@@ -926,6 +940,30 @@ window.ImmerseTL = window.ImmerseTL || {};
         }
       }
     });
+
+    if (curPathShorts && activePlayerElement && (activePlayerElement.id === 'movie_player' || (activePlayerElement.id !== 'shorts-player' && typeof activePlayerElement.closest === 'function' && activePlayerElement.closest('ytd-reel-video-renderer:not([is-active])')))) {
+      activePlayerElement = null;
+    }
+
+    if (curPathShorts && !anyVisible && (!ITL.settings || ITL.settings.isSubtitleOverlayEnabled !== false) && !ITL.isChannelMuted) {
+      if (ITL.voiceSync && typeof ITL.voiceSync.getCueAtCurrentTime === 'function') {
+        const isNativeShorts = Boolean(ITL.settings && ITL.settings.useNativeTranslation === true);
+        const shortsCue = ITL.voiceSync.getCueAtCurrentTime(isNativeShorts ? 'yt-instant' : 'extension');
+        if (shortsCue && shortsCue.t && shortsCue.t.trim()) {
+          anyVisible = true;
+          const cueText = shortsCue.t.trim();
+          const shortsOverlayEmpty = Boolean(ITL.overlay && ITL.overlay.currentTextElement && (!ITL.overlay.currentTextElement.innerHTML || ITL.overlay.currentTextElement.style.opacity === '0'));
+          if (cueText !== lastHeartbeatSyncedText || shortsOverlayEmpty) {
+            lastHeartbeatSyncedText = cueText;
+            if (ITL.cueStabilizer && typeof ITL.cueStabilizer.process === 'function') {
+              ITL.cueStabilizer.process(cueText);
+            } else if (ITL.overlay && typeof ITL.overlay.updateCustomSubtitle === 'function') {
+              ITL.overlay.updateCustomSubtitle(cueText, shortsOverlayEmpty, true, false);
+            }
+          }
+        }
+      }
+    }
 
     // If no captions are currently active, fade out after 3 seconds
     if (ITL.overlay && ITL.overlay.currentTextElement) {

@@ -115,14 +115,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Keep footer version dynamically synced with manifest.json
+  // Keep header & footer version dynamically synced with manifest.json
   try {
     const footerEl = document.querySelector('.popup-footer');
+    const headerVerEl = document.getElementById('headerVerLabel');
     const manifestVer = (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getManifest === 'function')
       ? chrome.runtime.getManifest().version
       : '';
-    if (footerEl && manifestVer) {
-      footerEl.textContent = `ImmerseTL v${manifestVer}`;
+    if (manifestVer) {
+      if (footerEl) footerEl.textContent = `ImmerseTL v${manifestVer}`;
+      if (headerVerEl) headerVerEl.textContent = `v${manifestVer}`;
     }
   } catch (e) {}
 
@@ -425,13 +427,24 @@ document.addEventListener('DOMContentLoaded', () => {
         const refScale = dualRefScaleSlider ? Number(dualRefScaleSlider.value) : 82;
         const refColorKey = dualRefColorSelect ? dualRefColorSelect.value : 'auto';
         const refColorHex = (commonApi && commonApi.DUAL_REF_COLORS && commonApi.DUAL_REF_COLORS[refColorKey]) || '';
-        const refStyle = `font-size:${Math.round(refScale)}%;-webkit-text-fill-color:currentColor;${refColorHex ? `color:${refColorHex};` : ''}`;
         const swapped = Boolean(dualSwapOrderCheckbox && dualSwapOrderCheckbox.checked);
-        const refSpan = `<span class="preview-dual-romaji" style="${refStyle}">Jimaku sanpuru</span>`;
-        const mainText = 'Sample subtitle text 字幕サンプル';
-        previewText.innerHTML = swapped ? `${mainText}${refSpan}` : `${refSpan}${mainText}`;
+        const refSpan = document.createElement('span');
+        refSpan.className = 'preview-dual-romaji';
+        refSpan.style.fontSize = `${Math.round(refScale)}%`;
+        refSpan.style.webkitTextFillColor = 'currentColor';
+        if (refColorHex) refSpan.style.color = refColorHex;
+        refSpan.textContent = 'Jimaku sanpuru';
+        const mainNode = document.createTextNode('Sample subtitle text 字幕サンプル');
+        previewText.textContent = '';
+        if (swapped) {
+          previewText.appendChild(mainNode);
+          previewText.appendChild(refSpan);
+        } else {
+          previewText.appendChild(refSpan);
+          previewText.appendChild(mainNode);
+        }
       } else {
-        previewText.innerHTML = 'Sample subtitle text 字幕サンプル';
+        previewText.textContent = 'Sample subtitle text 字幕サンプル';
       }
       const activeGradKey = textGradientSelect ? textGradientSelect.value : 'none';
       const activeGradCss = (commonApi && commonApi.TEXT_GRADIENTS && activeGradKey && commonApi.TEXT_GRADIENTS[activeGradKey]) || '';
@@ -480,9 +493,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (previewBgToggle) {
+    const SVG_SUN = '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+    const SVG_MOON = '<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
     previewBgToggle.addEventListener('click', () => {
       isPreviewLightBg = !isPreviewLightBg;
-      previewBgToggle.textContent = isPreviewLightBg ? '☀️' : '🌙';
+      if (commonApi && typeof commonApi.renderSafeNodes === 'function') {
+        commonApi.renderSafeNodes(previewBgToggle, isPreviewLightBg ? SVG_SUN : SVG_MOON);
+      }
       updateThemePreview(subtitleThemeSelect ? subtitleThemeSelect.value : 'default');
     });
   }
@@ -851,6 +868,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (uiAccentSelect && uiAccentSelect.value !== validAccent) {
       uiAccentSelect.value = validAccent;
     }
+    const accentActiveLabel = document.getElementById('uiAccentActiveLabel');
+    if (accentActiveLabel && uiAccentSelect && uiAccentSelect.options) {
+      const matchedOpt = Array.from(uiAccentSelect.options).find((o) => o.value === validAccent);
+      if (matchedOpt) accentActiveLabel.textContent = matchedOpt.textContent;
+    }
     if (uiAccentSwatches && typeof uiAccentSwatches.querySelectorAll === 'function') {
       uiAccentSwatches.querySelectorAll('.accent-swatch').forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.accentVal === validAccent);
@@ -942,6 +964,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       });
       if (typeof document !== 'undefined' && document.body) {
+        if (document.body.classList && typeof document.body.classList.toggle === 'function') {
+          document.body.classList.toggle('is-features-tab', normalizedTab === 'tab-features');
+        }
         document.body.scrollTop = 0;
       }
     }
@@ -1613,6 +1638,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (typeof refreshRateLimitStatusUI === 'function') refreshRateLimitStatusUI();
             chrome.storage.local.set(payload);
             notifyActiveTab(payload);
+            if (typeof window.ImmerseTL_RefreshAsrBanner === 'function') setTimeout(window.ImmerseTL_RefreshAsrBanner, 350);
           });
           return;
         }
@@ -1622,6 +1648,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (typeof refreshRateLimitStatusUI === 'function') refreshRateLimitStatusUI();
       chrome.storage.local.set(payload);
       notifyActiveTab(payload);
+      if (typeof window.ImmerseTL_RefreshAsrBanner === 'function') setTimeout(window.ImmerseTL_RefreshAsrBanner, 350);
     });
   }
 
@@ -1631,6 +1658,7 @@ document.addEventListener('DOMContentLoaded', () => {
       markAsCustomPreset();
       chrome.storage.local.set({ dualTopTrack: val });
       notifyActiveTab({ dualTopTrack: val });
+      if (typeof window.ImmerseTL_RefreshAsrBanner === 'function') setTimeout(window.ImmerseTL_RefreshAsrBanner, 350);
     });
   }
 
@@ -2196,6 +2224,7 @@ document.addEventListener('DOMContentLoaded', () => {
       let actionText = '';
       let actionType = '';
 
+      let elTitle = '';
       if (ytActive && (isNativeCard || isNativeActive || !extActive)) {
         stateClass = 'is-yt-limited';
         const rem = formatCountdown(yt.cooldownUntil, yt.estimated !== false);
@@ -2216,14 +2245,15 @@ document.addEventListener('DOMContentLoaded', () => {
           actionType = 'switch-yt-instant';
         }
       } else if (extDegraded && !isNativeCard && !isNativeActive) {
-        stateClass = 'is-degraded';
-        const baseDegraded = tr('rlStatusExtDegraded') || 'Mirror cooling down (backup active)';
-        labelText = (ext.coolingMirrors > 1 && ext.totalMirrors > 0)
-          ? `${baseDegraded} (${ext.coolingMirrors}/${ext.totalMirrors})`
-          : baseDegraded;
+        elTitle = tr('rlStatusExtDegradedTooltip') || 'Backup translation server active';
       }
 
-      const sig = `${stateClass}|${labelText}|${subText}|${actionType}|${actionText}`;
+      if (stateClass === 'is-ready' && !subText && latestStatus.ccOff) {
+        subText = tr('rlStatusNoCcHint') || 'Turn on YouTube CC (C) to start translating';
+      }
+
+      if (el.title !== elTitle) el.title = elTitle;
+      const sig = `${stateClass}|${labelText}|${subText}|${actionType}|${actionText}|${elTitle}`;
       if (el.dataset && el.dataset.rlSig === sig) return;
       if (el.dataset) el.dataset.rlSig = sig;
 
@@ -2302,6 +2332,91 @@ document.addEventListener('DOMContentLoaded', () => {
     loadStatusFromSession();
     window.addEventListener('unload', stopTick);
   })();
+
+  (function initSessionTimingStepper() {
+    const valEl = document.getElementById('timingOffsetValue');
+    const minusBtn = document.getElementById('timingOffsetMinusBtn');
+    const plusBtn = document.getElementById('timingOffsetPlusBtn');
+    const resetBtn = document.getElementById('timingOffsetResetBtn');
+    if (!valEl && !minusBtn && !plusBtn && !resetBtn) return;
+
+    const applyTimingState = (formatted, offsetMs) => {
+      const text = formatted || '0.00s';
+      const isNonZero = typeof offsetMs === 'number'
+        ? offsetMs !== 0
+        : (text !== '0.00s' && text !== '+0.00s' && text !== '-0.00s');
+      if (valEl) {
+        valEl.textContent = text;
+        valEl.classList.toggle('is-active', isNonZero);
+      }
+      if (resetBtn) {
+        resetBtn.disabled = !isNonZero;
+      }
+    };
+
+    const sendToActiveTab = (payload) => {
+      if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.query !== 'function') return;
+      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        if (!tabs || !tabs[0] || tabs[0].id === undefined) return;
+        chrome.tabs.sendMessage(tabs[0].id, payload, (resp) => {
+          if (chrome.runtime && chrome.runtime.lastError) return;
+          if (resp && typeof resp.formatted === 'string') {
+            applyTimingState(resp.formatted, resp.offsetMs);
+          }
+        });
+      });
+    };
+
+    applyTimingState('0.00s', 0);
+    sendToActiveTab({ action: 'getSessionTiming' });
+    if (minusBtn) minusBtn.addEventListener('click', () => sendToActiveTab({ action: 'adjustSessionTiming', deltaMs: -250 }));
+    if (plusBtn) plusBtn.addEventListener('click', () => sendToActiveTab({ action: 'adjustSessionTiming', deltaMs: 250 }));
+    if (resetBtn) resetBtn.addEventListener('click', () => sendToActiveTab({ action: 'adjustSessionTiming', reset: true }));
+
+    const mismatchBanner = document.getElementById('asrMismatchBanner');
+    function refreshAsrMismatchBanner() {
+      if (!mismatchBanner || typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.query !== 'function') return;
+      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        if (!tabs || !tabs[0] || tabs[0].id === undefined) return;
+        chrome.tabs.sendMessage(tabs[0].id, { action: 'getAsrMismatchStatus' }, (resp) => {
+          if (chrome.runtime && chrome.runtime.lastError) return;
+          const m = resp && resp.asrMismatch;
+          const activeLangLower = String((m && m.activeLang) || '').toLowerCase();
+          const shouldShow = Boolean(
+            m &&
+            m.mismatch === true &&
+            m.hasJaTrack !== true &&
+            m.activeLang &&
+            (activeLangLower !== 'en' || m.onlyAutoEn === true)
+          );
+          if (shouldShow) {
+            const tpl = (typeof tr === 'function' && tr('msgAsrMismatch'))
+              || 'YouTube only provides auto-generated {lang} captions for this video — translation may be inaccurate.';
+            mismatchBanner.textContent = tpl.replace('{lang}', String(m.activeLang).toUpperCase());
+            mismatchBanner.style.display = 'block';
+          } else {
+            mismatchBanner.style.display = 'none';
+          }
+        });
+      });
+    }
+    window.ImmerseTL_RefreshAsrBanner = refreshAsrMismatchBanner;
+    refreshAsrMismatchBanner();
+  })();
+
+  const debouncedStorageWriter = (typeof window !== 'undefined' && window.ImmerseTL_DebouncedStorage && typeof window.ImmerseTL_DebouncedStorage.createDebouncedStorageWriter === 'function')
+    ? window.ImmerseTL_DebouncedStorage.createDebouncedStorageWriter({
+        storageSet: (patch) => {
+          if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+            chrome.storage.local.set(patch);
+          }
+        },
+        delayMs: 600
+      })
+    : null;
+  if (debouncedStorageWriter && typeof window !== 'undefined') {
+    window.ImmerseTL_PopupStorageWriter = debouncedStorageWriter;
+  }
 
   // Release boot animation guard after initial paint settles
   if (typeof document !== 'undefined' && document.body && document.body.classList) {

@@ -7,14 +7,15 @@ const popupHtml = fs.readFileSync(path.join(__dirname, '../popup.html'), 'utf8')
 const popupCss = fs.readFileSync(path.join(__dirname, '../popup.css'), 'utf8');
 
 test('Popup UI Structure & Stage 1 Improvements', async (t) => {
-  await t.test('CASE 1: Header contains main #enableSubtitle toggle alongside PRO badge', () => {
+  await t.test('CASE 1: Header contains main #enableSubtitle toggle alongside clean version label (without PRO badge)', () => {
     const headerMatch = popupHtml.match(/<div class="header">[\s\S]*?<div class="tab-bar">/);
     assert.ok(headerMatch, 'Header section should exist before tab-bar');
     assert.ok(headerMatch[0].includes('id="enableSubtitle"'), '#enableSubtitle should be inside .header');
-    assert.ok(headerMatch[0].includes('badge-ver'), 'PRO badge should remain in .header');
+    assert.ok(headerMatch[0].includes('id="headerVerLabel"'), 'Clean version label should exist in .header');
+    assert.ok(!headerMatch[0].includes('badge-ver'), 'Fake PRO badge should be removed from .header');
   });
 
-  await t.test('CASE 2: Features tab groups all 9 compact toggles into 3 sub-categories with floating info tooltips', () => {
+  await t.test('CASE 2: Features tab groups all feature controls into 3 sub-categories with floating info tooltips', () => {
     const featuresMatch = popupHtml.match(/<div id="tab-features"[\s\S]*?<!-- TAB [34]: TOOLS/);
     assert.ok(featuresMatch, 'tab-features section should exist');
     const sectionTitles = featuresMatch[0].match(/class="feature-section-title"/g) || [];
@@ -24,8 +25,8 @@ test('Popup UI Structure & Stage 1 Improvements', async (t) => {
 
     const badges = featuresMatch[0].match(/class="info-badge"/g) || [];
     const tooltips = featuresMatch[0].match(/class="info-tooltip\b[^"]*"/g) || [];
-    assert.strictEqual(badges.length, 13, 'All 13 feature toggles should have an info-badge (i) trigger');
-    assert.strictEqual(tooltips.length, 13, 'All 13 feature toggles should have a floating info-tooltip');
+    assert.strictEqual(badges.length, 14, 'All 14 feature controls (13 toggles + subtitleDelayMs) should have an info-badge (i) trigger');
+    assert.strictEqual(tooltips.length, 14, 'All 14 feature controls should have a floating info-tooltip');
   });
 
   await t.test('CASE 2B: Bottom controls use .tooltip-up to prevent viewport clipping and CSS hides tooltips until hover/focus', () => {

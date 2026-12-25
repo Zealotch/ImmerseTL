@@ -8,14 +8,14 @@ const root = path.resolve(__dirname, '..');
 const common = require(path.join(root, 'common.js'));
 
 test('minHoldTime defaults, channel profile, and validation', () => {
-  assert.equal(common.DEFAULT_SETTINGS.minHoldTime, 'off');
+  assert.equal(common.DEFAULT_SETTINGS.minHoldTime, '2500');
   assert.ok(common.CHANNEL_PROFILE_KEYS.includes('minHoldTime'));
 
   assert.equal(common.validateSettings({ minHoldTime: 'off' }).minHoldTime, 'off');
   assert.equal(common.validateSettings({ minHoldTime: '1500' }).minHoldTime, '1500');
   assert.equal(common.validateSettings({ minHoldTime: '2500' }).minHoldTime, '2500');
-  assert.equal(common.validateSettings({ minHoldTime: '9999' }).minHoldTime, 'off');
-  assert.equal(common.validateSettings({ minHoldTime: 1500 }).minHoldTime, 'off');
+  assert.equal(common.validateSettings({ minHoldTime: '9999' }).minHoldTime, '2500');
+  assert.equal(common.validateSettings({ minHoldTime: 1500 }).minHoldTime, '2500');
 });
 
 test('caption-source getHideGraceMs respects minHoldTime', () => {
@@ -90,11 +90,12 @@ test('typewriter animation level is valid and localized in 5 languages', () => {
   assert.equal(matches.length, 5);
 });
 
-test('popup-core custom select includes wheel damping, keyboard nav, and scroll-step buttons', () => {
+test('popup-core custom select includes wheel damping, keyboard nav, and chevron/check indicators', () => {
   const coreCode = fs.readFileSync(path.join(root, 'popup/popup-core.js'), 'utf8');
   assert.match(coreCode, /addEventListener\('wheel',\s*clampWheel/);
   assert.match(coreCode, /PageDown/);
-  assert.match(coreCode, /itl-cs-scroll-step/);
+  assert.match(coreCode, /itl-cs-chevron/);
+  assert.match(coreCode, /itl-cs-check/);
 });
 
 test('content.js exports ensureCaptionReady and hooks cold-load recovery events', () => {

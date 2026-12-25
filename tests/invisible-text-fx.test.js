@@ -60,9 +60,9 @@ test('Invisible theme Text Outline & Shadow — builder & validation', async (t)
     const fx = common.buildInvisibleTextFx(common.DEFAULT_SETTINGS);
     assert.strictEqual(fx.enabled, true);
     assert.strictEqual(fx.strokeWidth, '4px', '2px visible outline = 4px stroke with paint-order: stroke fill');
-    assert.strictEqual(fx.strokeColor, 'rgba(0, 0, 0, 1)');
+    assert.strictEqual(fx.strokeColor, 'rgba(0, 0, 0, 0.8)');
     assert.strictEqual(fx.textShadow.split('), ').length, 2, 'Strength 2 stacks 2 shadow layers');
-    assert.ok(fx.textShadow.startsWith('2px 2px 6px rgba(0, 0, 0, 0.9)'));
+    assert.ok(fx.textShadow.startsWith('2px 2px 0px rgba(0, 0, 0, 1)'));
   });
 
   await t.test('CASE 2: Style outline-only / shadow-only / disabled each strip the other effect', () => {
@@ -223,15 +223,15 @@ test('Invisible theme Text Outline & Shadow — overlay live sync', async (t) =>
     ITL.overlay.create();
     const style = ITL.overlay.element.style;
     assert.strictEqual(style.getPropertyValue('--itl-invis-stroke-width'), '8px');
-    assert.strictEqual(style.getPropertyValue('--itl-invis-stroke-color'), 'rgba(255, 0, 255, 1)');
-    assert.ok(style.getPropertyValue('--itl-invis-shadow').includes('rgba(0, 0, 0, 0.9)'));
+    assert.strictEqual(style.getPropertyValue('--itl-invis-stroke-color'), 'rgba(255, 0, 255, 0.8)');
+    assert.ok(style.getPropertyValue('--itl-invis-shadow').includes('rgba(0, 0, 0, 1)'));
   });
 
   await t.test('CASE 11: live patches (popup -> tab) update variables instantly, incl. disabling and style switch', () => {
     const style = ITL.overlay.element.style;
 
     ITL.applySettingsPatch({ invisibleShadowBlur: 20, invisibleShadowColor: '#112233' });
-    assert.ok(style.getPropertyValue('--itl-invis-shadow').includes('20px rgba(17, 34, 51, 0.9)'));
+    assert.ok(style.getPropertyValue('--itl-invis-shadow').includes('20px rgba(17, 34, 51, 1)'));
 
     ITL.applySettingsPatch({ invisibleFxStyle: 'shadow' });
     assert.strictEqual(style.getPropertyValue('--itl-invis-stroke-width'), '0px');
@@ -312,7 +312,7 @@ test('Invisible theme Text Outline & Shadow — popup card behaviour', async (t)
     select.value = 'invisible';
     select.dispatchEvent('change', { target: select });
     assert.ok(group().classList.contains('visible'), 'visible again');
-    assert.strictEqual(previewText.style.webkitTextStroke, '4px rgba(0, 0, 0, 1)', 'live preview shows outline');
+    assert.strictEqual(previewText.style.webkitTextStroke, '4px rgba(0, 0, 0, 0.8)', 'live preview shows outline');
   });
 
   await t.test('CASE 13: moving a control saves, notifies the tab, updates preview and marks preset as custom', () => {
@@ -323,13 +323,13 @@ test('Invisible theme Text Outline & Shadow — popup card behaviour', async (t)
     assert.strictEqual(stored.invisibleOutlineWidth, 5);
     assert.ok(sent.some((m) => m.settings && m.settings.invisibleOutlineWidth === 5), 'tab receives patch');
     assert.strictEqual(stored.activePreset, 'custom');
-    assert.strictEqual(previewText.style.webkitTextStroke, '10px rgba(0, 0, 0, 1)');
+    assert.strictEqual(previewText.style.webkitTextStroke, '10px rgba(0, 0, 0, 0.8)');
 
     const color = elements.get('invisibleShadowColor');
     color.value = '#00ff00';
     color.dispatchEvent('input', { target: color });
     assert.strictEqual(stored.invisibleShadowColor, '#00ff00');
-    assert.ok(previewText.style.textShadow.includes('rgba(0, 255, 0, 0.9)'));
+    assert.ok(previewText.style.textShadow.includes('rgba(0, 255, 0, 1)'));
   });
 
   await t.test('CASE 14: toggle dims controls; Style hides the unused section; Reset restores defaults', () => {

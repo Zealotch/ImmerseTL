@@ -7,8 +7,8 @@ window.ImmerseTL = window.ImmerseTL || {};
 
 (function (ITL) {
   let subtitleHistory = [];
-  const MAX_HISTORY = 3000;
-  const DEFAULT_RENDER_WINDOW = 200;
+  const MAX_HISTORY = 5000;
+  const DEFAULT_RENDER_WINDOW = 60;
   let historyRenderWindow = DEFAULT_RENDER_WINDOW;
   let historyOverlay = null;
   let historyContent = null;
@@ -19,6 +19,33 @@ window.ImmerseTL = window.ImmerseTL || {};
   let isHistoryMinimized = false;
   let searchQuery = '';
   let historyEntrySeq = 0;
+
+  const ACCENT_PALETTE = {
+    red: { accent: '#ff3333', rgb: '255, 51, 51', contrast: '#ffffff' },
+    blue: { accent: '#3b82f6', rgb: '59, 130, 246', contrast: '#ffffff' },
+    pink: { accent: '#ec4899', rgb: '236, 72, 153', contrast: '#ffffff' },
+    yellow: { accent: '#f59e0b', rgb: '245, 158, 11', contrast: '#111114' },
+    emerald: { accent: '#10b981', rgb: '16, 185, 129', contrast: '#111114' },
+    violet: { accent: '#8b5cf6', rgb: '139, 92, 246', contrast: '#ffffff' },
+    cyan: { accent: '#06b6d4', rgb: '6, 182, 212', contrast: '#111114' },
+    mono: { accent: '#e4e4e7', rgb: '228, 228, 231', contrast: '#111114' }
+  };
+
+  const SVG_HIST_DOC = '<svg class="yt-history-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
+  const SVG_HIST_EXPORT = '<svg class="yt-history-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+  const SVG_HIST_TRASH = '<svg class="yt-history-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+  const SVG_HIST_SEARCH = '<svg class="yt-history-search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
+  const SVG_HIST_COPY = '<svg class="yt-history-row-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+  const SVG_HIST_GLOSSARY = '<svg class="yt-history-row-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="12" y1="8" x2="12" y2="14"/><line x1="9" y1="11" x2="15" y2="11"/></svg>';
+
+  function syncAccent() {
+    if (!historyOverlay || !historyOverlay.style || typeof historyOverlay.style.setProperty !== 'function') return;
+    const key = (ITL.settings && ITL.settings.uiAccent && ACCENT_PALETTE[ITL.settings.uiAccent]) ? ITL.settings.uiAccent : 'red';
+    const pal = ACCENT_PALETTE[key];
+    historyOverlay.style.setProperty('--itl-accent', pal.accent);
+    historyOverlay.style.setProperty('--itl-accent-rgb', pal.rgb);
+    historyOverlay.style.setProperty('--itl-accent-contrast', pal.contrast);
+  }
 
   function getLocaleText(key, fallback) {
     const activeUiLang = (ITL.settings && ITL.settings.uiLang) ? ITL.settings.uiLang : null;
@@ -204,7 +231,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     }
 
     if (searchInputEl) {
-      searchInputEl.placeholder = getLocaleText('logSearchPlaceholder', '🔍 Search transcript...');
+      searchInputEl.placeholder = getLocaleText('logSearchPlaceholder', 'Search transcript...');
     }
 
     if (historyContent && typeof historyContent.querySelector === 'function') {
@@ -249,6 +276,11 @@ window.ImmerseTL = window.ImmerseTL || {};
       return fsEl;
     }
     if (isFree || isShortsPage()) return document.body;
+    const selectorsApi = (typeof window !== 'undefined') ? window.ImmerseTL_Selectors : null;
+    if (selectorsApi && typeof selectorsApi.queryFirst === 'function') {
+      const selPlayer = selectorsApi.queryFirst('player', document);
+      if (selPlayer && isVisibleContainer(selPlayer)) return selPlayer;
+    }
     const moviePlayer = document.querySelector('#movie_player');
     if (moviePlayer && isVisibleContainer(moviePlayer)) return moviePlayer;
     const anyPlayer = document.querySelector('.html5-video-player');
@@ -322,6 +354,7 @@ window.ImmerseTL = window.ImmerseTL || {};
         container.appendChild(historyOverlay);
       }
       updatePositioningMode();
+      syncAccent();
       return historyOverlay;
     }
 
@@ -442,14 +475,20 @@ window.ImmerseTL = window.ImmerseTL || {};
     headerLeft.style.alignItems = 'center';
     headerLeft.style.gap = '6px';
 
+    const headerDot = document.createElement('span');
+    headerDot.className = 'yt-history-accent-dot';
+
     const headerIcon = document.createElement('span');
-    headerIcon.textContent = '📜';
-    headerIcon.style.fontSize = '12px';
+    headerIcon.className = 'yt-history-header-ico';
+    if (window.ImmerseTL_Common && typeof window.ImmerseTL_Common.renderSafeNodes === 'function') {
+      window.ImmerseTL_Common.renderSafeNodes(headerIcon, SVG_HIST_DOC);
+    }
 
     const headerTitle = document.createElement('div');
     headerTitle.className = 'yt-history-header-title';
     headerTitle.textContent = getLocaleText('logTitle', 'SUBTITLE HISTORY');
 
+    headerLeft.appendChild(headerDot);
     headerLeft.appendChild(headerIcon);
     headerLeft.appendChild(headerTitle);
 
@@ -484,7 +523,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     // Export Button (toggles format chooser)
     const exportBtn = document.createElement('button');
     exportBtn.className = 'yt-history-btn yt-history-export-btn';
-    exportBtn.textContent = '💾';
+    if (window.ImmerseTL_Common && typeof window.ImmerseTL_Common.renderSafeNodes === 'function') {
+      window.ImmerseTL_Common.renderSafeNodes(exportBtn, SVG_HIST_EXPORT);
+    }
     exportBtn.title = getLocaleText('btnHistoryExport', 'Export History');
     exportBtn.onclick = (e) => {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
@@ -501,7 +542,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     // Clear Button
     const clearBtn = document.createElement('button');
     clearBtn.className = 'yt-history-btn yt-history-clear-btn';
-    clearBtn.textContent = '🗑️';
+    if (window.ImmerseTL_Common && typeof window.ImmerseTL_Common.renderSafeNodes === 'function') {
+      window.ImmerseTL_Common.renderSafeNodes(clearBtn, SVG_HIST_TRASH);
+    }
     clearBtn.title = getLocaleText('btnHistoryClear', 'Clear History');
     clearBtn.onclick = (e) => {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
@@ -541,7 +584,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     // Close Button (X)
     const closeBtn = document.createElement('button');
     closeBtn.className = 'yt-history-btn yt-history-close-btn';
-    closeBtn.innerHTML = '&times;';
+    closeBtn.textContent = '×';
     closeBtn.title = getLocaleText('btnHistoryClose', 'Close');
     closeBtn.onclick = (e) => {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
@@ -566,10 +609,16 @@ window.ImmerseTL = window.ImmerseTL || {};
     const searchWrap = document.createElement('div');
     searchWrap.className = 'yt-history-search-wrap';
 
+    const searchIconEl = document.createElement('span');
+    searchIconEl.className = 'yt-history-search-ico-wrap';
+    if (window.ImmerseTL_Common && typeof window.ImmerseTL_Common.renderSafeNodes === 'function') {
+      window.ImmerseTL_Common.renderSafeNodes(searchIconEl, SVG_HIST_SEARCH);
+    }
+
     searchInputEl = document.createElement('input');
     searchInputEl.type = 'text';
     searchInputEl.className = 'yt-history-search-input';
-    searchInputEl.placeholder = getLocaleText('logSearchPlaceholder', '🔍 Search transcript...');
+    searchInputEl.placeholder = getLocaleText('logSearchPlaceholder', 'Search transcript...');
     searchInputEl.value = searchQuery;
 
     // Prevent YouTube single-key shortcuts (k, f, m, j, l, space) while typing in search
@@ -606,6 +655,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       renderHistory();
     };
 
+    searchWrap.appendChild(searchIconEl);
     searchWrap.appendChild(searchInputEl);
     searchWrap.appendChild(searchClearBtnEl);
     historyOverlay.appendChild(searchWrap);
@@ -652,7 +702,9 @@ window.ImmerseTL = window.ImmerseTL || {};
           copyBtn.title = getLocaleText('tipHistoryCopied', 'Copied!');
           if (copyBtn.classList) copyBtn.classList.add('copied');
           copyBtn._copyTimer = setTimeout(() => {
-            copyBtn.textContent = '📋';
+            if (window.ImmerseTL_Common && typeof window.ImmerseTL_Common.renderSafeNodes === 'function') {
+              window.ImmerseTL_Common.renderSafeNodes(copyBtn, SVG_HIST_COPY);
+            }
             copyBtn.title = getLocaleText('tipHistoryCopy', 'Copy line');
             if (copyBtn.classList) copyBtn.classList.remove('copied');
             copyBtn._copyTimer = null;
@@ -667,7 +719,11 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (glossaryBtn) {
         if (typeof e.stopPropagation === 'function') e.stopPropagation();
         const lineEl = (typeof glossaryBtn.closest === 'function') ? glossaryBtn.closest('.yt-history-line') : null;
-        openQuickGlossaryForm(lineEl, glossaryBtn.dataset ? glossaryBtn.dataset.raw : '');
+        openQuickGlossaryForm(
+          lineEl,
+          glossaryBtn.dataset ? glossaryBtn.dataset.raw : '',
+          glossaryBtn.dataset ? glossaryBtn.dataset.trans : ''
+        );
       }
     };
     if (typeof historyContent.addEventListener === 'function') {
@@ -694,6 +750,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     historyOverlay.appendChild(latestBtnEl);
 
     container.appendChild(historyOverlay);
+    syncAccent();
     if (ITL.makeDraggable) {
       ITL.makeDraggable(historyOverlay, headerContainer, 'historyDragX', 'historyDragY');
     }
@@ -863,7 +920,7 @@ window.ImmerseTL = window.ImmerseTL || {};
       while (historyContent.children && historyContent.children.length > 0) {
         removeFirstChildSafe(historyContent);
       }
-      historyContent.innerHTML = '';
+      historyContent.textContent = '';
       const emptyDivNew = document.createElement('div');
       emptyDivNew.className = 'yt-history-empty';
       emptyDivNew.textContent = normalizedQuery
@@ -888,9 +945,10 @@ window.ImmerseTL = window.ImmerseTL || {};
         ? `<button type="button" class="yt-history-time-btn" data-time="${item.timeSec}" title="${jumpTipPrefix} ${item.formattedTime}">▶ ${item.formattedTime}</button>`
         : '';
       const safeRawAttr = String(item.raw || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const safeTransAttr = String(item.translation || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const safeCopyAttr = formatHistoryRowCopyText(item).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, '&#10;');
-      const copyBtnHtml = `<button type="button" class="yt-history-copy-btn" data-copy="${safeCopyAttr}" title="${copyRowTip}">📋</button>`;
-      const glossaryBtnHtml = `<button type="button" class="yt-history-glossary-btn" data-raw="${safeRawAttr}" title="${quickGlossaryTip}">+📖</button>`;
+      const copyBtnHtml = `<button type="button" class="yt-history-copy-btn" data-copy="${safeCopyAttr}" title="${copyRowTip}">${SVG_HIST_COPY}</button>`;
+      const glossaryBtnHtml = `<button type="button" class="yt-history-glossary-btn" data-raw="${safeRawAttr}" data-trans="${safeTransAttr}" title="${quickGlossaryTip}">${SVG_HIST_GLOSSARY}</button>`;
 
       let bodyHtml = '';
       if (item.translation) {
@@ -923,11 +981,16 @@ window.ImmerseTL = window.ImmerseTL || {};
           historyContent.appendChild(moreEl);
         }
       }
-      const moreHtml = `<button type="button" class="yt-history-load-more-btn" style="width:100%;padding:5px 8px;border:1px dashed rgba(255,255,255,0.2);border-radius:6px;background:rgba(255,255,255,0.05);color:#cbd5e1;font-size:11px;cursor:pointer;">▲ +${Math.min(hiddenOlderCount, DEFAULT_RENDER_WINDOW)} / ${hiddenOlderCount}</button>`;
+      const moreHtml = `<button type="button" class="yt-history-load-more-btn">▲ +${Math.min(hiddenOlderCount, DEFAULT_RENDER_WINDOW)} / ${hiddenOlderCount}</button>`;
       moreEl.className = 'yt-history-load-more';
       if (!moreEl.dataset) moreEl.dataset = {};
       if (moreEl.dataset.cachedHtml !== moreHtml) {
-        moreEl.innerHTML = moreHtml;
+        moreEl.textContent = '';
+        const moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'yt-history-load-more-btn';
+        moreBtn.textContent = `▲ +${Math.min(hiddenOlderCount, DEFAULT_RENDER_WINDOW)} / ${hiddenOlderCount}`;
+        moreEl.appendChild(moreBtn);
         moreEl.dataset.cachedHtml = moreHtml;
       }
       domOffset = 1;
@@ -982,7 +1045,15 @@ window.ImmerseTL = window.ImmerseTL || {};
         if (activeForm && typeof activeForm.remove === 'function') {
           activeForm.remove();
         }
-        child.innerHTML = htmlContent;
+        const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+        if (commonApi && typeof commonApi.renderSafeNodes === 'function') {
+          commonApi.renderSafeNodes(child, htmlContent);
+        } else {
+          child.textContent = String(htmlContent == null ? '' : htmlContent);
+          if (typeof Reflect === 'object' && 'innerHTML' in child) {
+            Reflect.set(child, 'innerHTML', String(htmlContent == null ? '' : htmlContent));
+          }
+        }
         child.dataset.cachedHtml = htmlContent;
         if (shouldKeepForm && typeof child.appendChild === 'function') {
           child.appendChild(activeForm);
@@ -1000,23 +1071,96 @@ window.ImmerseTL = window.ImmerseTL || {};
     updateLatestButtonVisibility();
   }
 
-  function openQuickGlossaryForm(lineEl, fallbackRaw) {
+  function extractWordChips(text) {
+    if (!text || typeof text !== 'string') return [];
+    const tokens = text.trim().split(/\s+/);
+    const chips = [];
+    for (let i = 0; i < tokens.length; i++) {
+      let cleaned = tokens[i]
+        .replace(/^[.,!?"'()[\]:;“”‘’]+/g, '')
+        .replace(/[.,!?"'()[\]:;“”‘’]+$/g, '')
+        .replace(/['’]s$/i, '')
+        .replace(/[.,!?"'()[\]:;“”‘’]+$/g, '');
+      if (cleaned) chips.push(cleaned);
+    }
+    return chips;
+  }
+
+  function inferPassFallback(sourceText, explicitPass) {
+    const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+    if (commonApi && typeof commonApi.inferGlossaryPass === 'function') {
+      return commonApi.inferGlossaryPass(sourceText, explicitPass);
+    }
+    if (explicitPass === 'pre') return 'pre';
+    if (explicitPass === 'post') return 'post';
+    return /[\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/.test(String(sourceText || '')) ? 'pre' : 'post';
+  }
+
+  function saveQuickFixGlossaryEntry({ source, target, pass = 'auto' } = {}) {
+    const cleanSrc = String(source || '').trim();
+    const cleanTgt = String(target || '').trim();
+    if (!cleanSrc || !cleanTgt) {
+      return { ok: false, reason: 'empty' };
+    }
+    const cleanPass = (pass === 'pre' || pass === 'post' || pass === 'auto') ? pass : 'auto';
+    const existing = (ITL.settings && Array.isArray(ITL.settings.customGlossary)) ? ITL.settings.customGlossary : [];
+    const srcLower = cleanSrc.toLowerCase();
+    const tgtLower = cleanTgt.toLowerCase();
+    if (existing.some((e) => e && String(e.source || '').trim().toLowerCase() === srcLower && String(e.target || '').trim().toLowerCase() === tgtLower && (e.pass || 'auto') === cleanPass)) {
+      return { ok: false, reason: 'duplicate' };
+    }
+    const entry = { source: cleanSrc, target: cleanTgt, pass: cleanPass };
+    const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+    const nextGlossary = (commonApi && typeof commonApi.mergeGlossaryEntries === 'function')
+      ? commonApi.mergeGlossaryEntries(existing, [entry])
+      : [...existing, entry];
+
+    const patch = { glossaryEnabled: true, customGlossary: nextGlossary };
+    if (typeof ITL.applySettingsPatch === 'function') {
+      ITL.applySettingsPatch(patch);
+    } else if (ITL.settings) {
+      ITL.settings.glossaryEnabled = true;
+      ITL.settings.customGlossary = nextGlossary;
+    }
+    if (ITL.translator && typeof ITL.translator.clearCache === 'function') {
+      ITL.translator.clearCache();
+    }
+    if (ITL.translator && typeof ITL.translator.cancelVodPrefetch === 'function') {
+      ITL.translator.cancelVodPrefetch();
+    }
+    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id && chrome.storage && chrome.storage.local) {
+      try { chrome.storage.local.set(patch); } catch (err) {}
+    }
+    return {
+      ok: true,
+      entry,
+      effectivePass: inferPassFallback(cleanSrc, cleanPass),
+      warning: cleanSrc.length > 30 ? 'long_source' : ''
+    };
+  }
+
+  function openQuickGlossaryForm(lineEl, fallbackRaw, fallbackTrans = '') {
     if (!lineEl || typeof document === 'undefined' || typeof document.createElement !== 'function') return;
 
-    // Remove any existing inline form in history panel
     if (historyContent && typeof historyContent.querySelectorAll === 'function') {
       historyContent.querySelectorAll('.yt-history-glossary-form').forEach((f) => {
         if (typeof f.remove === 'function') f.remove();
       });
     }
 
-    let initialSource = fallbackRaw || '';
+    const rawText = String(fallbackRaw || '');
+    const transText = String(fallbackTrans || '');
+    const chips = extractWordChips(transText);
+    const hasTransChips = chips.length > 0;
+    let sourceMode = hasTransChips ? 'trans' : 'orig';
+
+    let selectedText = '';
     try {
       if (typeof window !== 'undefined' && typeof window.getSelection === 'function') {
         const sel = window.getSelection();
         const selected = sel ? String(sel.toString() || '').trim() : '';
         if (selected && selected.length <= 80) {
-          initialSource = selected;
+          selectedText = selected;
         }
       }
     } catch (e) {}
@@ -1026,10 +1170,41 @@ window.ImmerseTL = window.ImmerseTL || {};
     if (form.dataset) form.dataset.entryId = (lineEl.dataset && lineEl.dataset.entryId) ? lineEl.dataset.entryId : '';
     form.onclick = (e) => { if (e && typeof e.stopPropagation === 'function') e.stopPropagation(); };
 
+    const topRow = document.createElement('div');
+    topRow.className = 'yt-hg-top-row';
+
+    const stageHintEl = document.createElement('span');
+    stageHintEl.className = 'yt-hg-stage-hint';
+
+    const sourceToggle = document.createElement('div');
+    sourceToggle.className = 'yt-hg-source-toggle';
+
+    const btnSrcTrans = document.createElement('button');
+    btnSrcTrans.type = 'button';
+    btnSrcTrans.className = 'yt-hg-src-btn' + (sourceMode === 'trans' ? ' is-active' : '');
+    btnSrcTrans.textContent = getLocaleText('lblHistorySourceTrans', 'Translated');
+
+    const btnSrcOrig = document.createElement('button');
+    btnSrcOrig.type = 'button';
+    btnSrcOrig.className = 'yt-hg-src-btn' + (sourceMode === 'orig' ? ' is-active' : '');
+    btnSrcOrig.textContent = getLocaleText('lblHistorySourceOrig', 'Original');
+
+    sourceToggle.appendChild(btnSrcTrans);
+    sourceToggle.appendChild(btnSrcOrig);
+    topRow.appendChild(stageHintEl);
+    topRow.appendChild(sourceToggle);
+
+    const chipsWrap = document.createElement('div');
+    chipsWrap.className = 'yt-hg-chips-wrap';
+    chipsWrap.style.display = (hasTransChips && sourceMode === 'trans') ? 'flex' : 'none';
+
+    const inputsRow = document.createElement('div');
+    inputsRow.className = 'yt-hg-inputs-row';
+
     const srcInput = document.createElement('input');
     srcInput.type = 'text';
     srcInput.className = 'yt-hg-input yt-hg-source';
-    srcInput.value = initialSource;
+    srcInput.value = selectedText || (sourceMode === 'orig' ? rawText : '');
     srcInput.placeholder = getLocaleText('phGlossarySource', 'Source word...');
 
     const arrow = document.createElement('span');
@@ -1041,9 +1216,168 @@ window.ImmerseTL = window.ImmerseTL || {};
     tgtInput.className = 'yt-hg-input yt-hg-target';
     tgtInput.placeholder = getLocaleText('phGlossaryTarget', 'Replacement...');
 
-    [srcInput, tgtInput].forEach((inp) => {
+    const passSelect = document.createElement('select');
+    passSelect.className = 'yt-hg-pass';
+    const optAuto = document.createElement('option');
+    optAuto.value = 'auto';
+    optAuto.textContent = getLocaleText('lblPassAuto', 'Auto');
+    const optPost = document.createElement('option');
+    optPost.value = 'post';
+    optPost.textContent = getLocaleText('lblPassAfterTl', 'After TL');
+    const optPre = document.createElement('option');
+    optPre.value = 'pre';
+    optPre.textContent = getLocaleText('lblPassBeforeTl', 'Before TL');
+    passSelect.appendChild(optAuto);
+    passSelect.appendChild(optPost);
+    passSelect.appendChild(optPre);
+    passSelect.value = 'auto';
+
+    const hintEl = document.createElement('div');
+    hintEl.className = 'yt-history-fix-hint';
+
+    const updateStageHint = () => {
+      const mode = passSelect.value || 'auto';
+      const eff = inferPassFallback(srcInput.value, mode);
+      const effLabel = eff === 'pre'
+        ? getLocaleText('lblPassBeforeTl', 'Before TL')
+        : getLocaleText('lblPassAfterTl', 'After TL');
+      stageHintEl.textContent = mode === 'auto'
+        ? `${getLocaleText('lblPassAuto', 'Auto')} · ${effLabel}`
+        : effLabel;
+    };
+
+    const updateHint = () => {
+      const len = (srcInput.value || '').trim().length;
+      if (len > 30) {
+        hintEl.textContent = getLocaleText('hintFixLoreLong', 'Tip: trim to the key phrase (<=30 chars)');
+        hintEl.style.display = 'block';
+      } else {
+        hintEl.textContent = '';
+        hintEl.style.display = 'none';
+      }
+      updateStageHint();
+    };
+
+    let selStart = -1;
+    let selEnd = -1;
+    const chipButtons = [];
+
+    const syncChipVisuals = () => {
+      for (let i = 0; i < chipButtons.length; i++) {
+        const b = chipButtons[i];
+        const active = (selStart !== -1 && i >= selStart && i <= selEnd);
+        if (b.classList) b.classList.toggle('is-active', active);
+      }
+    };
+
+    chips.forEach((chipText, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'yt-hg-chip';
+      btn.textContent = chipText;
+      btn.onclick = (e) => {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        if (selStart === -1) {
+          selStart = idx;
+          selEnd = idx;
+        } else if (idx === selStart && idx === selEnd) {
+          selStart = -1;
+          selEnd = -1;
+        } else if (idx === selStart) {
+          selStart = idx + 1;
+        } else if (idx === selEnd) {
+          selEnd = idx - 1;
+        } else if (idx === selStart - 1) {
+          selStart = idx;
+        } else if (idx === selEnd + 1) {
+          selEnd = idx;
+        } else {
+          selStart = idx;
+          selEnd = idx;
+        }
+        syncChipVisuals();
+        if (selStart !== -1) {
+          srcInput.value = chips.slice(selStart, selEnd + 1).join(' ');
+          passSelect.value = 'auto';
+          updateHint();
+          if (typeof tgtInput.focus === 'function') tgtInput.focus();
+        } else {
+          srcInput.value = '';
+          updateHint();
+        }
+      };
+      chipButtons.push(btn);
+      chipsWrap.appendChild(btn);
+    });
+
+    btnSrcTrans.onclick = (e) => {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      sourceMode = 'trans';
+      if (btnSrcTrans.classList) btnSrcTrans.classList.add('is-active');
+      if (btnSrcOrig.classList) btnSrcOrig.classList.remove('is-active');
+      if (hasTransChips) chipsWrap.style.display = 'flex';
+      srcInput.value = selStart !== -1 ? chips.slice(selStart, selEnd + 1).join(' ') : '';
+      passSelect.value = 'auto';
+      updateHint();
+    };
+
+    btnSrcOrig.onclick = (e) => {
+      if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+      sourceMode = 'orig';
+      if (btnSrcOrig.classList) btnSrcOrig.classList.add('is-active');
+      if (btnSrcTrans.classList) btnSrcTrans.classList.remove('is-active');
+      chipsWrap.style.display = 'none';
+      srcInput.value = rawText;
+      passSelect.value = 'pre';
+      updateHint();
+    };
+
+    if (typeof srcInput.addEventListener === 'function') {
+      srcInput.addEventListener('input', updateHint);
+    }
+    if (typeof passSelect.addEventListener === 'function') {
+      passSelect.addEventListener('change', updateStageHint);
+    }
+    updateHint();
+
+    const doSave = () => {
+      const res = saveQuickFixGlossaryEntry({
+        source: srcInput.value,
+        target: tgtInput.value,
+        pass: passSelect.value || 'auto'
+      });
+      if (!res.ok) return;
+      const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
+      if (res.effectivePass === 'post' && commonApi && typeof commonApi.applyGlossaryPostTranslate === 'function') {
+        const transEl = (typeof lineEl.querySelector === 'function') ? lineEl.querySelector('.yt-history-trans') : null;
+        if (transEl && typeof transEl.textContent === 'string' && transEl.textContent) {
+          transEl.textContent = commonApi.applyGlossaryPostTranslate(transEl.textContent, [res.entry], []);
+        }
+      }
+      if (typeof form.remove === 'function') form.remove();
+      const savedBadge = document.createElement('span');
+      savedBadge.className = 'yt-history-fix-saved';
+      savedBadge.textContent = getLocaleText('lblFixLoreSaved', 'Saved');
+      lineEl.appendChild(savedBadge);
+      setTimeout(() => {
+        if (typeof savedBadge.remove === 'function') savedBadge.remove();
+      }, 1500);
+    };
+
+    const handleFormKey = (e) => {
+      stopPlayerKeys(e);
+      if (e && e.key === 'Escape') {
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        if (typeof form.remove === 'function') form.remove();
+      } else if (e && e.key === 'Enter' && e.target === tgtInput) {
+        if (typeof e.preventDefault === 'function') e.preventDefault();
+        doSave();
+      }
+    };
+
+    [srcInput, tgtInput, passSelect].forEach((inp) => {
       if (typeof inp.addEventListener === 'function') {
-        inp.addEventListener('keydown', stopPlayerKeys);
+        inp.addEventListener('keydown', handleFormKey);
         inp.addEventListener('keyup', stopPlayerKeys);
         inp.addEventListener('keypress', stopPlayerKeys);
       }
@@ -1055,24 +1389,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     saveBtn.textContent = getLocaleText('btnSaveShort', 'Save');
     saveBtn.onclick = (e) => {
       if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-      const source = (srcInput.value || '').trim();
-      const target = (tgtInput.value || '').trim();
-      if (!source || !target) return;
-
-      const commonApi = (typeof window !== 'undefined') ? window.ImmerseTL_Common : null;
-      const existing = (ITL.settings && Array.isArray(ITL.settings.customGlossary)) ? ITL.settings.customGlossary : [];
-      const nextGlossary = (commonApi && typeof commonApi.mergeGlossaryEntries === 'function')
-        ? commonApi.mergeGlossaryEntries(existing, [{ source, target }])
-        : [...existing, { source, target }];
-
-      const patch = { glossaryEnabled: true, customGlossary: nextGlossary };
-      if (typeof ITL.applySettingsPatch === 'function') {
-        ITL.applySettingsPatch(patch);
-      }
-      if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id && chrome.storage && chrome.storage.local) {
-        try { chrome.storage.local.set(patch); } catch (err) {}
-      }
-      if (typeof form.remove === 'function') form.remove();
+      doSave();
     };
 
     const cancelBtn = document.createElement('button');
@@ -1084,13 +1401,23 @@ window.ImmerseTL = window.ImmerseTL || {};
       if (typeof form.remove === 'function') form.remove();
     };
 
-    form.appendChild(srcInput);
-    form.appendChild(arrow);
-    form.appendChild(tgtInput);
-    form.appendChild(saveBtn);
-    form.appendChild(cancelBtn);
+    inputsRow.appendChild(srcInput);
+    inputsRow.appendChild(arrow);
+    inputsRow.appendChild(tgtInput);
+    inputsRow.appendChild(passSelect);
+    inputsRow.appendChild(saveBtn);
+    inputsRow.appendChild(cancelBtn);
+
+    form.appendChild(topRow);
+    form.appendChild(chipsWrap);
+    form.appendChild(inputsRow);
+    form.appendChild(hintEl);
     lineEl.appendChild(form);
-    if (typeof tgtInput.focus === 'function') tgtInput.focus();
+    if ((srcInput.value || '').trim()) {
+      if (typeof tgtInput.focus === 'function') tgtInput.focus();
+    } else if (typeof srcInput.focus === 'function') {
+      srcInput.focus();
+    }
   }
 
   function setSearchQuery(q) {
@@ -1138,6 +1465,7 @@ window.ImmerseTL = window.ImmerseTL || {};
     ensureInBounds: ensureInBounds,
     updatePositioningMode: updatePositioningMode,
     updateLocaleStrings: updateLocaleStrings,
+    syncAccent: syncAccent,
     update: updateHistory,
     render: renderHistory,
     clear: clearHistory,
@@ -1147,6 +1475,9 @@ window.ImmerseTL = window.ImmerseTL || {};
     formatTimestamp: formatTimestamp,
     formatHistoryExport: formatHistoryExport,
     formatHistoryRowCopyText: formatHistoryRowCopyText,
+    saveQuickFixGlossaryEntry: saveQuickFixGlossaryEntry,
+    extractWordChips: extractWordChips,
+    openQuickGlossaryForm: openQuickGlossaryForm,
     get overlay() { return historyOverlay; },
     get content() { return historyContent; },
     get list() { return subtitleHistory; },
@@ -1172,6 +1503,9 @@ window.ImmerseTL = window.ImmerseTL || {};
       formatTimestamp,
       formatHistoryExport,
       formatHistoryRowCopyText,
+      extractWordChips,
+      saveQuickFixGlossaryEntry,
+      openQuickGlossaryForm,
       get list() { return subtitleHistory; },
       get overlay() { return historyOverlay; },
       get content() { return historyContent; },
