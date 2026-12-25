@@ -9,15 +9,16 @@
 <br />
 
 [![Release](https://img.shields.io/badge/release-v2.8.0-dc2626?style=flat-square)](https://github.com/Zealotch/ImmerseTL/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Zealotch/ImmerseTL/total?style=flat-square&color=2ea44f&label=downloads)](https://github.com/Zealotch/ImmerseTL/releases)
+[![Unit Tests](https://img.shields.io/github/actions/workflow/status/Zealotch/ImmerseTL/test.yml?branch=main&style=flat-square&label=tests)](https://github.com/Zealotch/ImmerseTL/actions/workflows/test.yml)
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-27272a?style=flat-square)](#how-to-install)
-[![Desktop Only](https://img.shields.io/badge/platform-Desktop%20Browsers-27272a?style=flat-square)](#how-to-install)
 [![GPL-3.0 License](https://img.shields.io/badge/license-GPL--3.0-10b981?style=flat-square)](LICENSE)
 
 [Features](#features) • [Showcase](#showcase) • [Install](#how-to-install) • [FAQ](#faq) • [Privacy](#privacy--under-the-hood)
 
 <br />
 
-Real-time YouTube subtitle translator and customizable overlay for VODs, Livestreams, and Shorts across languages on desktop browsers.  
+Real-time YouTube subtitle translator & customizable overlay for VODs, Livestreams, and Shorts.  
 Built to stay calm, readable, and effortless — **100% free, no API key, no login, and zero tracking.**
 
 <br />
